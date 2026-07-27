@@ -11,9 +11,7 @@ from validation.schemas import (
     IdeaWorksheet,
 )
 
-_HUMAN_EVIDENCE = frozenset(
-    {"interview_quote", "loi", "payment", "usage", "experiment_metric", "founder_note"}
-)
+_HUMAN_EVIDENCE = frozenset({"interview_quote", "loi", "payment", "usage", "experiment_metric"})
 
 
 def _demand_label(assumptions: list[Assumption], evidence: list[Evidence]) -> ConfidenceChip:

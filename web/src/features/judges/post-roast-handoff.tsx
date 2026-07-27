@@ -9,7 +9,6 @@ import { toast } from "sonner";
 
 import {
   createAssumption,
-  createEvidence,
   validationDataQueryKey,
   validationOverviewQueryKey,
   type Experiment,
@@ -25,7 +24,7 @@ import { Card } from "@/ui/card";
 
 const KIND_LABEL: Record<RunHandoffItem["kind"], string> = {
   assumption: "Assumption",
-  evidence_target: "Evidence ask",
+  evidence_target: "Proof target",
   experiment: "Experiment",
 };
 
@@ -53,17 +52,7 @@ async function createHandoffItem(workspaceId: string, item: RunHandoffItem) {
   if (item.kind === "assumption") {
     return createAssumption(workspaceId, { statement: item.title });
   }
-  if (item.kind === "evidence_target") {
-    return createEvidence(workspaceId, {
-      type: "founder_note",
-      content: item.detail,
-      strength: "weak",
-      source: item.source_judge ? `Judge: ${item.source_judge}` : "Post-roast handoff",
-      occurred_at: null,
-      assumption_ids: [],
-      experiment_id: null,
-    });
-  }
+  // evidence_target + experiment → planned Case experiment (not founder_note "proof")
   const { experiment } = await ensureCaseExperiment(workspaceId, {
     title: item.title,
     hypothesis: item.detail,
@@ -104,11 +93,14 @@ export function PostRoastHandoff({
         const first = results.find((r) => r.status === "rejected");
         throw first && first.status === "rejected" ? first.reason : new Error("All handoff creates failed");
       }
-      // Prefer last experiment create (ingest appends synthesis experiment last).
+      // Prefer last experiment/proof-target create (ingest appends synthesis experiment last).
       let nextFocus: string | null = null;
       for (let i = 0; i < results.length; i++) {
         const result = results[i];
-        if (result.status !== "fulfilled" || items[i]?.kind !== "experiment") continue;
+        const kind = items[i]?.kind;
+        if (result.status !== "fulfilled" || (kind !== "experiment" && kind !== "evidence_target")) {
+          continue;
+        }
         const value = result.value as Experiment;
         if (value?.id) nextFocus = value.id;
       }

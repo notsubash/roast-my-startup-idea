@@ -314,22 +314,31 @@ class RunManager:
         record = self.get(run_id)
         if record is None:
             return
-        completed = self._store.get_latest_event(run_id, "run_completed")
-        if completed is None:
-            return
-        roast_panel_raw = completed.payload.get("roast_panel")
-        if not isinstance(roast_panel_raw, dict):
+        # Match UI: post-revote / post-appeal panel, not initial roast only
+        panel_raw = _effective_panel_for_run(self._store, run_id)
+        if not isinstance(panel_raw, dict):
             return
         try:
-            panel = RoastPanel.model_validate(roast_panel_raw)
+            panel = RoastPanel.model_validate(panel_raw)
         except Exception:
-            logger.exception("Could not parse roast panel for handoff on run %s", run_id)
+            logger.exception("Could not parse effective panel for handoff on run %s", run_id)
             return
-        debate_result = completed.payload.get("debate_result")
-        items = build_run_handoff(
-            roast_panel=panel,
-            debate_result=debate_result if isinstance(debate_result, dict) else None,
-        )
+
+        completed = self._store.get_latest_event(run_id, "run_completed")
+        debate_result = completed.payload.get("debate_result") if completed is not None else None
+        if not isinstance(debate_result, dict):
+            debate_result = None
+
+        appeal = self._store.get_latest_event(run_id, "appeal_completed")
+        if appeal is not None:
+            revised_ss = appeal.payload.get("revised_structured_synthesis")
+            if isinstance(revised_ss, dict):
+                debate_result = {
+                    **(debate_result or {}),
+                    "structured_synthesis": revised_ss,
+                }
+
+        items = build_run_handoff(roast_panel=panel, debate_result=debate_result)
         if not items:
             return
         ws_store = workspace_store.get_workspace_store()
@@ -552,6 +561,7 @@ class RunManager:
             appeal_text=appeal_text.strip(),
             result=result,
         )
+        self._ingest_run_handoff(run_id)
         return roast_panel, result
 
     def _ensure_state(self, run_id: str) -> _RunState:

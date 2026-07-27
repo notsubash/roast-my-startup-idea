@@ -70,7 +70,12 @@ function ExperimentCompleteForm({
         </Select>
       </div>
       <div className="flex gap-2">
-        <Button type="button" size="sm" onClick={onSave} disabled={pending}>
+        <Button
+          type="button"
+          size="sm"
+          onClick={onSave}
+          disabled={pending || !result.trim()}
+        >
           {pending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
           Save decision
         </Button>
