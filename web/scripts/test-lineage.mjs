@@ -132,6 +132,12 @@ const panelAction = deriveNextActionFromPanel("child-2", "completed", panelVerdi
 assert.equal(panelAction.label, "Submit evidence");
 assert.match(panelAction.href, /#next-action$/);
 
+const panelWithWorkspace = deriveNextActionFromPanel("child-2", "completed", panelVerdicts, {
+  workspaceId: "ws-1",
+});
+assert.equal(panelWithWorkspace.label, "Continue on Case");
+assert.equal(panelWithWorkspace.href, "/workspaces/ws-1/validation");
+
 const goAction = deriveNextActionFromStatus({
   run_id: "child-2",
   status: "completed",
@@ -139,8 +145,17 @@ const goAction = deriveNextActionFromStatus({
   verdict_summary: { pass: 5, fail: 0, conditional: 0, avg_score: 8 },
 });
 assert.equal(goAction.label, "Revise pitch");
-// History deep-links to Run's strip — Run owns the authoritative CTA destination.
+// GO/NO-GO History still lands on Run strip; ITERATE deep-links to Case.
 assert.equal(goAction.href, "/run/child-2#next-action");
+
+const iterateStatus = deriveNextActionFromStatus({
+  run_id: "child-2",
+  status: "completed",
+  workspace_id: "ws-1",
+  verdict_summary: { pass: 1, fail: 1, conditional: 3, avg_score: 5 },
+});
+assert.equal(iterateStatus.label, "Continue on Case");
+assert.equal(iterateStatus.href, "/workspaces/ws-1/validation");
 
 const noWorkspaceGo = deriveNextActionFromStatus({
   run_id: "child-2",

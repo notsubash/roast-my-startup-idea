@@ -3,7 +3,7 @@ import { RUN_PAGE_COPY } from "./run-page-copy.ts";
 
 export type VerdictNextAction = {
   /** Primary CTA kind for the completed-run fork. */
-  kind: "submit_evidence" | "revise_pitch" | "view_evidence" | "open_review";
+  kind: "open_case" | "submit_evidence" | "revise_pitch" | "view_evidence" | "open_review";
   label: string;
   href: string;
   /** When true, Run page should open the evidence modal instead of navigating. */
@@ -52,9 +52,16 @@ export function revisePitchHref(workspaceId: string | null | undefined, runId: s
   return `/run/${runId}#next-action`;
 }
 
+/** Case Validation — source of truth for unfinished proof work (docs/loop-contract.md). */
+export function caseValidationHref(workspaceId: string): string {
+  return `/workspaces/${workspaceId}/validation`;
+}
+
 /**
  * One primary next action after a completed review.
- * GO / NO-GO → Revise pitch (or Open review if no workspace). ITERATE → Submit evidence.
+ * ITERATE + workspace → Continue on Case (even after appeal — Case still owns proof work).
+ * ITERATE without workspace → appeal modal / view-result fallback.
+ * GO / NO-GO → Revise pitch (or Open review if no workspace).
  */
 export function resolveVerdictNextAction(input: {
   runId: string;
@@ -66,6 +73,15 @@ export function resolveVerdictNextAction(input: {
   const recommendation =
     input.recommendation ?? inferRecommendationFromVerdictSummary(input.verdictSummary);
 
+  // Case owns unfinished proof — don't let optional appeal steal the primary CTA.
+  if (recommendation === "ITERATE" && input.workspaceId) {
+    return {
+      kind: "open_case",
+      label: RUN_PAGE_COPY.continueOnCase,
+      href: caseValidationHref(input.workspaceId),
+    };
+  }
+
   if (input.evidenceSubmitted) {
     return {
       kind: "view_evidence",
@@ -75,6 +91,7 @@ export function resolveVerdictNextAction(input: {
   }
 
   if (recommendation === "ITERATE") {
+    // No Case home — keep appeal modal as the only available proof path.
     return {
       kind: "submit_evidence",
       label: RUN_PAGE_COPY.submitEvidence,

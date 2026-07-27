@@ -33,7 +33,7 @@ test.describe.serial("history, exports, and settings", { tag: "@extended" }, () 
     const row = page.getByRole("listitem").filter({ hasText: workingName });
     await expect(
       row.getByRole("link", {
-        name: /Submit evidence|Revise pitch|Open review|View failed|View cancelled/i,
+        name: /Continue on Case|Submit evidence|Revise pitch|Open review|View failed|View cancelled/i,
       }),
     ).toBeVisible();
   });

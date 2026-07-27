@@ -28,10 +28,11 @@ const FIRST_TIME_STEPS = [
 
 assert.equal(FIRST_TIME_STEPS.length, 6, "happy path stays ≤6 user-facing steps");
 
-/** Primary CTA labels allowed as heat/primary actions (Phase 1/5 vocabulary). */
+/** Primary CTA labels allowed as heat/primary actions (loop contract). */
 const PRIMARY_CTA_LABELS = [
   "Start free",
   "Start review",
+  "Continue on Case",
   "Submit evidence",
   "Revise pitch",
   "Save",
@@ -47,6 +48,7 @@ assert.match(copy, /export const DIALOG_COPY/);
 assert.match(copy, /cancel:\s*"Cancel"/);
 assert.match(copy, /save:\s*"Save"/);
 assert.match(copy, /submit:\s*"Submit"/);
+assert.match(copy, /continueOnCase:\s*"Continue on Case"/);
 assert.match(copy, /submitEvidence:\s*"Submit evidence"/);
 assert.match(copy, /revisePitch:\s*"Revise pitch"/);
 assert.match(copy, /startReview:\s*"Start review"/);
@@ -60,10 +62,17 @@ const workflow = read("src/features/run/workflow-brief.tsx");
 assert.match(workflow, /id="next-action"/);
 assert.doesNotMatch(workflow, /id="next-actions-strip"/);
 assert.match(workflow, /Problems &amp; experiment|Problems \& experiment/);
+assert.match(workflow, /showCasePrimary/);
+assert.match(workflow, /presentEvidenceToJudges/);
+assert.ok(
+  workflow.indexOf("showCasePrimary ?") < workflow.indexOf("evidenceReplayPending ?"),
+  "Case CTA must render before evidenceReplayPending gate",
+);
 
 const resolve = read("src/features/run/resolve-verdict-next-action.ts");
 assert.match(resolve, /#next-action/);
 assert.doesNotMatch(resolve, /#next-actions-strip/);
+assert.match(resolve, /kind:\s*"open_case"/);
 
 const runSheet = read("src/features/run/run-sheet.tsx");
 assert.match(runSheet, /Debate &amp; confidence|Debate \& confidence/);
@@ -74,7 +83,8 @@ assert.match(landing, /LandingVerdictVisual/);
 assert.match(landing, /Start free/);
 
 const visual = read("src/features/marketing/landing-verdict-visual.tsx");
-assert.match(visual, /Submit evidence/);
+assert.match(visual, /Continue on Case/);
+assert.doesNotMatch(visual, /Submit evidence/);
 assert.match(visual, /Iterate/);
 
 const moreMenu = read("src/ui/more-menu.tsx");

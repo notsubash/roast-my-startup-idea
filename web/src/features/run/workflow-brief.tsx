@@ -88,6 +88,7 @@ export function WorkflowBrief({
         })
       : primary;
 
+  const showCasePrimary = resolvedPrimary?.kind === "open_case";
   const showSubmitPrimary =
     resolvedPrimary?.kind === "submit_evidence" && Boolean(evidenceLink);
   const showRevisePrimary =
@@ -96,12 +97,33 @@ export function WorkflowBrief({
     resolvedPrimary?.kind === "view_evidence" && Boolean(evidenceLink);
   const reviseHref =
     runId && workspaceId ? revisePitchHref(workspaceId, runId) : null;
-  const showReviseInMore =
-    Boolean(completed && runId && reviseHref && resolvedPrimary?.kind === "submit_evidence");
+  const showAppealInMore =
+    Boolean(completed && showCasePrimary && onCompleteExperiment && evidenceLink?.useModal);
+  const showViewInMore = Boolean(
+    completed && showCasePrimary && evidenceLink && !evidenceLink.useModal,
+  );
+  const showReviseInMore = Boolean(
+    completed && runId && reviseHref && (showCasePrimary || showSubmitPrimary),
+  );
   const showPrimaryCta =
-    completed && resolvedPrimary && (showSubmitPrimary || showRevisePrimary || showViewPrimary);
+    completed &&
+    resolvedPrimary &&
+    (showCasePrimary || showSubmitPrimary || showRevisePrimary || showViewPrimary);
   const hasDetail =
     problems.length > 0 || Boolean(blocker) || Boolean(experiment.title.trim());
+
+  const heading =
+    showCasePrimary
+      ? RUN_PAGE_COPY.continueOnCase
+      : showSubmitPrimary || showViewPrimary
+        ? RUN_PAGE_COPY.presentEvidence
+        : RUN_PAGE_COPY.revisePitch;
+  const lead =
+    showCasePrimary
+      ? RUN_PAGE_COPY.continueOnCaseLead
+      : showSubmitPrimary || showViewPrimary
+        ? RUN_PAGE_COPY.presentEvidenceLead
+        : "Update your pitch from this verdict, then start another review when ready.";
 
   return (
     <div id="next-action" className={cn("mt-5 scroll-mt-6 space-y-3", className)}>
@@ -114,19 +136,17 @@ export function WorkflowBrief({
             <ClipboardList className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
             <div>
               <h3 id="next-action-heading" className="font-sans text-sm font-semibold text-ink">
-                {showSubmitPrimary || showViewPrimary
-                  ? RUN_PAGE_COPY.presentEvidence
-                  : RUN_PAGE_COPY.revisePitch}
+                {heading}
               </h3>
-              <p className="mt-1 max-w-prose font-sans text-sm text-ink-muted">
-                {showSubmitPrimary || showViewPrimary
-                  ? RUN_PAGE_COPY.presentEvidenceLead
-                  : "Update your pitch from this verdict, then start another review when ready."}
-              </p>
+              <p className="mt-1 max-w-prose font-sans text-sm text-ink-muted">{lead}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {evidenceReplayPending ? (
+            {showCasePrimary ? (
+              <Link href={resolvedPrimary.href} className={heatCtaClass}>
+                {resolvedPrimary.label}
+              </Link>
+            ) : evidenceReplayPending ? (
               <span className="font-sans text-sm text-ink-muted" aria-live="polite">
                 {RUN_PAGE_COPY.evidenceStatusLoading}
               </span>
@@ -148,9 +168,21 @@ export function WorkflowBrief({
               </Link>
             ) : null}
 
-            {showReviseInMore && reviseHref ? (
+            {showAppealInMore || showViewInMore || showReviseInMore ? (
               <MoreMenu label="More" align="right" iconOnly>
-                <MoreMenuItem href={reviseHref}>{RUN_PAGE_COPY.revisePitch}</MoreMenuItem>
+                {showAppealInMore && onCompleteExperiment ? (
+                  <MoreMenuItem onClick={onCompleteExperiment} disabled={evidenceReplayPending}>
+                    {RUN_PAGE_COPY.presentEvidenceToJudges}
+                  </MoreMenuItem>
+                ) : null}
+                {showViewInMore && evidenceLink ? (
+                  <MoreMenuItem href={evidenceLink.href}>
+                    {RUN_PAGE_COPY.viewEvidenceResult}
+                  </MoreMenuItem>
+                ) : null}
+                {showReviseInMore && reviseHref ? (
+                  <MoreMenuItem href={reviseHref}>{RUN_PAGE_COPY.revisePitch}</MoreMenuItem>
+                ) : null}
               </MoreMenu>
             ) : null}
           </div>

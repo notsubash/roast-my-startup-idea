@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/workspaces";
 import { ApiError } from "@/lib/api/client";
 import { parseApiDetail } from "@/lib/api/types-helpers";
+import { RUN_PAGE_COPY } from "@/features/run/run-page-copy";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 
@@ -74,7 +75,7 @@ async function createHandoffItem(workspaceId: string, item: RunHandoffItem) {
   });
 }
 
-/** Phase 2: one add-all CTA → Case validation (no per-item task UI). */
+/** Handoff into Case only — not a second workbench (docs/loop-contract.md). */
 export function PostRoastHandoff({
   workspaceId,
   runId,
@@ -110,9 +111,9 @@ export function PostRoastHandoff({
         queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) }),
       ]);
       if (failed > 0) {
-        toast.error(`Added ${ok} of ${items.length} tasks — retry from Case if something is missing`);
+        toast.error(`Added ${ok} of ${items.length} to Case — finish the rest there`);
       } else {
-        toast.success(`Added ${ok} recommended task${ok === 1 ? "" : "s"}`);
+        toast.success(`Added ${ok} to Case — work there next`);
       }
       router.push(caseHref);
     },
@@ -128,11 +129,11 @@ export function PostRoastHandoff({
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <h3 className="font-sans text-body font-semibold text-ink">Recommended tasks from last review</h3>
+        <h3 className="font-sans text-body font-semibold text-ink">Recommended for Case</h3>
         <p className="mt-1 font-sans text-sm text-ink-muted">
           {applied
-            ? "These were already added to Case validation."
-            : "Add these to Case validation in one step, then finish the work there."}
+            ? "Already on Case Validation — finish the work there."
+            : "Add to Case, then work there. This list is not a second workbench."}
         </p>
       </div>
       <ul className="space-y-2">
@@ -150,7 +151,7 @@ export function PostRoastHandoff({
       </ul>
       {applied ? (
         <Button type="button" asChild>
-          <Link href={caseHref}>Continue on Case</Link>
+          <Link href={caseHref}>{RUN_PAGE_COPY.continueOnCase}</Link>
         </Button>
       ) : (
         <Button
@@ -160,7 +161,7 @@ export function PostRoastHandoff({
           onClick={() => mutation.mutate()}
         >
           {mutation.isPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
-          Add recommended tasks
+          Add to Case
         </Button>
       )}
     </Card>

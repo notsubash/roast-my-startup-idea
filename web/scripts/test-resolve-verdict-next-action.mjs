@@ -2,21 +2,34 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  caseValidationHref,
   countVerdictLabels,
   inferRecommendationFromVerdictSummary,
   resolveVerdictNextAction,
   revisePitchHref,
 } from "../src/features/run/resolve-verdict-next-action.ts";
 
-test("ITERATE → Submit evidence", () => {
+test("ITERATE + workspace → Continue on Case", () => {
   const action = resolveVerdictNextAction({
     runId: "run-1",
     workspaceId: "ws-1",
     recommendation: "ITERATE",
   });
+  assert.equal(action.kind, "open_case");
+  assert.equal(action.label, "Continue on Case");
+  assert.equal(action.href, "/workspaces/ws-1/validation");
+  assert.equal(action.useModal, undefined);
+});
+
+test("ITERATE without workspace → Submit evidence modal fallback", () => {
+  const action = resolveVerdictNextAction({
+    runId: "run-1",
+    recommendation: "ITERATE",
+  });
   assert.equal(action.kind, "submit_evidence");
   assert.equal(action.label, "Submit evidence");
   assert.match(action.href, /#next-action$/);
+  assert.equal(action.useModal, true);
 });
 
 test("GO / NO-GO → Revise pitch when workspace exists", () => {
@@ -42,7 +55,7 @@ test("GO without workspace → Open review (not mislabeled Revise)", () => {
   assert.equal(action.href, "/run/run-1#next-action");
 });
 
-test("evidence submitted → View evidence result", () => {
+test("evidence submitted without workspace → View evidence result", () => {
   const action = resolveVerdictNextAction({
     runId: "run-1",
     recommendation: "ITERATE",
@@ -50,6 +63,18 @@ test("evidence submitted → View evidence result", () => {
   });
   assert.equal(action.kind, "view_evidence");
   assert.equal(action.label, "View evidence result");
+});
+
+test("evidence submitted + ITERATE + workspace → still Continue on Case", () => {
+  const action = resolveVerdictNextAction({
+    runId: "run-1",
+    workspaceId: "ws-1",
+    recommendation: "ITERATE",
+    evidenceSubmitted: true,
+  });
+  assert.equal(action.kind, "open_case");
+  assert.equal(action.label, "Continue on Case");
+  assert.equal(action.href, "/workspaces/ws-1/validation");
 });
 
 test("inferRecommendationFromVerdictSummary", () => {
@@ -80,4 +105,8 @@ test("countVerdictLabels", () => {
 
 test("revisePitchHref falls back to run anchor without workspace", () => {
   assert.equal(revisePitchHref(null, "run-9"), "/run/run-9#next-action");
+});
+
+test("caseValidationHref", () => {
+  assert.equal(caseValidationHref("ws-9"), "/workspaces/ws-9/validation");
 });

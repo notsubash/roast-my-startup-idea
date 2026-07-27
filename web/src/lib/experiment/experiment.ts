@@ -63,7 +63,12 @@ function legacyExperimentFromVerdicts(
   };
 }
 
-/** Read experiment from moderator structured output; legacy verdict fallback only. */
+/**
+ * Browser-only experiment derived from synthesis / verdicts (keyed by run id).
+ * ponytail: transitional — not a workspace Experiment; wrong home for founder proof work.
+ * Ceiling: Run-local appeal theater. Upgrade: Phase 1 persist via createExperiment / handoff ingest.
+ * See docs/loop-contract.md.
+ */
 export function deriveExperiment(
   runId: string,
   synthesisProse: string | null,

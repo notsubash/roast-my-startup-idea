@@ -1,10 +1,12 @@
 /**
- * Gavel UI copy deck (Phase 5).
+ * Gavel UI copy deck.
  *
  * Vocabulary (ban dual terms for the same concept):
  *   Idea → Case → Review → Verdict
- * Primary buttons only:
- *   Start review · Submit evidence · Revise pitch · Save · Cancel · Submit
+ * Loop contract (docs/loop-contract.md): Case owns unfinished proof; Run routes there;
+ * appeal is optional re-score. Primary buttons:
+ *   Start review · Continue on Case · Revise pitch · Save · Cancel · Submit
+ *   (+ Submit evidence only when no workspace, or as appeal modal / secondary)
  *
  * Prefer these tokens over ad-hoc strings. Deprecated roast/refine aliases stay
  * for one release so old imports don't break.
@@ -42,9 +44,14 @@ export const RUN_PAGE_COPY = {
   experimentQuestions: "Questions to answer",
   experimentHypothesis: "What you're testing",
   todaysGoal: "Today's goal",
+  continueOnCase: "Continue on Case",
+  continueOnCaseLead:
+    "Do this week's proof on Case Validation. Asking judges to re-score is optional.",
   presentEvidence: "Present evidence",
   presentEvidenceLead: "Completed your experiment? Share results to update this review.",
-  /** @deprecated Prefer submitEvidence for primary CTAs */
+  /** Secondary: optional appeal re-score (not the experiment workbench). */
+  presentEvidenceToJudges: "Present evidence to judges",
+  /** @deprecated Prefer continueOnCase when workspace exists; submitEvidence only as no-workspace fallback */
   completeExperiment: "Submit evidence",
   submitEvidence: "Submit evidence",
   evidenceStatusLoading: "Checking evidence status…",

@@ -69,9 +69,9 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
   test("shows post-roast handoff on the judges page", async ({ page }) => {
     await page.goto(`/workspaces/${workspaceId}/judges`);
     await expect(
-      page.getByRole("heading", { name: "Recommended tasks from last review" }),
+      page.getByRole("heading", { name: "Recommended for Case" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("button", { name: "Add recommended tasks" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Case" })).toBeVisible();
   });
 
   test("cancels a running stub run from the UI", async ({ page, request }) => {
@@ -97,11 +97,12 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
     const created = await createStubRun(request, workspaceId);
     await page.goto(`/run/${created.run_id}`);
     await waitForRunTerminalState(page, "completed");
-    await expect(page.getByRole("button", { name: "Submit evidence" })).toBeVisible({
+    await expect(page.getByRole("link", { name: "Continue on Case" })).toBeVisible({
       timeout: 30_000,
     });
 
-    await page.getByRole("button", { name: "Submit evidence" }).click();
+    await page.locator("#next-action").getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Present evidence to judges" }).click();
     const dialog = page.getByRole("dialog", { name: "Submit evidence" });
     await dialog.getByLabel("What happened?").fill(
       "We ran five buyer interviews and three founders signed LOIs after the pilot demo.",
