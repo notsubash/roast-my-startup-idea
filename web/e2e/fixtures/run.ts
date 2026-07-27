@@ -24,6 +24,7 @@ export type RunStatusResponse = {
   idea_preview: string;
   workspace_id?: string | null;
   version?: number;
+  parent_run_id?: string | null;
 };
 
 /**

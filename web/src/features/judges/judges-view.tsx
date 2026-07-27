@@ -61,9 +61,12 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
   });
 
   const launchMutation = useMutation({
-    mutationFn: (readinessOverride: boolean) => {
+    mutationFn: async (readinessOverride: boolean) => {
       const { model_runtime, max_debate_rounds, enable_web_search, enable_project_memory } =
         loadAdvancedSettings();
+      // Always refetch — cached runs can miss a just-completed parent.
+      const { runs } = await listWorkspaceRuns(workspaceId);
+      const parent_run_id = runs.find((run) => run.status === "completed")?.run_id;
       return createRun({
         workspace_id: workspaceId,
         readiness_override: readinessOverride,
@@ -71,6 +74,7 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
         max_debate_rounds,
         enable_web_search,
         enable_project_memory,
+        ...(parent_run_id ? { parent_run_id } : {}),
       });
     },
     onSuccess: (data) => {

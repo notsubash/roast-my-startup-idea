@@ -20,7 +20,7 @@ class JudgePromptContextTest(unittest.TestCase):
         )
 
         self.assertIn("Evaluate this startup idea", prompt)
-        self.assertIn("Prior user memory", prompt)
+        self.assertIn("Prior review / Case context", prompt)
         self.assertIn("Web research", prompt)
         self.assertIn("https://example.com/compliance-market", prompt)
 

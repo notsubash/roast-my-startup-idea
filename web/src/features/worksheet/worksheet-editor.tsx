@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,6 +9,7 @@ import { ChevronDown, Loader2, Sparkles } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { derivePrimaryAction } from "@/features/workspace/derive-primary-action";
 import { WorksheetFieldRenderer } from "@/features/worksheet/worksheet-field-renderer";
 import { composeWorksheetPreview } from "@/features/worksheet/worksheet-preview";
 import {
@@ -31,6 +33,7 @@ import { ApiError } from "@/lib/api/client";
 import { parseApiDetail } from "@/lib/api/types-helpers";
 import {
   clarifyField,
+  getValidationOverview,
   getWorksheetVersionDiff,
   getWorkspace,
   listWorksheetVersions,
@@ -38,6 +41,7 @@ import {
   saveWorksheetVersion,
   type WorksheetFieldPatch,
   type WorksheetVersion,
+  validationOverviewQueryKey,
   worksheetVersionsQueryKey,
   workspaceQueryKey,
 } from "@/lib/api/workspaces";
@@ -68,10 +72,16 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
   const [revisePatches, setRevisePatches] = useState<WorksheetFieldPatch[]>([]);
   const [acceptedPatches, setAcceptedPatches] = useState<Set<string>>(new Set());
   const [reviseSummary, setReviseSummary] = useState<string | null>(null);
+  const [showPostBumpCta, setShowPostBumpCta] = useState(false);
 
   const workspaceQuery = useQuery({
     queryKey: workspaceQueryKey(workspaceId),
     queryFn: () => getWorkspace(workspaceId),
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: validationOverviewQueryKey(workspaceId),
+    queryFn: () => getValidationOverview(workspaceId),
   });
 
   const versionsQuery = useQuery({
@@ -143,6 +153,15 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
     ) &&
     minorEdit;
 
+  const postBumpAction =
+    showPostBumpCta && pendingDiff.length === 0 && workspaceQuery.data
+      ? derivePrimaryAction(
+          workspaceId,
+          workspaceQuery.data.workspace.lifecycle,
+          overviewQuery.data,
+        )
+      : null;
+
   const saveMutation = useMutation({
     mutationFn: (data: WorksheetValues) =>
       saveWorksheetVersion(workspaceId, {
@@ -153,10 +172,13 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: worksheetVersionsQueryKey(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) });
       if (res.created) {
         toast.success(`Saved as version ${res.version.version}`);
+        setShowPostBumpCta(true);
       } else {
         toast.success("Worksheet updated in place");
+        setShowPostBumpCta(false);
       }
       setMinorEdit(false);
       setRevisePatches([]);
@@ -562,6 +584,21 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
                 {saveDisabledReason}
               </p>
             )}
+            {postBumpAction ? (
+              <Card className="mt-4 border-cta/40 bg-paper-2 p-4" role="status">
+                <p className="font-sans text-sm font-medium text-ink">
+                  Pitch version saved — keep the loop moving
+                </p>
+                <p className="mt-1 font-sans text-sm text-ink-muted">
+                  Continue validation work or start a review when the case is ready.
+                </p>
+                <div className="mt-3">
+                  <Button type="button" asChild>
+                    <Link href={postBumpAction.href}>{postBumpAction.label}</Link>
+                  </Button>
+                </div>
+              </Card>
+            ) : null}
           </div>
         </div>
 

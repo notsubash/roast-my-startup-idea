@@ -44,7 +44,7 @@ from judges.confidence import (
     confidence_snapshot_from_structured,
 )
 from judges.schemas import RoastPanel, Verdict
-from memory.context import build_memory_context
+from memory.context import build_iteration_context, build_memory_context
 from memory.identity import LOCAL_USER
 from memory.models import IdeaRecord
 from memory.retrieval import records_for_memory
@@ -673,7 +673,42 @@ class RunManager:
             research_context = format_research_context(research) if research is not None else None
             idea_store = get_idea_store()
             # None = auto-load prior ideas; "" = founder disabled project memory in settings.
-            memory_context = None if record.request.enable_project_memory else ""
+            # Parent-linked runs always inject prior concerns + Case delta (loop contract).
+            iteration_context = ""
+            parent_id = record.request.parent_run_id
+            if parent_id:
+                parent_record = self.get(parent_id)
+                prior_panel = _effective_panel_for_run(self._store, parent_id)
+                prior_concerns: list[tuple[str, str]] = []
+                for verdict in _verdicts_from_panel_dict(prior_panel):
+                    concern = (verdict.key_concern or "").strip()
+                    if concern:
+                        prior_concerns.append((verdict.judge.value, concern))
+                ws = workspace_store.get_workspace_store()
+                case_evidence = ws.list_evidence(record.request.workspace_id)
+                since = parent_record.created_at if parent_record is not None else None
+                iteration_context = build_iteration_context(
+                    prior_concerns=prior_concerns,
+                    evidence=case_evidence,
+                    since=since,
+                )
+            if record.request.enable_project_memory:
+                if iteration_context:
+                    prior_records = [
+                        idea
+                        for idea in records_for_memory(
+                            idea_store, LOCAL_USER, startup_idea, limit=4
+                        )
+                        if idea.id != run_id
+                    ][:3]
+                    project_memory = build_memory_context(prior_records)
+                    memory_context = "\n\n".join(
+                        part for part in (iteration_context, project_memory) if part
+                    )
+                else:
+                    memory_context = None
+            else:
+                memory_context = iteration_context
             for event in stream_pipeline(
                 model,
                 startup_idea,

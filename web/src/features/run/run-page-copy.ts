@@ -83,7 +83,7 @@ export const RUN_PAGE_COPY = {
   stopReviewTitle: "Stop this review?",
   stopReviewDescription: "The judges will halt between turns. You can always submit a new idea.",
   contextSummary: "Related reviews, sources, metrics",
-  latestImprovement: "Latest improvement",
+  latestImprovement: "Since last review",
   sseReconnecting: "Connection interrupted — reconnecting to the live review…",
   sseReconnected: "Live connection restored.",
   metricsTableScrollHint: "Scroll horizontally for the full metrics table.",
@@ -125,6 +125,7 @@ export const HISTORY_COPY = {
 
 export const VERSION_COPY = {
   comparisonTitle: "What changed since last version",
+  fullComparison: "Full version comparison",
   comparisonLead: (version: number, chainNote: string) =>
     `Comparing v${version} to the prior version${chainNote}.`,
   scoreDeltaReason: "Summary",

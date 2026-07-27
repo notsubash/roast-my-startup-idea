@@ -47,7 +47,12 @@ const prior = [
 
 const improved = prior.map((verdict) =>
   verdict.judge === "customer"
-    ? { ...verdict, score: 6, key_concern: "Pricing still unproven." }
+    ? {
+        ...verdict,
+        score: 6,
+        key_concern: "Pricing still unproven.",
+        evidence_to_change_verdict: "Show signed LOIs at $49/mo.",
+      }
     : verdict,
 );
 
@@ -59,6 +64,8 @@ assert.ok(versionImprovement);
 assert.equal(versionImprovement.kind, "version");
 assert.ok(versionImprovement.scoreDelta != null && versionImprovement.scoreDelta > 0);
 assert.ok(versionImprovement.summary.length > 0);
+assert.match(versionImprovement.summary, /Top concern:/);
+assert.match(versionImprovement.summary, /proof ask/);
 
 const flat = computeVersionDiff(prior, prior);
 assert.ok(flat);
