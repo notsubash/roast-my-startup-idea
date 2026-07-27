@@ -10,13 +10,15 @@ import { toast } from "sonner";
 import {
   createAssumption,
   createEvidence,
-  createExperiment,
   validationDataQueryKey,
   validationOverviewQueryKey,
+  type Experiment,
   type RunHandoffItem,
 } from "@/lib/api/workspaces";
 import { ApiError } from "@/lib/api/client";
 import { parseApiDetail } from "@/lib/api/types-helpers";
+import { ensureCaseExperiment } from "@/lib/experiment/ensure-case-experiment";
+import { caseValidationHref } from "@/features/run/resolve-verdict-next-action";
 import { RUN_PAGE_COPY } from "@/features/run/run-page-copy";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
@@ -62,17 +64,11 @@ async function createHandoffItem(workspaceId: string, item: RunHandoffItem) {
       experiment_id: null,
     });
   }
-  return createExperiment(workspaceId, {
-    title: item.title.slice(0, 120),
+  const { experiment } = await ensureCaseExperiment(workspaceId, {
+    title: item.title,
     hypothesis: item.detail,
-    status: "planned",
-    assumption_id: null,
-    method: null,
-    target: null,
-    pass_fail_threshold: null,
-    start_date: null,
-    due_date: null,
   });
+  return experiment;
 }
 
 /** Handoff into Case only — not a second workbench (docs/loop-contract.md). */
@@ -88,24 +84,40 @@ export function PostRoastHandoff({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [applied, setApplied] = useState(() => readApplied(runId));
-  const caseHref = `/workspaces/${workspaceId}/validation`;
+  const [focusExperimentId, setFocusExperimentId] = useState<string | null>(null);
+  const caseHref = caseValidationHref(workspaceId, focusExperimentId);
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const results = await Promise.allSettled(
-        items.map((item) => createHandoffItem(workspaceId, item)),
-      );
+      // Sequential: ensureCaseExperiment list+create races if experiment kinds run in parallel.
+      const results: PromiseSettledResult<unknown>[] = [];
+      for (const item of items) {
+        try {
+          results.push({ status: "fulfilled", value: await createHandoffItem(workspaceId, item) });
+        } catch (reason) {
+          results.push({ status: "rejected", reason });
+        }
+      }
       const ok = results.filter((r) => r.status === "fulfilled").length;
       const failed = results.length - ok;
       if (ok === 0) {
         const first = results.find((r) => r.status === "rejected");
         throw first && first.status === "rejected" ? first.reason : new Error("All handoff creates failed");
       }
-      return { ok, failed };
+      // Prefer last experiment create (ingest appends synthesis experiment last).
+      let nextFocus: string | null = null;
+      for (let i = 0; i < results.length; i++) {
+        const result = results[i];
+        if (result.status !== "fulfilled" || items[i]?.kind !== "experiment") continue;
+        const value = result.value as Experiment;
+        if (value?.id) nextFocus = value.id;
+      }
+      return { ok, failed, focusExperimentId: nextFocus };
     },
-    onSuccess: async ({ ok, failed }) => {
+    onSuccess: async ({ ok, failed, focusExperimentId: nextFocus }) => {
       writeApplied(runId);
       setApplied(true);
+      setFocusExperimentId(nextFocus);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: validationDataQueryKey(workspaceId) }),
         queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) }),
@@ -115,7 +127,7 @@ export function PostRoastHandoff({
       } else {
         toast.success(`Added ${ok} to Case — work there next`);
       }
-      router.push(caseHref);
+      router.push(caseValidationHref(workspaceId, nextFocus));
     },
     onError: (error) => {
       const message =

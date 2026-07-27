@@ -79,8 +79,8 @@ def stream_pipeline(
     abort_check: Callable[[], str | None] | None = None,
 ) -> Iterator[PipelineEvent]:
     """Run roast panel then debate, yielding all intermediate events."""
-    resolved_memory_context = memory_context or ""
-    if not resolved_memory_context and user_id and idea_store:
+    resolved_memory_context = memory_context if memory_context is not None else ""
+    if memory_context is None and user_id and idea_store:
         resolved_memory_context = build_memory_context(
             records_for_memory(idea_store, user_id, startup_idea, limit=memory_limit)
         )

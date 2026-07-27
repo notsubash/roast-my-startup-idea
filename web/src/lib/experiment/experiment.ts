@@ -64,9 +64,9 @@ function legacyExperimentFromVerdicts(
 }
 
 /**
- * Browser-only experiment derived from synthesis / verdicts (keyed by run id).
- * ponytail: transitional — not a workspace Experiment; wrong home for founder proof work.
- * Ceiling: Run-local appeal theater. Upgrade: Phase 1 persist via createExperiment / handoff ingest.
+ * Browser-only display entity from synthesis / verdicts (keyed by run id).
+ * Case persistence: `ensureCaseExperiment` on Continue on Case (Phase 1).
+ * Still used for Run display + appeal targeting — not the founder workbench.
  * See docs/loop-contract.md.
  */
 export function deriveExperiment(

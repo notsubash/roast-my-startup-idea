@@ -159,6 +159,22 @@ export function AdvancedSettingsPanel() {
             aria-label={SETTINGS_COPY.webSearchLabel}
           />
         </div>
+
+        <div className="flex items-center justify-between gap-4 border border-rule-soft bg-paper-2 px-4 py-4">
+          <div className="space-y-1">
+            <Label htmlFor="settings-project-memory">Past project memory</Label>
+            <p className="font-sans text-xs text-ink-muted">
+              Let judges see short summaries of your earlier reviews when scoring this idea. Turn
+              off for a clean one-shot panel.
+            </p>
+          </div>
+          <Switch
+            id="settings-project-memory"
+            checked={settings.enable_project_memory}
+            onCheckedChange={(checked) => patch({ enable_project_memory: checked })}
+            aria-label={SETTINGS_COPY.projectMemoryLabel}
+          />
+        </div>
       </SettingsSection>
 
       <p className="font-sans text-xs text-ink-subtle">

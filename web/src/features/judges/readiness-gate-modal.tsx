@@ -110,7 +110,7 @@ export function ReadinessGateModal({
         ) : null}
 
         {briefing ? (
-          <p className="whitespace-pre-wrap font-sans text-sm text-ink-muted">{briefing}</p>
+          <p className="font-sans text-sm leading-relaxed text-ink-muted">{briefing}</p>
         ) : (
           <Button type="button" variant="secondary" disabled={briefingLoading} onClick={onFetchBriefing}>
             {briefingLoading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}

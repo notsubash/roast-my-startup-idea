@@ -102,6 +102,7 @@ export const SETTINGS_COPY = {
   newReviewDescription:
     "Applied every time you submit or refine an idea. The submit form no longer shows these controls.",
   webSearchLabel: "Enable web search for new reviews",
+  projectMemoryLabel: "Use past project memory for new reviews",
 } as const;
 
 export const HISTORY_COPY = {

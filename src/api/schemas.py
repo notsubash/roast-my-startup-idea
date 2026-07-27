@@ -21,6 +21,7 @@ class CreateRunRequest(BaseModel):
     execution_flow: Literal["deterministic", "deepagents"] = "deterministic"
     max_debate_rounds: int = Field(default=3, ge=1, le=5)
     enable_web_search: bool = False
+    enable_project_memory: bool = True
     parent_run_id: str | None = None
     readiness_override: bool = False
     version: int = Field(default=1, ge=1)

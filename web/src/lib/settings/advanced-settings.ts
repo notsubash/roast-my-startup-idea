@@ -7,12 +7,14 @@ export type AdvancedSettings = {
   model_runtime: "local" | "deepseek";
   max_debate_rounds: number;
   enable_web_search: boolean;
+  enable_project_memory: boolean;
 };
 
 export const DEFAULT_ADVANCED_SETTINGS: AdvancedSettings = {
   model_runtime: "deepseek",
   max_debate_rounds: 3,
   enable_web_search: false,
+  enable_project_memory: true,
 };
 
 function clampDebateRounds(value: unknown): number {
@@ -29,6 +31,11 @@ export function normalizeAdvancedSettings(raw: unknown): AdvancedSettings {
     model_runtime: runtime,
     max_debate_rounds: clampDebateRounds(obj.max_debate_rounds),
     enable_web_search: Boolean(obj.enable_web_search),
+    // Default on when key missing so existing browsers keep prior-run memory.
+    enable_project_memory:
+      obj.enable_project_memory === undefined
+        ? DEFAULT_ADVANCED_SETTINGS.enable_project_memory
+        : Boolean(obj.enable_project_memory),
   };
 }
 

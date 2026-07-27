@@ -1,9 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Target } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { ClipboardList, Loader2, Target } from "lucide-react";
+import { toast } from "sonner";
 
+import { ApiError } from "@/lib/api/client";
+import { parseApiDetail } from "@/lib/api/types-helpers";
+import {
+  validationDataQueryKey,
+  validationOverviewQueryKey,
+} from "@/lib/api/workspaces";
 import { heatCtaClass } from "@/lib/cta-classes";
+import {
+  ensureCaseExperiment,
+  seedFromRunExperiment,
+} from "@/lib/experiment/ensure-case-experiment";
 import type { Experiment } from "@/lib/experiment/experiment";
 import type { Verdict } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
@@ -13,6 +27,7 @@ import { MoreMenu, MoreMenuItem } from "@/ui/more-menu";
 import { ExperimentCard } from "./experiment-card";
 import { RUN_PAGE_COPY } from "./run-page-copy";
 import {
+  caseValidationHref,
   countVerdictLabels,
   resolveVerdictNextAction,
   revisePitchHref,
@@ -51,6 +66,10 @@ export function WorkflowBrief({
   workspaceId?: string | null;
   className?: string;
 }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [casePending, setCasePending] = useState(false);
+
   const { problems, blocker } = deriveWorkflowBrief(
     synthesisProse,
     structuredSynthesis,
@@ -125,6 +144,30 @@ export function WorkflowBrief({
         ? RUN_PAGE_COPY.presentEvidenceLead
         : "Update your pitch from this verdict, then start another review when ready.";
 
+  const openCaseWithExperiment = async () => {
+    if (!workspaceId || casePending) return;
+    setCasePending(true);
+    try {
+      const { experiment: caseExp } = await ensureCaseExperiment(
+        workspaceId,
+        seedFromRunExperiment(experiment),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: validationDataQueryKey(workspaceId) }),
+        queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) }),
+      ]);
+      router.push(caseValidationHref(workspaceId, caseExp.id));
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? parseApiDetail(error.body) : "Could not add experiment to Case";
+      toast.error(message ?? "Could not add experiment to Case");
+      // Still land on Case — board is usable even if persist failed.
+      router.push(caseValidationHref(workspaceId));
+    } finally {
+      setCasePending(false);
+    }
+  };
+
   return (
     <div id="next-action" className={cn("mt-5 scroll-mt-6 space-y-3", className)}>
       {showPrimaryCta ? (
@@ -143,9 +186,18 @@ export function WorkflowBrief({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {showCasePrimary ? (
-              <Link href={resolvedPrimary.href} className={heatCtaClass}>
+              <button
+                type="button"
+                className={heatCtaClass}
+                disabled={casePending}
+                aria-busy={casePending || undefined}
+                onClick={() => void openCaseWithExperiment()}
+              >
+                {casePending ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+                ) : null}
                 {resolvedPrimary.label}
-              </Link>
+              </button>
             ) : evidenceReplayPending ? (
               <span className="font-sans text-sm text-ink-muted" aria-live="polite">
                 {RUN_PAGE_COPY.evidenceStatusLoading}

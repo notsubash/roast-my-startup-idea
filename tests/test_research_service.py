@@ -156,6 +156,37 @@ class ResearchServiceTest(unittest.TestCase):
         self.assertEqual(len(payload["findings"]), 2)
         self.assertTrue(all("snippet" in row for row in payload["findings"]))
 
+    def test_build_research_context_drops_dictionary_noise(self):
+        class DictionaryHeavyClient:
+            def search(self, query: str, max_results: int, **_kwargs) -> list[dict]:
+                return [
+                    {
+                        "title": "ACOUSTIC Definition & Meaning - Merriam-Webster",
+                        "url": "https://www.merriam-webster.com/dictionary/acoustic",
+                        "content": "acoustic borrowed from Medieval Latin",
+                    },
+                    {
+                        "title": "Ambient air quality sensor networks market overview",
+                        "url": "https://example.com/air-quality-market",
+                        "content": "Municipal mesh sensors are growing in dense Asian cities.",
+                    },
+                ]
+
+        context = build_research_context(
+            startup_idea="Ambient air quality mesh",
+            tavily_client=DictionaryHeavyClient(),
+            max_results=3,
+            enabled=True,
+            decision=WebSearchDecision(
+                use_search=True,
+                rationale="Need market context.",
+                query="ambient air quality sensor network competitors",
+            ),
+        )
+        assert context is not None
+        self.assertEqual(len(context.findings), 1)
+        self.assertIn("air-quality-market", context.findings[0].url)
+
     def test_tavily_unauthorized_returns_empty_results(self):
         client = TavilyHttpClient("bad-key")
         with patch("research.service.request.urlopen") as urlopen:

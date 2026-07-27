@@ -112,7 +112,7 @@ class ReadinessTest(unittest.TestCase):
                 )
             ],
         )
-        self.assertIn("ready to roast", _deterministic_briefing(ready).lower())
+        self.assertIn("ready to review", _deterministic_briefing(ready).lower())
 
     def test_briefing_falls_back_when_structured_output_is_none(self):
         readiness = evaluate_readiness(SAMPLE, [])

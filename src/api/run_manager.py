@@ -470,12 +470,14 @@ class RunManager:
         roast_panel = appeal_baseline_panel(original_panel, debate_result)
         startup_idea = build_startup_idea_context(run_id, record.request)
         idea_store = get_idea_store()
-        prior_records = [
-            idea
-            for idea in records_for_memory(idea_store, LOCAL_USER, startup_idea, limit=4)
-            if idea.id != run_id
-        ][:3]
-        memory_context = build_memory_context(prior_records) or None
+        memory_context = None
+        if record.request.enable_project_memory:
+            prior_records = [
+                idea
+                for idea in records_for_memory(idea_store, LOCAL_USER, startup_idea, limit=4)
+                if idea.id != run_id
+            ][:3]
+            memory_context = build_memory_context(prior_records) or None
 
         if settings.e2e_test_mode:
             from api.e2e_test_support import run_e2e_stub_appeal
@@ -670,6 +672,8 @@ class RunManager:
                 emit(research_findings_envelope(run_id=run_id, sequence=0, context=research))
             research_context = format_research_context(research) if research is not None else None
             idea_store = get_idea_store()
+            # None = auto-load prior ideas; "" = founder disabled project memory in settings.
+            memory_context = None if record.request.enable_project_memory else ""
             for event in stream_pipeline(
                 model,
                 startup_idea,
@@ -677,6 +681,7 @@ class RunManager:
                 user_id=LOCAL_USER,
                 idea_store=idea_store,
                 idea_id=run_id,
+                memory_context=memory_context,
                 research_context=research_context,
                 model_runtime=record.request.model_runtime,
                 abort_check=abort_check,

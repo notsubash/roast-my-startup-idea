@@ -11,6 +11,7 @@ import {
   waitForRunTerminalState,
   waitForStubRunCompleted,
 } from "../fixtures/run";
+import { listExperiments } from "../fixtures/validation";
 
 test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" }, () => {
   let workspaceId: string;
@@ -93,11 +94,41 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
     expect(status.status).toBe("completed");
   });
 
+  test("Continue on Case persists synthesis experiment and focuses it", async ({
+    page,
+    request,
+  }) => {
+    const created = await createStubRun(request, workspaceId);
+    await page.goto(`/run/${created.run_id}`);
+    await waitForRunTerminalState(page, "completed");
+
+    const continueBtn = page.getByRole("button", { name: "Continue on Case" });
+    await expect(continueBtn).toBeVisible({ timeout: 30_000 });
+    await continueBtn.click();
+
+    await expect(page).toHaveURL(/\/workspaces\/[^/]+\/validation\?experiment=/, {
+      timeout: 30_000,
+    });
+    await expect(page.getByText(/Run five buyer interviews/i).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/Threshold:/i).first()).toBeVisible();
+
+    const experiments = await listExperiments(request, workspaceId);
+    const seeded = experiments.find((e) => /buyer interviews/i.test(e.title));
+    expect(seeded).toBeTruthy();
+    expect(seeded?.pass_fail_threshold).toBeTruthy();
+
+    const focused = page.locator(`#experiment-${seeded!.id}`);
+    await expect(focused).toBeVisible();
+    await expect(focused.locator("[aria-current=true]")).toBeVisible();
+  });
+
   test("submits evidence once and shows revised outcome", async ({ page, request }) => {
     const created = await createStubRun(request, workspaceId);
     await page.goto(`/run/${created.run_id}`);
     await waitForRunTerminalState(page, "completed");
-    await expect(page.getByRole("link", { name: "Continue on Case" })).toBeVisible({
+    await expect(page.getByRole("button", { name: "Continue on Case" })).toBeVisible({
       timeout: 30_000,
     });
 

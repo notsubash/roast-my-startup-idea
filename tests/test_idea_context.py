@@ -53,6 +53,23 @@ class IdeaContextTest(unittest.TestCase):
         self.assertNotIn("<idea>", summary)
         self.assertNotIn("Target customer", summary)
 
+    def test_idea_display_summary_prefers_working_name_from_worksheet_xml(self):
+        xml = (
+            "<idea>\n"
+            "  <working_name>Emotion &amp; Tone-Aware AI Journaling</working_name>\n"
+            "  <audience>People who journal regularly to track moods</audience>\n"
+            "</idea>"
+        )
+        summary = idea_display_summary(xml, max_chars=120)
+        self.assertEqual(summary, "Emotion & Tone-Aware AI Journaling")
+        self.assertNotIn("<", summary)
+
+    def test_idea_display_summary_strips_nested_xml_without_working_name(self):
+        xml = "<idea><audience>Solo founders in Kathmandu</audience><problem>Too much noise</problem></idea>"
+        summary = idea_display_summary(xml, max_chars=120)
+        self.assertEqual(summary, "Solo founders in Kathmandu Too much noise")
+        self.assertNotIn("<audience>", summary)
+
     def test_idea_display_summary_truncates_at_word_boundary(self):
         long_idea = " ".join(["word"] * 30)
         wrapped = wrap_user_idea(long_idea)

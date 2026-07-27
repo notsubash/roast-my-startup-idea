@@ -25,10 +25,11 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
     await page.getByRole("button", { name: "Save workspace" }).click();
     expect((await createResponse).status()).toBe(201);
 
-    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+\/validation(\?log_interview=1)?$/, {
+    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+\/validation$/, {
       timeout: 15_000,
     });
-    await expect(page.getByRole("dialog", { name: /interview/i })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /interview/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Log interview" })).toBeVisible();
     await expectWorkspaceTab(page, "Case");
   });
 

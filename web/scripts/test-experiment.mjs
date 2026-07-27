@@ -8,6 +8,13 @@ import {
   nextExperimentStatus,
   resolveExperimentStatus,
 } from "../src/lib/experiment/experiment.ts";
+import {
+  findOpenExperimentByTitle,
+  methodFromQuestions,
+  normalizeExperimentTitle,
+  passFailThresholdFromSeed,
+  seedFromRunExperiment,
+} from "../src/lib/experiment/case-experiment-seed.ts";
 
 const KEYBOARD_VERDICTS = [
   {
@@ -97,4 +104,61 @@ test("formatExperimentLegacy includes title and effort", () => {
   const experiment = deriveExperiment("run-1", null, STRUCTURED_WITH_EXPERIMENT, KEYBOARD_VERDICTS);
   const legacy = formatExperimentLegacy(experiment);
   assert.match(legacy, /15 structured interviews/i);
+});
+
+test("passFailThresholdFromSeed prefers first question", () => {
+  const threshold = passFailThresholdFromSeed({
+    title: "Interview buyers",
+    hypothesis: "Buyers feel the pain weekly.",
+    audience: "Solo founders",
+    questions: ["Do they rank this in their top three pains?", "Would they pay?"],
+  });
+  assert.match(threshold, /Pass if the test answers:/);
+  assert.match(threshold, /top three pains/);
+});
+
+test("findOpenExperimentByTitle matches planned/active only", () => {
+  const rows = [
+    {
+      id: "done",
+      workspace_id: "ws",
+      title: "Interview buyers",
+      hypothesis: "Buyers feel the pain weekly.",
+      assumption_id: null,
+      method: null,
+      target: null,
+      pass_fail_threshold: null,
+      start_date: null,
+      due_date: null,
+      result: "ok",
+      decision: "continue",
+      status: "completed",
+      worksheet_version_id: null,
+    },
+    {
+      id: "open",
+      workspace_id: "ws",
+      title: "Interview Buyers",
+      hypothesis: "Buyers feel the pain weekly.",
+      assumption_id: null,
+      method: null,
+      target: null,
+      pass_fail_threshold: "3/5 yes",
+      start_date: null,
+      due_date: null,
+      result: null,
+      decision: "pending",
+      status: "planned",
+      worksheet_version_id: null,
+    },
+  ];
+  assert.equal(findOpenExperimentByTitle(rows, "interview buyers")?.id, "open");
+  assert.equal(normalizeExperimentTitle("  Interview   Buyers "), "interview buyers");
+});
+
+test("seedFromRunExperiment + methodFromQuestions round-trip display seed", () => {
+  const runExp = deriveExperiment("run-1", null, STRUCTURED_WITH_EXPERIMENT, KEYBOARD_VERDICTS);
+  const seed = seedFromRunExperiment(runExp);
+  assert.equal(seed.title, runExp.title);
+  assert.match(methodFromQuestions(seed.questions) ?? "", /1\. Do they rank/);
 });

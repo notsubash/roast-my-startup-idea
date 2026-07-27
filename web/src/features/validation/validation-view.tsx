@@ -56,10 +56,12 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
 
   const mutations = useValidationMutations(workspaceId);
 
-  // Open from ?log_interview=1 on mount (wizard deep-link); effect only clears the URL.
+  // Open from ?log_interview=1 on mount (Case "Log interview" deep-link); effect only clears the URL.
   const [interviewOpen, setInterviewOpen] = useState(
     () => searchParams.get("log_interview") === "1",
   );
+  // Keep ?experiment= in the URL (don't strip) so remount / share still focuses the row.
+  const focusExperimentId = searchParams.get("experiment");
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [experimentOpen, setExperimentOpen] = useState(false);
   const [questions, setQuestions] = useState<{ question: string; rationale: string }[]>([]);
@@ -92,6 +94,15 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
     if (searchParams.get("log_interview") !== "1") return;
     router.replace(`/workspaces/${workspaceId}/validation`, { scroll: false });
   }, [searchParams, router, workspaceId]);
+
+  useEffect(() => {
+    if (!focusExperimentId || !data?.experiments.some((e) => e.id === focusExperimentId)) {
+      return;
+    }
+    document
+      .getElementById(`experiment-${focusExperimentId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusExperimentId, data?.experiments]);
 
   const resetInterview = () => {
     setPersonLabel("");
@@ -252,6 +263,7 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
         experimentResult={experimentResult}
         experimentDecision={experimentDecision}
         revisePromptExperimentId={revisePromptExperimentId}
+        focusExperimentId={focusExperimentId}
         onStartComplete={setCompletingExperimentId}
         onCancelComplete={() => setCompletingExperimentId(null)}
         onResultChange={setExperimentResult}

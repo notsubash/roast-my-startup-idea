@@ -62,13 +62,15 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
 
   const launchMutation = useMutation({
     mutationFn: (readinessOverride: boolean) => {
-      const { model_runtime, max_debate_rounds, enable_web_search } = loadAdvancedSettings();
+      const { model_runtime, max_debate_rounds, enable_web_search, enable_project_memory } =
+        loadAdvancedSettings();
       return createRun({
         workspace_id: workspaceId,
         readiness_override: readinessOverride,
         model_runtime,
         max_debate_rounds,
         enable_web_search,
+        enable_project_memory,
       });
     },
     onSuccess: (data) => {

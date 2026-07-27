@@ -62,11 +62,26 @@ const workflow = read("src/features/run/workflow-brief.tsx");
 assert.match(workflow, /id="next-action"/);
 assert.doesNotMatch(workflow, /id="next-actions-strip"/);
 assert.match(workflow, /Problems &amp; experiment|Problems \& experiment/);
+assert.match(workflow, /ensureCaseExperiment|openCaseWithExperiment/);
 assert.match(workflow, /showCasePrimary/);
 assert.match(workflow, /presentEvidenceToJudges/);
 assert.ok(
   workflow.indexOf("showCasePrimary ?") < workflow.indexOf("evidenceReplayPending ?"),
   "Case CTA must render before evidenceReplayPending gate",
+);
+
+const ensure = read("src/lib/experiment/ensure-case-experiment.ts");
+assert.match(ensure, /export async function ensureCaseExperiment/);
+assert.match(ensure, /pass_fail_threshold/);
+assert.match(read("src/lib/experiment/case-experiment-seed.ts"), /passFailThresholdFromSeed/);
+
+const validation = read("src/features/validation/validation-view.tsx");
+assert.match(validation, /searchParams\.get\("experiment"\)/);
+assert.match(validation, /focusExperimentId/);
+assert.doesNotMatch(
+  validation,
+  /router\.replace\(`\/workspaces\/\$\{workspaceId\}\/validation`.*experiment/,
+  "do not strip ?experiment= before focus (remount would lose highlight)",
 );
 
 const resolve = read("src/features/run/resolve-verdict-next-action.ts");

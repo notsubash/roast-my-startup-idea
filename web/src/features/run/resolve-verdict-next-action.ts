@@ -52,9 +52,17 @@ export function revisePitchHref(workspaceId: string | null | undefined, runId: s
   return `/run/${runId}#next-action`;
 }
 
-/** Case Validation — source of truth for unfinished proof work (docs/loop-contract.md). */
-export function caseValidationHref(workspaceId: string): string {
-  return `/workspaces/${workspaceId}/validation`;
+/**
+ * Case Validation — source of truth for unfinished proof work (docs/loop-contract.md).
+ * Optional experimentId deep-links so Continue on Case focuses the persisted row.
+ */
+export function caseValidationHref(
+  workspaceId: string,
+  experimentId?: string | null,
+): string {
+  const base = `/workspaces/${workspaceId}/validation`;
+  if (!experimentId) return base;
+  return `${base}?experiment=${encodeURIComponent(experimentId)}`;
 }
 
 /**
