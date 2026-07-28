@@ -9,6 +9,7 @@ import {
   type AssumptionStatus,
 } from "@/lib/api/workspaces";
 import { Badge } from "@/ui/badge";
+import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Label } from "@/ui/label";
@@ -30,6 +31,9 @@ import type { ValidationMutations } from "./use-validation-mutations";
 
 /** ponytail: list until this many assumptions; board after that. */
 export const ASSUMPTION_BOARD_THRESHOLD = 5;
+
+/** Show this many cards per column before collapse. */
+const COLUMN_PREVIEW = 4;
 
 const LIST_PRIORITY: AssumptionStatus[] = [
   "untested",
@@ -68,7 +72,7 @@ function AssumptionStatusControl({
           id={`assumption-status-${assumption.id}`}
           className="mt-1 min-h-11"
           aria-busy={pending}
-          aria-label={`Move assumption to another status`}
+          aria-label="Move assumption to another status"
         >
           {pending ? (
             <span className="flex items-center gap-2">
@@ -111,7 +115,7 @@ function AssumptionCard({
 }) {
   const style = ASSUMPTION_STATUS_STYLE[assumption.status];
   return (
-    <Card className={cn("border-l-4 p-3", style.accent, style.tint)}>
+    <Card className={cn("p-3", style.tint)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-sans text-sm text-ink">{assumption.statement}</p>
         {showStatusBadge ? (
@@ -133,6 +137,66 @@ function AssumptionCard({
   );
 }
 
+function CollapsibleColumn({
+  status,
+  assumptions,
+  pendingId,
+  announcement,
+  onStatusChange,
+}: {
+  status: AssumptionStatus;
+  assumptions: Assumption[];
+  pendingId: string | null;
+  announcement: { id: string; message: string } | null;
+  onStatusChange: (id: string, status: AssumptionStatus) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const style = ASSUMPTION_STATUS_STYLE[status];
+  const count = assumptions.length;
+  const hidden = count > COLUMN_PREVIEW ? count - COLUMN_PREVIEW : 0;
+  const visible = expanded || hidden === 0 ? assumptions : assumptions.slice(0, COLUMN_PREVIEW);
+
+  return (
+    <div role="listitem" className="min-w-0 space-y-2">
+      <h3 className="flex items-center gap-2 font-sans text-meta font-semibold uppercase tracking-wide">
+        <span className={cn("size-2 shrink-0 rounded-full", style.dot)} aria-hidden />
+        <span className={style.text}>{ASSUMPTION_STATUS_LABEL[status]}</span>
+        <span className="ml-auto font-mono text-xs tabular-nums text-ink-subtle">{count}</span>
+      </h3>
+      <ul className="space-y-2">
+        {visible.map((assumption) => (
+          <li key={assumption.id}>
+            <AssumptionCard
+              assumption={assumption}
+              pendingId={pendingId}
+              announcement={
+                announcement?.id === assumption.id ? announcement.message : null
+              }
+              onStatusChange={onStatusChange}
+            />
+          </li>
+        ))}
+        {count === 0 ? (
+          <p className="font-sans text-xs text-ink-muted">
+            No {ASSUMPTION_STATUS_LABEL[status].toLowerCase()} assumptions
+          </p>
+        ) : null}
+      </ul>
+      {hidden > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-full"
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "Show less" : `Show all ${count}`}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export function shouldUseAssumptionBoard(assumptionCount: number): boolean {
   return assumptionCount > ASSUMPTION_BOARD_THRESHOLD;
 }
@@ -140,9 +204,16 @@ export function shouldUseAssumptionBoard(assumptionCount: number): boolean {
 export function AssumptionBoard({
   assumptions,
   mutations,
+  onAddPrompt,
+  fullWidth = false,
+  showHeading = true,
 }: {
   assumptions: Assumption[];
   mutations: ValidationMutations;
+  /** Opens Add evidence / related Case action when empty state CTA is used. */
+  onAddPrompt?: () => void;
+  fullWidth?: boolean;
+  showHeading?: boolean;
 }) {
   const { statusMutation } = mutations;
   const [announcement, setAnnouncement] = useState<{ id: string; message: string } | null>(
@@ -190,17 +261,24 @@ export function AssumptionBoard({
 
   if (!useBoard) {
     return (
-      <section aria-labelledby="assumption-board-heading">
-        <h2
-          id="assumption-board-heading"
-          className="font-sans text-section font-semibold text-ink"
-        >
-          Top risks
-        </h2>
-        <p className="mt-1 font-sans text-sm text-ink-muted">
-          Focus on the riskiest assumptions first. A board appears after{" "}
-          {ASSUMPTION_BOARD_THRESHOLD} assumptions.
-        </p>
+      <section
+        aria-labelledby={showHeading ? "assumption-board-heading" : undefined}
+        className={cn(fullWidth && "max-w-none")}
+      >
+        {showHeading ? (
+          <>
+            <h2
+              id="assumption-board-heading"
+              className="font-sans text-section font-semibold text-ink"
+            >
+              Top risks
+            </h2>
+            <p className="mt-1 font-sans text-sm text-ink-muted">
+              Focus on the riskiest assumptions first. A board appears after{" "}
+              {ASSUMPTION_BOARD_THRESHOLD} assumptions.
+            </p>
+          </>
+        ) : null}
         <ul className="mt-4 space-y-2" aria-label="Top risk assumptions">
           {rankedList.map((assumption) => (
             <li key={assumption.id}>
@@ -220,7 +298,14 @@ export function AssumptionBoard({
           <EmptyState
             className="mt-4"
             title="No assumptions yet"
-            description="Add assumptions from the Case action bar to track what must be true."
+            description="Log evidence or interviews from Add… — Gavel can suggest assumptions to track."
+            action={
+              onAddPrompt ? (
+                <Button type="button" variant="outline" onClick={onAddPrompt}>
+                  Add evidence
+                </Button>
+              ) : undefined
+            }
           />
         ) : null}
       </section>
@@ -228,52 +313,33 @@ export function AssumptionBoard({
   }
 
   return (
-    <section aria-labelledby="assumption-board-heading">
-      <h2
-        id="assumption-board-heading"
-        className="font-sans text-section font-semibold text-ink"
-      >
-        Assumption board
-      </h2>
+    <section
+      aria-labelledby={showHeading ? "assumption-board-heading" : undefined}
+      className={cn(fullWidth && "-mx-0 max-w-none md:-mx-4")}
+    >
+      {showHeading ? (
+        <h2
+          id="assumption-board-heading"
+          className="font-sans text-section font-semibold text-ink"
+        >
+          Assumption board
+        </h2>
+      ) : null}
       <div
         className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
         role="list"
         aria-label="Assumption kanban columns"
       >
-        {ASSUMPTION_COLUMNS.map((col) => {
-          const style = ASSUMPTION_STATUS_STYLE[col];
-          const count = byColumn[col].length;
-          return (
-            <div key={col} role="listitem" className="min-w-0 space-y-2">
-              <h3 className="flex items-center gap-2 font-sans text-meta font-semibold uppercase tracking-wide">
-                <span className={cn("size-2 shrink-0 rounded-full", style.dot)} aria-hidden />
-                <span className={style.text}>{ASSUMPTION_STATUS_LABEL[col]}</span>
-                <span className="ml-auto font-mono text-xs tabular-nums text-ink-subtle">
-                  {count}
-                </span>
-              </h3>
-              <ul className="space-y-2">
-                {byColumn[col].map((assumption) => (
-                  <li key={assumption.id}>
-                    <AssumptionCard
-                      assumption={assumption}
-                      pendingId={pendingId}
-                      announcement={
-                        announcement?.id === assumption.id ? announcement.message : null
-                      }
-                      onStatusChange={handleStatusChange}
-                    />
-                  </li>
-                ))}
-                {byColumn[col].length === 0 && (
-                  <p className="font-sans text-xs text-ink-muted">
-                    No {ASSUMPTION_STATUS_LABEL[col].toLowerCase()} assumptions
-                  </p>
-                )}
-              </ul>
-            </div>
-          );
-        })}
+        {ASSUMPTION_COLUMNS.map((col) => (
+          <CollapsibleColumn
+            key={col}
+            status={col}
+            assumptions={byColumn[col]}
+            pendingId={pendingId}
+            announcement={announcement}
+            onStatusChange={handleStatusChange}
+          />
+        ))}
       </div>
     </section>
   );

@@ -13,17 +13,17 @@ const STAMP_CONFIG: Record<
 > = {
   PASS: {
     Icon: CheckCircle,
-    className: "border-pass/40 bg-pass/10 text-pass",
+    className: "border-rule-soft bg-paper-2 text-pass",
     label: "PASS",
   },
   FAIL: {
     Icon: AlertTriangle,
-    className: "border-fail/40 bg-fail/10 text-fail",
+    className: "border-rule-soft bg-paper-2 text-fail",
     label: "FAIL",
   },
   CONDITIONAL: {
     Icon: HelpCircle,
-    className: "border-conditional/40 bg-conditional/10 text-conditional",
+    className: "border-rule-soft bg-paper-2 text-conditional",
     label: "CONDITIONAL",
   },
 };
@@ -42,7 +42,7 @@ export function VerdictStamp({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-2 rounded-ui border px-4 py-2 font-sans text-sm font-semibold uppercase tracking-wide",
+        "inline-flex items-center gap-2 rounded-ui border px-3 py-1.5 font-sans text-xs font-semibold uppercase tracking-wide",
         verdictClass,
         animate && "animate-stamp-slam",
         className,
@@ -50,7 +50,7 @@ export function VerdictStamp({
       role="img"
       aria-label={`Verdict: ${label}`}
     >
-      <Icon className="size-5 shrink-0" aria-hidden />
+      <Icon className="size-4 shrink-0" aria-hidden />
       {label}
     </div>
   );

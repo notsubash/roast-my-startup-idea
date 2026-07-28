@@ -16,10 +16,10 @@ function hearingExcerpt(content: string, maxLength = 160): string {
 
 function DebateTurnCompact({ turn }: { turn: DebateTurnView }) {
   const meta = speakerMeta(turn.speaker);
-  const accentText = meta.accentClass.split(" ")[0];
   const excerpt = hearingExcerpt(turn.content);
   const label =
     "lensTag" in meta ? `${meta.name} · ${meta.lensTag}` : meta.name;
+  const dotClass = "dotClass" in meta ? meta.dotClass : "bg-ink";
 
   return (
     <details className="group border-b border-rule-soft py-2 last:border-b-0">
@@ -29,7 +29,10 @@ function DebateTurnCompact({ turn }: { turn: DebateTurnView }) {
       >
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 pr-6">
           <span className="font-mono text-meta text-ink-subtle">R{turn.round}</span>
-          <span className={cn("font-sans text-sm font-semibold", accentText)}>{label}</span>
+          <span className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-ink">
+            <span className={cn("size-1.5 rounded-full", dotClass)} aria-hidden />
+            {label}
+          </span>
           {turn.thinking && (
             <span className="font-sans text-xs text-ink-muted">Thinking…</span>
           )}

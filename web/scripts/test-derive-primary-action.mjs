@@ -3,9 +3,15 @@ import assert from "node:assert/strict";
 /** Inline mirror of derivePrimaryAction / deriveValidationWorkbenchAction (Phase 3 labels). */
 function stageHref(base, stage, nextAction) {
   if (stage === "problem_clarity") return `${base}/worksheet`;
-  if (stage === "problem_evidence" && nextAction.toLowerCase().includes("interview")) {
-    return `${base}/validation?log_interview=1`;
+  const lower = nextAction.toLowerCase();
+  if (stage === "problem_evidence" && lower.includes("interview")) {
+    return `${base}/validation/interviews?log_interview=1`;
   }
+  if (stage === "problem_evidence") return `${base}/validation/evidence`;
+  if (stage === "solution_evidence" && lower.includes("experiment")) {
+    return `${base}/validation/experiments`;
+  }
+  if (stage === "competition_moat") return `${base}/validation/evidence`;
   return `${base}/validation#stage-${stage}`;
 }
 
@@ -32,7 +38,7 @@ function derivePrimaryAction(workspaceId, lifecycle, overview) {
     return { label: "Continue on Case", href: `${base}/validation` };
   }
   if (overview.active_experiment) {
-    return { label: "Add evidence", href: `${base}/validation` };
+    return { label: "Add evidence", href: `${base}/validation/evidence` };
   }
   if (overview.readiness.can_run_judges) {
     return { label: "Start review", href: `${base}/judges` };
@@ -97,7 +103,7 @@ const interviewOverview = {
 };
 const interview = derivePrimaryAction("abc", "discovery", interviewOverview);
 assert.equal(interview.label, "Log interview");
-assert.equal(interview.href, "/workspaces/abc/validation?log_interview=1");
+assert.equal(interview.href, "/workspaces/abc/validation/interviews?log_interview=1");
 assert.equal(
   deriveValidationWorkbenchAction("abc", "discovery", interviewOverview).kind,
   "log_interview",

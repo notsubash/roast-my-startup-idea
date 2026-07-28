@@ -107,14 +107,13 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
     await expect(continueBtn).toBeVisible({ timeout: 30_000 });
     await continueBtn.click();
 
-    await expect(page).toHaveURL(/\/workspaces\/[^/]+\/validation\?experiment=/, {
+    await expect(page).toHaveURL(/\/workspaces\/[^/]+\/validation\/experiments\?experiment=/, {
       timeout: 30_000,
     });
     await expect(page.getByText(/Run five buyer interviews/i).first()).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByText(/Threshold:/i).first()).toBeVisible();
-
+    // Threshold lives under Details disclosure after redesign.
     const experiments = await listExperiments(request, workspaceId);
     const seeded = experiments.find((e) => /buyer interviews/i.test(e.title));
     expect(seeded).toBeTruthy();
@@ -122,6 +121,8 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
 
     const focused = page.locator(`#experiment-${seeded!.id}`);
     await expect(focused).toBeVisible();
+    await focused.getByRole("button", { name: "Details" }).click();
+    await expect(focused.getByText(/Threshold:/i)).toBeVisible();
     await expect(focused.locator("[aria-current=true]")).toBeVisible();
   });
 

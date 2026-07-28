@@ -95,4 +95,30 @@ Locked decisions for the Gavel UI/UX program. Append-only; supersede with a new 
 ### D-017 Phase 4 exit
 - **Decision:** Phase 4 closed (2026-07-28).
 - **Reports:** `docs/design/phase-4-resilience-report.md`, `docs/design/accessibility-compliance-pass.md`, `docs/design/accessibility-and-inclusion-matrix.md`
-- **Next:** Phase 5 governance and handoff freeze.
+- **Next:** Phase 5a IA + surface craft, then Phase 5b governance.
+
+## 2026-07-28 — Phase 5a IA + surface craft
+
+### D-018 Case hub IA
+- **Decision:** Case stays the ledger of truth. Assumptions / Evidence / Experiments / Interviews are **Case sub-routes** with secondary nav under Case — **not** global sidebar items.
+- **Why:** Those destinations only exist inside one idea; global sidebar is cross-idea (Ideas). Loop contract: Case owns unfinished proof.
+- **Routes:** `/validation` (Overview hub), `/validation/assumptions|evidence|experiments|interviews`.
+
+### D-019 Dismissible menus
+- **Decision:** Floating menus (Add…, MoreMenu, Advanced) use shared `Menu` with outside-click + Escape + close-on-select. Content `<details>` stay for inline disclosure.
+- **Why:** Raw `<details>` popovers did not dismiss on background click.
+
+### D-020 Actionable Case progress
+- **Decision:** Replace static validation badge checklist with an actionable stage list (completed quiet; current focus + CTA).
+- **Why:** Non-interactive chips read as decoration and competed with the Next step strip.
+
+### D-021 Logo + landing climax
+- **Decision:** Lightweight geometric Gavel mark (ink block + strike + steel accent). Landing verdict visual is a calm climax card (verdict / why / primary CTA), not a tilted admin form mock.
+
+### D-022 Judge chrome quieting
+- **Decision:** Judge identity = small color dot + ink labels. Stance/FAIL stamps use paper + status text. Compact columns show concern + proof; Fix / critique / before-debate under Full read.
+- **Why:** Loud multicolor borders and dense columns fought scanability.
+
+### D-023 Phase 5a scope vs 5b
+- **Decision:** Phase 5a = this IA + craft pass. Phase 5b = governance / handoff freeze from the master plan.
+- **Next:** Phase 5b after 5a lands.

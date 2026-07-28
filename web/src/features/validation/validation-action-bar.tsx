@@ -11,6 +11,7 @@ import type {
 } from "@/lib/api/workspaces";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
+import { Menu, useMenuClose } from "@/ui/menu";
 
 import type { ValidationMutations } from "./use-validation-mutations";
 
@@ -80,55 +81,52 @@ export function ValidationActionBar({
         </Button>
       )}
 
-      <details className="relative">
-        <summary
-          className={cn(
-            "inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-ui border border-rule-soft bg-card px-4",
-            "font-sans text-sm font-semibold text-ink transition-colors duration-200",
-            "hover:bg-paper-2 active:bg-paper",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta",
-            "[&::-webkit-details-marker]:hidden",
-          )}
-        >
-          Add…
-          <ChevronDown className="size-4 text-ink-muted" aria-hidden />
-        </summary>
-        <div
-          className="absolute left-0 z-10 mt-1 min-w-56 rounded-ui border border-rule-soft bg-card py-1 shadow-soft"
-          role="group"
-          aria-label="Add validation items"
-        >
-          <MenuItem
-            label="Suggest interview questions"
+      <Menu
+        label="Add validation items"
+        triggerClassName={cn(
+          "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-ui border border-rule-soft bg-card px-4",
+          "font-sans text-sm font-semibold text-ink transition-colors duration-200",
+          "hover:bg-paper-2 active:bg-paper",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta",
+        )}
+        trigger={
+          <>
+            Add…
+            <ChevronDown className="size-4 text-ink-muted" aria-hidden />
+          </>
+        }
+        panelClassName="min-w-56"
+      >
+        <AddMenuItem
+          label="Suggest interview questions"
+          icon
+          pending={questionsMutation.isPending}
+          onClick={runSuggestQuestions}
+        />
+        {primary.kind !== "log_interview" ? (
+          <AddMenuItem label="Log interview" onClick={onLogInterview} />
+        ) : null}
+        {primary.kind !== "add_evidence" ? (
+          <AddMenuItem label="Add evidence" onClick={onAddEvidence} />
+        ) : null}
+        {primary.kind !== "start_experiment" ? (
+          <AddMenuItem label="Start experiment" onClick={onStartExperiment} />
+        ) : null}
+        {primary.kind !== "scan_competitors" ? (
+          <AddMenuItem
+            label="Map competitors"
             icon
-            pending={questionsMutation.isPending}
-            onClick={runSuggestQuestions}
+            pending={competitorScanMutation.isPending}
+            onClick={runCompetitorScan}
+            hint="Logs research as evidence; Pitch keeps the short summary"
           />
-          {primary.kind !== "log_interview" ? (
-            <MenuItem label="Log interview" onClick={onLogInterview} />
-          ) : null}
-          {primary.kind !== "add_evidence" ? (
-            <MenuItem label="Add evidence" onClick={onAddEvidence} />
-          ) : null}
-          {primary.kind !== "start_experiment" ? (
-            <MenuItem label="Start experiment" onClick={onStartExperiment} />
-          ) : null}
-          {primary.kind !== "scan_competitors" ? (
-            <MenuItem
-              label="Map competitors"
-              icon
-              pending={competitorScanMutation.isPending}
-              onClick={runCompetitorScan}
-              hint="Logs research as evidence; Pitch keeps the short summary"
-            />
-          ) : null}
-        </div>
-      </details>
+        ) : null}
+      </Menu>
     </section>
   );
 }
 
-function MenuItem({
+function AddMenuItem({
   label,
   icon,
   pending,
@@ -141,9 +139,12 @@ function MenuItem({
   onClick: () => void;
   hint?: string;
 }) {
+  const close = useMenuClose();
+
   return (
     <button
       type="button"
+      role="menuitem"
       disabled={pending}
       aria-busy={pending || undefined}
       title={hint}
@@ -152,7 +153,10 @@ function MenuItem({
         "hover:bg-paper-2 active:bg-paper disabled:opacity-50",
         "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cta",
       )}
-      onClick={onClick}
+      onClick={() => {
+        onClick();
+        close?.();
+      }}
     >
       <span className="inline-flex items-center gap-2">
         {pending ? (

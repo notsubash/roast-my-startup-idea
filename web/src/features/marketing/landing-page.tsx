@@ -133,13 +133,13 @@ export function LandingPage() {
               return (
                 <article
                   key={id}
-                  className={cn(
-                    "rounded-ui border bg-paper p-3",
-                    judge.accentClass,
-                  )}
+                  className="rounded-ui border border-rule-soft bg-paper p-3"
                 >
-                  <p className="font-sans text-sm font-semibold">{judge.name}</p>
-                  <p className="mt-1 font-sans text-xs font-medium text-ink">
+                  <p className="inline-flex items-center gap-2 font-sans text-sm font-semibold text-ink">
+                    <span className={cn("size-2 rounded-full", judge.dotClass)} aria-hidden />
+                    {judge.name}
+                  </p>
+                  <p className="mt-1 font-sans text-xs font-medium text-ink-muted">
                     {judge.lensTag}
                   </p>
                 </article>

@@ -10,8 +10,9 @@ export function judgeStanceLabel(verdict: VerdictLabel): string {
   return STANCE_LABEL[verdict];
 }
 
+/** Quiet stance chips — status tokens, not loud colored theater. */
 export const STANCE_CLASS: Record<VerdictLabel, string> = {
-  PASS: "border-pass/40 bg-pass/5 text-pass",
-  CONDITIONAL: "border-conditional/40 bg-conditional/5 text-conditional",
-  FAIL: "border-fail/40 bg-fail/5 text-fail",
+  PASS: "border-rule-soft bg-paper-2 text-pass",
+  CONDITIONAL: "border-rule-soft bg-paper-2 text-conditional",
+  FAIL: "border-rule-soft bg-paper-2 text-fail",
 };

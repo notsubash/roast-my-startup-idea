@@ -143,13 +143,13 @@ export async function getWorksheetVersionDiff(
   return response.json();
 }
 
-/** Phase 2: primary may be the only visible action; others live under Add… */
+/** Phase 5a: primary may be the only visible action; others live under Add… menu. */
 export async function clickValidationAction(page: Page, name: string | RegExp) {
   const button = page.getByRole("button", { name });
   if (await button.isVisible()) {
     await button.click();
     return;
   }
-  await page.locator("summary").filter({ hasText: "Add…" }).click();
-  await page.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Add validation items" }).click();
+  await page.getByRole("menuitem", { name }).click();
 }

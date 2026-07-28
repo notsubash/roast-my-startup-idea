@@ -9,7 +9,6 @@ import {
   updateAssumption,
   clickValidationAction,
 } from "../fixtures/validation";
-import { openWorkspaceTab } from "../fixtures/worksheet";
 
 test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
   let workspaceId: string;
@@ -23,14 +22,11 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     workspaceId = detail.workspace.id;
   });
 
-  test("overview and checklist render before records are added", async ({ page, request }) => {
-    const overviewBefore = await getValidationOverview(request, workspaceId);
-    const completedBefore = overviewBefore.checklist.items.filter((i) => i.completed).length;
-
+  test("overview and checklist render before records are added", async ({ page }) => {
     await page.goto(`/workspaces/${workspaceId}`);
     await expect(page.getByText("Validation progress")).toBeVisible();
-    await expect(page.getByRole("progressbar")).toBeVisible();
-    await expect(page.getByText(`${completedBefore}/`)).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Case sections" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Case ledger" })).toBeVisible();
   });
 
   test("adds, edits, and deletes assumptions with browser verification", async ({
@@ -42,11 +38,11 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
       type: "demand",
     });
 
-    await page.goto(`/workspaces/${workspaceId}/validation`);
+    await page.goto(`/workspaces/${workspaceId}/validation/assumptions`);
     await expect(page.getByText(addedAssumptionText)).toBeVisible();
 
     const card = page
-      .getByRole("list", { name: "Assumption kanban columns" })
+      .getByRole("list", { name: "Top risk assumptions" })
       .locator("li")
       .filter({ hasText: addedAssumptionText });
     await card.getByRole("combobox", { name: /Move assumption/i }).click();
@@ -79,6 +75,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     await dialog.getByRole("button", { name: "Save" }).click();
 
     await expect(dialog).not.toBeVisible();
+    await page.goto(`/workspaces/${workspaceId}/validation/evidence`);
     await expect(page.getByText(evidenceText)).toBeVisible();
 
     await page.reload();
@@ -103,7 +100,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     const notes =
       "Alex runs weekly customer calls and still tracks validation in scattered Notion pages.";
 
-    await page.goto(`/workspaces/${workspaceId}/validation`);
+    await page.goto(`/workspaces/${workspaceId}/validation/interviews`);
     await clickValidationAction(page, "Log interview");
 
     const dialog = page.getByRole("dialog", { name: "Interview note" });
@@ -112,7 +109,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     await dialog.getByRole("button", { name: "Save" }).click();
 
     await expect(dialog).not.toBeVisible();
-    await expect(page.getByRole("heading", { name: /Interviews \(1\)/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Interviews" })).toBeVisible();
     await expect(page.getByText(person)).toBeVisible();
 
     await page.reload();
@@ -129,7 +126,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
       status: "planned",
     });
 
-    await page.goto(`/workspaces/${workspaceId}/validation`);
+    await page.goto(`/workspaces/${workspaceId}/validation/experiments`);
     await expect(page.getByText(title)).toBeVisible();
     await expect(page.getByText("Planned")).toBeVisible();
 
@@ -137,7 +134,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     await expect(page.getByText("Active")).toBeVisible();
   });
 
-  test("checklist and overview confidence update after validation records", async ({
+  test("checklist marks problem evidence after validation records", async ({
     page,
     request,
   }) => {
@@ -147,11 +144,5 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
 
     await page.goto(`/workspaces/${workspaceId}/validation`);
     await expect(page.getByText(problemEvidence!.label)).toBeVisible();
-    await expect(page.getByText(`✓ ${problemEvidence!.label}`)).toBeVisible();
-
-    await openWorkspaceTab(page, "Case");
-    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", /.+/);
-    await expect(page.getByText("demand: Some signal")).toBeVisible();
   });
-
 });

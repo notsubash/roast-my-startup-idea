@@ -111,6 +111,6 @@ test("caseValidationHref", () => {
   assert.equal(caseValidationHref("ws-9"), "/workspaces/ws-9/validation");
   assert.equal(
     caseValidationHref("ws-9", "exp-1"),
-    "/workspaces/ws-9/validation?experiment=exp-1",
+    "/workspaces/ws-9/validation/experiments?experiment=exp-1",
   );
 });

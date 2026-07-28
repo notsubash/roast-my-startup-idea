@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { GavelLogo } from "@/components/gavel-logo";
 import { AppealResultView } from "@/features/appeal/appeal-result";
 import { CompleteExperimentModal } from "@/features/appeal/complete-experiment-modal";
 import { EvidenceProgressDelta } from "@/features/appeal/evidence-progress-delta";
@@ -35,6 +36,7 @@ import { VerdictTallyBar } from "@/features/run/verdict-tally";
 import { VerdictStamp } from "@/features/run/verdict-stamp";
 import { WorkflowBrief } from "@/features/run/workflow-brief";
 import { AssumptionBoard } from "@/features/validation/assumption-board";
+import { CaseNav } from "@/features/validation/case-nav";
 import { EvidenceDialog } from "@/features/validation/evidence-dialog";
 import { ExperimentDialog } from "@/features/validation/experiment-dialog";
 import { EvidenceLog } from "@/features/validation/evidence-log";
@@ -74,6 +76,8 @@ import {
 } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { Label } from "@/ui/label";
+import { Menu } from "@/ui/menu";
+import { MoreMenu, MoreMenuItem } from "@/ui/more-menu";
 import {
   Select,
   SelectContent,
@@ -275,6 +279,7 @@ function DevGalleryContent() {
       </div>
 
       <Section title="Primitives">
+        <GavelLogo size={36} showName />
         <Button>Primary action</Button>
         <Button variant="secondary">Secondary</Button>
         <Button variant="outline">Outline</Button>
@@ -288,6 +293,18 @@ function DevGalleryContent() {
           <span className="inline-block size-4 animate-spin rounded-full border border-rule-soft border-t-transparent" />
           Loading
         </Button>
+
+        <Menu
+          label="Demo menu"
+          triggerClassName={secondaryCtaClass}
+          trigger="Open menu"
+        >
+          <MoreMenuItem onClick={() => toast.info("Item one")}>Item one</MoreMenuItem>
+          <MoreMenuItem onClick={() => toast.info("Item two")}>Item two</MoreMenuItem>
+        </Menu>
+        <MoreMenu label="More demo">
+          <MoreMenuItem onClick={() => toast.info("More item")}>More item</MoreMenuItem>
+        </MoreMenu>
 
         <div className="w-full max-w-sm space-y-4">
           <Input placeholder="Empty" aria-label="Empty input" />
@@ -673,6 +690,9 @@ function DevGalleryContent() {
         <Subsection label="WorkspaceNav">
           <WorkspaceNav workspaceId="ws-demo" />
         </Subsection>
+        <Subsection label="CaseNav">
+          <CaseNav workspaceId="ws-demo" />
+        </Subsection>
 
         <Subsection label="WorkspaceActionBar">
           <div className="flex flex-wrap items-start gap-8">
@@ -797,9 +817,36 @@ function DevGalleryContent() {
           </div>
         </Subsection>
 
-        <ValidationProgressChecklist overview={MOCK_OVERVIEW} isLoading={false} isError={false} onRetry={() => {}} />
-        <ValidationProgressChecklist overview={undefined} isLoading isError={false} onRetry={() => {}} />
-        <ValidationProgressChecklist overview={undefined} isLoading={false} isError onRetry={() => toast.info("Retry")} />
+        <ValidationProgressChecklist
+          workspaceId="ws-demo"
+          overview={MOCK_OVERVIEW}
+          isLoading={false}
+          isError={false}
+          onRetry={() => {}}
+          onLogInterview={() => toast.info("Log interview")}
+          onAddEvidence={() => toast.info("Add evidence")}
+          onStartExperiment={() => toast.info("Start experiment")}
+        />
+        <ValidationProgressChecklist
+          workspaceId="ws-demo"
+          overview={undefined}
+          isLoading
+          isError={false}
+          onRetry={() => {}}
+          onLogInterview={() => {}}
+          onAddEvidence={() => {}}
+          onStartExperiment={() => {}}
+        />
+        <ValidationProgressChecklist
+          workspaceId="ws-demo"
+          overview={undefined}
+          isLoading={false}
+          isError
+          onRetry={() => toast.info("Retry")}
+          onLogInterview={() => {}}
+          onAddEvidence={() => {}}
+          onStartExperiment={() => {}}
+        />
 
         <AssumptionBoard assumptions={MOCK_ASSUMPTIONS} mutations={stubMutations} />
         <AssumptionBoard assumptions={[]} mutations={stubMutations} />

@@ -62,7 +62,7 @@ export function caseValidationHref(
 ): string {
   const base = `/workspaces/${workspaceId}/validation`;
   if (!experimentId) return base;
-  return `${base}?experiment=${encodeURIComponent(experimentId)}`;
+  return `${base}/experiments?experiment=${encodeURIComponent(experimentId)}`;
 }
 
 /**

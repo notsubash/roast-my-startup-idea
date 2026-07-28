@@ -10,9 +10,15 @@ const WORKSHEET_STAGES = new Set<ValidationStage>(["problem_clarity"]);
 
 function stageHref(base: string, stage: ValidationStage, nextAction: string): string {
   if (WORKSHEET_STAGES.has(stage)) return `${base}/worksheet`;
-  if (stage === "problem_evidence" && nextAction.toLowerCase().includes("interview")) {
-    return `${base}/validation?log_interview=1`;
+  const lower = nextAction.toLowerCase();
+  if (stage === "problem_evidence" && lower.includes("interview")) {
+    return `${base}/validation/interviews?log_interview=1`;
   }
+  if (stage === "problem_evidence") return `${base}/validation/evidence`;
+  if (stage === "solution_evidence" && lower.includes("experiment")) {
+    return `${base}/validation/experiments`;
+  }
+  if (stage === "competition_moat") return `${base}/validation/evidence`;
   return `${base}/validation#stage-${stage}`;
 }
 
@@ -49,7 +55,7 @@ export function derivePrimaryAction(
 
   // Match backend: active experiment wins over readiness/judges
   if (overview.active_experiment) {
-    return { label: "Add evidence", href: `${base}/validation` };
+    return { label: "Add evidence", href: `${base}/validation/evidence` };
   }
 
   if (overview.readiness.can_run_judges) {
