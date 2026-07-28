@@ -210,7 +210,7 @@ export function AssumptionBoard({
 }: {
   assumptions: Assumption[];
   mutations: ValidationMutations;
-  /** Opens Add evidence / related Case action when empty state CTA is used. */
+  /** Opens Add assumption when empty state CTA is used. */
   onAddPrompt?: () => void;
   fullWidth?: boolean;
   showHeading?: boolean;
@@ -298,11 +298,11 @@ export function AssumptionBoard({
           <EmptyState
             className="mt-4"
             title="No assumptions yet"
-            description="Log evidence or interviews from Add… — Gavel can suggest assumptions to track."
+            description="Add the riskiest bets this idea depends on — then gather evidence against them."
             action={
               onAddPrompt ? (
                 <Button type="button" variant="outline" onClick={onAddPrompt}>
-                  Add evidence
+                  Add assumption
                 </Button>
               ) : undefined
             }

@@ -25,6 +25,9 @@ import {
   EXPERIMENT_STATUS_LABEL,
 } from "./validation-labels";
 import type { ValidationMutations } from "./use-validation-mutations";
+import { experimentDisplayCopy } from "@/lib/experiment/experiment-display";
+
+export { experimentHypothesisIsRedundant } from "@/lib/experiment/experiment-display";
 
 function ExperimentCompleteForm({
   experimentId,
@@ -121,6 +124,7 @@ function ExperimentRow({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const focused = focusExperimentId === experiment.id;
   const completing = completingExperimentId === experiment.id;
+  const { headline, detail } = experimentDisplayCopy(experiment.title, experiment.hypothesis);
 
   return (
     <li
@@ -133,15 +137,17 @@ function ExperimentRow({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-sans text-body font-semibold text-ink">{experiment.title}</h3>
-            <Badge variant="default">
+          <div className="flex flex-wrap items-start gap-2">
+            <h3 className="min-w-0 flex-1 whitespace-normal break-words font-sans text-body font-semibold text-ink">
+              {headline}
+            </h3>
+            <Badge variant="default" className="shrink-0">
               {EXPERIMENT_STATUS_LABEL[experiment.status] ?? experiment.status}
             </Badge>
           </div>
-          <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">
-            {experiment.hypothesis}
-          </p>
+          {detail ? (
+            <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">{detail}</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {experiment.status === "planned" ? (

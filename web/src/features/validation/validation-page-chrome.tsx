@@ -1,11 +1,20 @@
+const DEFAULT_LEDE =
+  "Collect proof against the riskiest assumptions before you start a review.";
+
 export function ValidationPageChrome({
   children,
+  title = "Overview",
   subtitle,
+  lede = DEFAULT_LEDE,
   actions,
   nextStep,
 }: {
   children: React.ReactNode;
+  /** Page title — matches the active Case tab. */
+  title?: string;
   subtitle?: string;
+  /** Optional supporting line under the working name. Pass null to hide. */
+  lede?: string | null;
   actions?: React.ReactNode;
   /** Checklist next action — one “what’s next” line above the workbench (D-012). */
   nextStep?: string | null;
@@ -19,14 +28,14 @@ export function ValidationPageChrome({
               Case
             </p>
             <h1 className="font-sans text-display-home font-semibold tracking-tight text-ink md:text-display-md">
-              Evidence
+              {title}
             </h1>
             {subtitle ? (
               <p className="font-sans text-lg font-medium leading-snug text-ink">{subtitle}</p>
             ) : null}
-            <p className="max-w-prose font-sans text-sm leading-relaxed text-ink-muted">
-              Collect proof against the riskiest assumptions before you start a review.
-            </p>
+            {lede ? (
+              <p className="max-w-prose font-sans text-sm leading-relaxed text-ink-muted">{lede}</p>
+            ) : null}
           </div>
           {actions}
         </div>

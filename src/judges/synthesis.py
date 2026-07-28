@@ -12,7 +12,7 @@ from verification import assess_lens_uniqueness, is_degenerate_fixes, is_degener
 
 SYNTHESIS_ITEM_MAX_LENGTH = 300
 BIGGEST_DISAGREEMENT_MAX_LENGTH = 400
-EXPERIMENT_TITLE_MAX_LENGTH = 200
+EXPERIMENT_TITLE_MAX_LENGTH = 120
 EXPERIMENT_AUDIENCE_MAX_LENGTH = 120
 EXPERIMENT_HYPOTHESIS_MAX_LENGTH = 300
 _NUMBERED_PROSE_SYNTHESIS = re.compile(r"\*\*1\.\s*Overall verdict:\*\*", re.I)
@@ -74,17 +74,20 @@ class RecommendedExperiment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(
-        min_length=10,
+        min_length=3,
         max_length=EXPERIMENT_TITLE_MAX_LENGTH,
-        description="One plain sentence naming the experiment action grounded in highest_priority.",
+        description=(
+            "Short experiment label (about 3–8 words), e.g. '5 buyer LOI calls'. "
+            "Not the full hypothesis."
+        ),
     )
     audience: str = Field(min_length=5, max_length=EXPERIMENT_AUDIENCE_MAX_LENGTH)
     hypothesis: str = Field(
         min_length=10,
         max_length=EXPERIMENT_HYPOTHESIS_MAX_LENGTH,
         description=(
-            "Assumption under test, including pass/fail threshold language "
-            "(counts, %, signed artifacts, measurable bars)."
+            "Detailed assumption under test, including pass/fail threshold language "
+            "(counts, %, signed artifacts, measurable bars). Must not restate title."
         ),
     )
     questions: list[str] = Field(min_length=3, max_length=5)

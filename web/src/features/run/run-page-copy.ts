@@ -12,7 +12,7 @@
  * for one release so old imports don't break.
  *
  * Case-local heat (D-010, Case Validation only): Log interview · Add evidence ·
- * Start/Continue experiment · Map competitors.
+ * Add assumption · Start/Continue experiment · Map competitors.
  */
 
 /** Canonical product glossary — one preferred term per concept. */
@@ -59,7 +59,7 @@ export const RUN_PAGE_COPY = {
   submitEvidence: "Submit evidence",
   evidenceStatusLoading: "Checking evidence status…",
   viewEvidenceResult: "View evidence result",
-  judgePanel: "Judge detail",
+  judgePanel: "Judges",
   debateConsequence: "What the debate changed",
   debateConsequenceLead:
     "The sharpest split, score shifts after argument, and what still blocks a clear go.",
@@ -72,6 +72,9 @@ export const RUN_PAGE_COPY = {
   judgeProofNeeded: "Proof needed",
   judgeRecommendedFix: "Fix",
   debateTranscript: "Debate transcript",
+  /** Completed-run secondary layer: quieter debate detail under the judge grid. */
+  inspectDebate: "What the debate changed",
+  backToCase: "Back to Case",
   reviewComplete: "Review complete",
   reviewNotFound: "This review does not exist or the link is wrong.",
   submitIdea: "Review an idea",
@@ -81,7 +84,7 @@ export const RUN_PAGE_COPY = {
   openReview: "Open review",
   startReview: "Start review",
   submitAnother: "Review another idea",
-  shareExportMenu: "Share / export…",
+  shareExportMenu: "Export…",
   phaseReviewing: "The panel is reviewing your idea",
   reviewCancelled: "You stopped this review before it finished.",
   stopReviewTitle: "Stop this review?",

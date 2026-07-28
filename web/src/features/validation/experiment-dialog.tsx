@@ -51,6 +51,7 @@ export function ExperimentDialog({
 
   const title = (experimentDraft.title ?? "").trim();
   const hypothesis = (experimentDraft.hypothesis ?? "").trim();
+  const hasDraft = title.length > 0 || hypothesis.length > 0;
   const canCreate = title.length > 0 && hypothesis.length >= 10;
 
   const handleClose = (next: boolean) => {
@@ -75,11 +76,32 @@ export function ExperimentDialog({
             {aiAssisted ? <Badge variant="heat">AI draft</Badge> : null}
           </div>
           <DialogDescription>
-            {aiAssisted
-              ? "Review and edit before creating the experiment."
-              : "Sketch the experiment, or ask AI for a draft once you are ready."}
+            Write the experiment yourself, or ask AI for a starting draft. If you already have
+            text below, AI will replace the fields with a fuller draft you can edit.
           </DialogDescription>
         </DialogHeader>
+
+        <div className="flex flex-wrap gap-2 rounded-ui border border-rule-soft bg-paper-2/70 p-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={runSuggest}
+            disabled={suggestExperimentMutation.isPending}
+          >
+            {suggestExperimentMutation.isPending ? (
+              <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+            ) : (
+              <Sparkles className="mr-2 size-4 text-info" aria-hidden />
+            )}
+            {hasDraft ? "Rewrite with AI" : "Suggest with AI"}
+          </Button>
+          <p className="w-full font-sans text-xs text-ink-muted">
+            {hasDraft
+              ? "Keeps you in control: review every field before saving."
+              : "Or skip AI and fill the fields below."}
+          </p>
+        </div>
 
         <div className="space-y-2">
           <Label htmlFor="exp-title">Title</Label>
@@ -87,6 +109,7 @@ export function ExperimentDialog({
             id="exp-title"
             value={experimentDraft.title ?? ""}
             onChange={(e) => onDraftChange({ ...experimentDraft, title: e.target.value })}
+            placeholder="Short label, e.g. 5 buyer LOI calls"
           />
         </div>
         <div className="space-y-2">
@@ -96,6 +119,7 @@ export function ExperimentDialog({
             rows={2}
             value={experimentDraft.hypothesis ?? ""}
             onChange={(e) => onDraftChange({ ...experimentDraft, hypothesis: e.target.value })}
+            placeholder="If we do X with Y people, we expect Z"
             aria-invalid={hypothesis.length > 0 && hypothesis.length < 10 ? true : undefined}
           />
           {hypothesis.length > 0 && hypothesis.length < 10 ? (
@@ -113,23 +137,9 @@ export function ExperimentDialog({
             onChange={(e) =>
               onDraftChange({ ...experimentDraft, pass_fail_threshold: e.target.value })
             }
+            placeholder="What result means continue vs kill"
           />
         </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="justify-self-start"
-          onClick={runSuggest}
-          disabled={suggestExperimentMutation.isPending}
-        >
-          {suggestExperimentMutation.isPending ? (
-            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-          ) : (
-            <Sparkles className="mr-2 size-4 text-info" aria-hidden />
-          )}
-          Suggest experiment
-        </Button>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => handleClose(false)}>

@@ -5,20 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-const CASE_TABS = [
-  { slug: "", label: "Overview" },
-  { slug: "assumptions", label: "Assumptions" },
-  { slug: "evidence", label: "Evidence" },
-  { slug: "experiments", label: "Experiments" },
-  { slug: "interviews", label: "Interviews" },
-] as const;
-
-function caseChildSlug(pathname: string, workspaceId: string): string {
-  const base = `/workspaces/${workspaceId}/validation`;
-  if (pathname === base) return "";
-  if (!pathname.startsWith(`${base}/`)) return "";
-  return pathname.slice(base.length + 1).split("/")[0] ?? "";
-}
+import { CASE_TABS, caseChildSlug } from "./case-tab";
 
 export function CaseNav({ workspaceId }: { workspaceId: string }) {
   const pathname = usePathname();

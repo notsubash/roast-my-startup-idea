@@ -2,6 +2,7 @@ import type { components } from "./types";
 
 export type RunPanelResponse = components["schemas"]["RunPanelResponse"] & {
   confidence_snapshot?: Record<string, unknown> | null;
+  structured_synthesis?: Record<string, unknown> | null;
 };
 
 export type AppealResponse = components["schemas"]["AppealResponse"] & {

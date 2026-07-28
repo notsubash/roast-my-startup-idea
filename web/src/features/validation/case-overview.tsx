@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 
-import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { cn } from "@/lib/utils";
 
 import { useCase } from "./case-shell";
+import { CaseLatestReview } from "./case-latest-review";
 import { ValidationProgressChecklist } from "./validation-progress-checklist";
+
+function clip(text: string, max = 110): string {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= max) return cleaned;
+  return `${cleaned.slice(0, max - 1).trimEnd()}…`;
+}
 
 export function CaseOverview() {
   const {
@@ -24,9 +31,10 @@ export function CaseOverview() {
   const base = `/workspaces/${workspaceId}/validation`;
   const { assumptions, experiments, evidence, interviews } = data;
 
+  const untested = assumptions.filter((a) => a.status === "untested" || a.status === "testing");
   const activeExperiment = experiments.find((e) => e.status === "active" || e.status === "planned");
-  const recentEvidence = evidence.slice(0, 2);
-  const topAssumptions = assumptions.slice(0, 3);
+  const latestEvidence = evidence[0];
+  const latestInterview = interviews[0];
 
   return (
     <div className="space-y-8">
@@ -41,6 +49,8 @@ export function CaseOverview() {
         onStartExperiment={openStartExperiment}
       />
 
+      <CaseLatestReview workspaceId={workspaceId} />
+
       <section aria-labelledby="case-summary-heading" className="space-y-3">
         <h2 id="case-summary-heading" className="font-sans text-section font-semibold text-ink">
           Case ledger
@@ -51,9 +61,16 @@ export function CaseOverview() {
             title="Assumptions"
             count={assumptions.length}
             preview={
-              topAssumptions.length
-                ? topAssumptions.map((a) => a.statement).join(" · ")
-                : "Map what must be true before a review."
+              untested[0]
+                ? clip(untested[0].statement)
+                : assumptions[0]
+                  ? clip(assumptions[0].statement)
+                  : "Map what must be true before a review."
+            }
+            meta={
+              assumptions.length
+                ? `${untested.length} still untested`
+                : "Nothing tracked yet"
             }
           />
           <LedgerLink
@@ -61,9 +78,14 @@ export function CaseOverview() {
             title="Evidence"
             count={evidence.length}
             preview={
-              recentEvidence.length
-                ? recentEvidence.map((e) => e.type.replaceAll("_", " ")).join(" · ")
+              latestEvidence
+                ? clip(latestEvidence.content)
                 : "Log interviews, research, and proof."
+            }
+            meta={
+              latestEvidence
+                ? latestEvidence.type.replaceAll("_", " ")
+                : "Nothing logged yet"
             }
           />
           <LedgerLink
@@ -72,8 +94,15 @@ export function CaseOverview() {
             count={experiments.length}
             preview={
               activeExperiment
-                ? activeExperiment.title
+                ? clip(activeExperiment.title)
                 : "Run one falsifiable proof step this week."
+            }
+            meta={
+              activeExperiment
+                ? activeExperiment.status === "active"
+                  ? "In progress"
+                  : "Planned"
+                : "Nothing running"
             }
           />
           <LedgerLink
@@ -81,9 +110,14 @@ export function CaseOverview() {
             title="Interviews"
             count={interviews.length}
             preview={
-              interviews.length
-                ? `${interviews[0]?.person_label ?? "Recent notes"}`
+              latestInterview
+                ? clip(latestInterview.notes || latestInterview.person_label)
                 : "Capture conversations that test demand."
+            }
+            meta={
+              latestInterview
+                ? latestInterview.person_label
+                : "No conversations yet"
             }
           />
         </ul>
@@ -97,24 +131,31 @@ function LedgerLink({
   title,
   count,
   preview,
+  meta,
 }: {
   href: string;
   title: string;
   count: number;
   preview: string;
+  meta: string;
 }) {
   return (
     <li>
-      <Card className="p-4 transition-colors hover:bg-paper-2/60">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-sans text-sm font-semibold text-ink">{title}</h3>
-          <span className="font-mono text-xs tabular-nums text-ink-subtle">{count}</span>
-        </div>
-        <p className="mt-2 line-clamp-2 font-sans text-sm text-ink-muted">{preview}</p>
-        <Button asChild variant="ghost" size="sm" className="mt-3 -ml-2">
-          <Link href={href}>Open {title.toLowerCase()}</Link>
-        </Button>
-      </Card>
+      <Link
+        href={href}
+        className={cn(
+          "block rounded-ui focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta",
+        )}
+      >
+        <Card className="h-full p-4 transition-colors hover:bg-paper-2/60">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-sans text-sm font-semibold text-ink">{title}</h3>
+            <span className="font-mono text-xs tabular-nums text-ink-subtle">{count}</span>
+          </div>
+          <p className="mt-2 line-clamp-2 font-sans text-sm text-ink">{preview}</p>
+          <p className="mt-2 font-sans text-xs text-ink-muted">{meta}</p>
+        </Card>
+      </Link>
     </li>
   );
 }

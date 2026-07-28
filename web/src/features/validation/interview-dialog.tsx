@@ -32,8 +32,10 @@ export function InterviewDialog({
   suggestedAssumptionIds,
   onPersonLabelChange,
   onNotesChange,
+  onDismissQuestions,
   onSummarizeSuccess,
   onReset,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -46,12 +48,14 @@ export function InterviewDialog({
   suggestedAssumptionIds: string[];
   onPersonLabelChange: (value: string) => void;
   onNotesChange: (value: string) => void;
+  onDismissQuestions?: () => void;
   onSummarizeSuccess: (res: {
     summary: string;
     extracted_quotes: string[];
     suggested_assumption_ids: string[];
   }) => void;
   onReset: () => void;
+  onSaved?: () => void;
 }) {
   const { summarizeMutation, saveInterviewMutation } = mutations;
 
@@ -60,31 +64,21 @@ export function InterviewDialog({
     onOpenChange(next);
   };
 
+  const appendQuestion = (question: string) => {
+    const prefix = interviewNotes.trim() ? `${interviewNotes.trim()}\n\n` : "";
+    onNotesChange(`${prefix}Q: ${question}\nA: `);
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Interview note</DialogTitle>
           <DialogDescription>
-            Capture who you spoke with and what you learned. Summarize to extract quotes.
+            Log who you spoke with and what you learned. Suggested questions stay available for
+            the next person until you dismiss them.
           </DialogDescription>
         </DialogHeader>
-
-        {questions.length > 0 && (
-          <div className="rounded-ui border border-rule-soft bg-paper-2 p-4">
-            <p className="font-sans text-meta font-semibold uppercase tracking-wide text-ink-subtle">
-              Suggested questions
-            </p>
-            <ul className="mt-2 space-y-2 font-sans text-sm text-ink">
-              {questions.map((q) => (
-                <li key={q.question}>
-                  <span className="font-medium">{q.question}</span>
-                  <span className="block text-ink-muted">{q.rationale}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
 
         <div className="space-y-2">
           <Label htmlFor="person-label">Person</Label>
@@ -105,6 +99,58 @@ export function InterviewDialog({
             placeholder="Past behavior, workarounds, quotes..."
           />
         </div>
+
+        {questions.length > 0 ? (
+          <div className="rounded-ui border border-rule-soft bg-paper-2/80 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="font-sans text-sm font-semibold text-ink">Suggested questions</p>
+                <p className="mt-0.5 font-sans text-xs text-ink-muted">
+                  Reuse these across interviews. Add one into notes when you want an answer slot.
+                </p>
+              </div>
+              {onDismissQuestions ? (
+                <Button type="button" variant="ghost" size="sm" onClick={onDismissQuestions}>
+                  Dismiss
+                </Button>
+              ) : null}
+            </div>
+            <ol className="mt-3 space-y-3">
+              {questions.map((q, index) => (
+                <li
+                  key={q.question}
+                  className="rounded-ui border border-rule-soft bg-card px-3 py-3"
+                >
+                  <div className="flex gap-3">
+                    <span
+                      className="mt-0.5 w-5 shrink-0 font-mono text-xs font-semibold text-ink-subtle"
+                      aria-hidden
+                    >
+                      {index + 1}.
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-sans text-sm font-medium leading-snug text-ink">
+                        {q.question}
+                      </p>
+                      <p className="mt-1 font-sans text-xs leading-relaxed text-ink-muted">
+                        {q.rationale}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="mt-2 -ml-2"
+                        onClick={() => appendQuestion(q.question)}
+                      >
+                        Add to notes
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
 
         {aiSummary && (
           <div className="rounded-ui border border-cta/20 bg-cta/5 p-4">
@@ -150,7 +196,7 @@ export function InterviewDialog({
           {summarizeMutation.isPending && (
             <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
           )}
-          Summarize
+          Summarize notes
         </Button>
 
         <DialogFooter>
@@ -174,7 +220,12 @@ export function InterviewDialog({
                   objections: null,
                   ai_summary: aiSummary,
                 },
-                { onSuccess: () => handleClose(false) },
+                {
+                  onSuccess: () => {
+                    onSaved?.();
+                    handleClose(false);
+                  },
+                },
               )
             }
             disabled={

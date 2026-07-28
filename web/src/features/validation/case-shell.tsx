@@ -36,7 +36,9 @@ import { Button } from "@/ui/button";
 import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
+import { AssumptionDialog } from "./assumption-dialog";
 import { CaseNav } from "./case-nav";
+import { caseChromeForPath } from "./case-tab";
 import { EvidenceDialog } from "./evidence-dialog";
 import { EMPTY_EXPERIMENT_DRAFT, ExperimentDialog } from "./experiment-dialog";
 import { InterviewDialog } from "./interview-dialog";
@@ -79,6 +81,7 @@ type CaseContextValue = {
   openLogInterview: () => void;
   openAddEvidence: () => void;
   openStartExperiment: () => void;
+  openAddAssumption: () => void;
   setCompletingExperimentId: (id: string | null) => void;
   setExperimentResult: (value: string) => void;
   setExperimentDecision: (value: string) => void;
@@ -129,7 +132,18 @@ export function CaseShell({
   const focusExperimentId = searchParams.get("experiment");
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [experimentOpen, setExperimentOpen] = useState(false);
-  const [questions, setQuestions] = useState<{ question: string; rationale: string }[]>([]);
+  const [assumptionOpen, setAssumptionOpen] = useState(false);
+  const [questions, setQuestions] = useState<{ question: string; rationale: string }[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = sessionStorage.getItem(`gavel:interview-qs:${workspaceId}`);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as { question: string; rationale: string }[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [personLabel, setPersonLabel] = useState("");
   const [interviewNotes, setInterviewNotes] = useState("");
@@ -181,13 +195,31 @@ export function CaseShell({
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [focusExperimentId, data?.experiments]);
 
-  const resetInterview = () => {
+  /** Clear form fields on close; keep suggested questions for the next person. */
+  const resetInterviewForm = () => {
     setPersonLabel("");
     setInterviewNotes("");
     setAiSummary(null);
     setExtractedQuotes([]);
     setSuggestedAssumptionIds([]);
-    setQuestions([]);
+  };
+
+  const persistQuestions = (next: { question: string; rationale: string }[]) => {
+    setQuestions(next);
+    try {
+      if (next.length === 0) {
+        sessionStorage.removeItem(`gavel:interview-qs:${workspaceId}`);
+      } else {
+        sessionStorage.setItem(`gavel:interview-qs:${workspaceId}`, JSON.stringify(next));
+      }
+    } catch {
+      /* quota / private mode */
+    }
+  };
+
+  const clearInterviewSession = () => {
+    resetInterviewForm();
+    // Keep questions — same prompts can tag answers for different people.
   };
 
   const resetEvidence = () => {
@@ -213,6 +245,7 @@ export function CaseShell({
 
   const openLogInterview = useCallback(() => setInterviewOpen(true), []);
   const openAddEvidence = useCallback(() => setEvidenceOpen(true), []);
+  const openAddAssumption = useCallback(() => setAssumptionOpen(true), []);
 
   const onExperimentCompleted = useCallback((decision: string, id: string) => {
     setCompletingExperimentId(null);
@@ -223,9 +256,11 @@ export function CaseShell({
     }
   }, []);
 
+  const chrome = caseChromeForPath(pathname, workspaceId);
+
   if (isLoading) {
     return (
-      <ValidationPageChrome>
+      <ValidationPageChrome title={chrome.label} lede={chrome.lede}>
         <div className="space-y-4" aria-busy="true">
           <Skeleton className="h-10 w-1/2" />
           <Skeleton className="h-64 w-full" />
@@ -236,7 +271,7 @@ export function CaseShell({
 
   if (isError || !data) {
     return (
-      <ValidationPageChrome>
+      <ValidationPageChrome title={chrome.label} lede={chrome.lede}>
         <ErrorState
           title="Could not load Case data"
           description="Check your connection and try again."
@@ -268,6 +303,7 @@ export function CaseShell({
     openLogInterview,
     openAddEvidence,
     openStartExperiment,
+    openAddAssumption,
     setCompletingExperimentId,
     setExperimentResult,
     setExperimentDecision,
@@ -282,6 +318,8 @@ export function CaseShell({
   return (
     <CaseContext.Provider value={value}>
       <ValidationPageChrome
+        title={chrome.label}
+        lede={chrome.lede}
         subtitle={workingName !== "workspace" ? workingName : undefined}
         nextStep={overviewQuery.data?.checklist.next_action ?? null}
         actions={
@@ -306,10 +344,15 @@ export function CaseShell({
           onLogInterview={openLogInterview}
           onAddEvidence={openAddEvidence}
           onStartExperiment={openStartExperiment}
+          onAddAssumption={openAddAssumption}
+          hasCompetitorEvidence={data.evidence.some((item) =>
+            item.type === "ai_research" || item.type === "competitor_research",
+          )}
+          hasSuggestedQuestions={questions.length > 0}
           onQuestionsReady={(nextQuestions) => {
-            setQuestions(nextQuestions);
+            persistQuestions(nextQuestions);
             setInterviewOpen(true);
-            toast.success("Interview questions ready");
+            toast.success("Interview questions ready — reuse them across people until you dismiss");
           }}
           onCompetitorScanSuccess={(res) => {
             setCompetitorScanResult(res.suggested_evidence);
@@ -341,12 +384,20 @@ export function CaseShell({
           suggestedAssumptionIds={suggestedAssumptionIds}
           onPersonLabelChange={setPersonLabel}
           onNotesChange={setInterviewNotes}
+          onDismissQuestions={() => persistQuestions([])}
           onSummarizeSuccess={(res) => {
             setAiSummary(res.summary);
             setExtractedQuotes(res.extracted_quotes);
             setSuggestedAssumptionIds(res.suggested_assumption_ids);
           }}
-          onReset={resetInterview}
+          onReset={resetInterviewForm}
+          onSaved={clearInterviewSession}
+        />
+
+        <AssumptionDialog
+          open={assumptionOpen}
+          onOpenChange={setAssumptionOpen}
+          mutations={mutations}
         />
 
         <EvidenceDialog

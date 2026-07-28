@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Loader2, Target } from "lucide-react";
+import { ClipboardList, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api/client";
@@ -21,7 +21,6 @@ import {
 import type { Experiment } from "@/lib/experiment/experiment";
 import type { Verdict } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
-import { DisclosureChevron } from "@/ui/disclosure-chevron";
 import { MoreMenu, MoreMenuItem } from "@/ui/more-menu";
 
 import { ExperimentCard } from "./experiment-card";
@@ -33,7 +32,6 @@ import {
   revisePitchHref,
 } from "./resolve-verdict-next-action";
 import {
-  deriveWorkflowBrief,
   parseDecisionVerdictProse,
   parseStructuredSynthesis,
   type OverallRecommendation,
@@ -70,13 +68,7 @@ export function WorkflowBrief({
   const queryClient = useQueryClient();
   const [casePending, setCasePending] = useState(false);
 
-  const { problems, blocker } = deriveWorkflowBrief(
-    synthesisProse,
-    structuredSynthesis,
-    verdicts,
-  );
-  const hasContent = problems.length > 0 || blocker || completed;
-
+  const hasContent = completed || Boolean(experiment.title.trim());
   if (!hasContent) return null;
 
   const structured =
@@ -128,8 +120,7 @@ export function WorkflowBrief({
     completed &&
     resolvedPrimary &&
     (showCasePrimary || showSubmitPrimary || showRevisePrimary || showViewPrimary);
-  const hasDetail =
-    problems.length > 0 || Boolean(blocker) || Boolean(experiment.title.trim());
+  const hasDetail = Boolean(experiment.title.trim());
 
   const heading =
     showCasePrimary
@@ -241,64 +232,8 @@ export function WorkflowBrief({
         </section>
       ) : null}
 
-      {hasDetail ? (
-        <details className="group border-t border-rule-soft pt-3">
-          <summary className="flex cursor-pointer list-none items-center gap-2 font-sans text-sm font-semibold text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
-            <DisclosureChevron />
-            Problems &amp; experiment
-          </summary>
-          <div className="mt-3 space-y-3">
-            {problems.length > 0 && (
-              <section className={cardClass} aria-labelledby="top-problems-heading">
-                <header className="border-b border-rule-soft px-4 py-2.5">
-                  <h3
-                    id="top-problems-heading"
-                    className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted"
-                  >
-                    {RUN_PAGE_COPY.topProblems}
-                  </h3>
-                </header>
-                <ol className="list-none px-4 py-3" aria-label="Top three problems from this review">
-                  {problems.map((problem, index) => (
-                    <li
-                      key={index}
-                      className="flex min-h-7 gap-3 font-sans text-sm leading-relaxed text-ink"
-                    >
-                      <span
-                        className="w-5 shrink-0 font-mono text-xs font-bold text-ink-muted"
-                        aria-hidden
-                      >
-                        {index + 1}.
-                      </span>
-                      {problem}
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
-
-            {blocker && (
-              <section
-                className={cn(cardClass, "flex items-start gap-3 px-4 py-3")}
-                aria-labelledby="blocker-heading"
-              >
-                <Target className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
-                <div>
-                  <h3
-                    id="blocker-heading"
-                    className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted"
-                  >
-                    {RUN_PAGE_COPY.highestPriority}
-                  </h3>
-                  <p className="mt-2 font-sans text-sm leading-relaxed text-ink">{blocker}</p>
-                </div>
-              </section>
-            )}
-
-            <ExperimentCard experiment={experiment} />
-          </div>
-        </details>
-      ) : null}
+      {/* Problems / priority live on Case Overview — review keeps the recommended experiment only. */}
+      {hasDetail ? <ExperimentCard experiment={experiment} workspaceId={workspaceId} /> : null}
     </div>
   );
 }

@@ -216,9 +216,13 @@ def get_run_panel(
     verdicts = panel.get("verdicts")
     if not isinstance(verdicts, list):
         raise HTTPException(status_code=409, detail="Run has no completed panel yet")
+
+    structured: dict | None = manager.get_structured_synthesis(run_id)
+
     return RunPanelResponse(
         verdicts=verdicts,
         confidence_snapshot=manager.get_confidence_snapshot(run_id),
+        structured_synthesis=structured,
     )
 
 

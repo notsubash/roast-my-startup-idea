@@ -50,7 +50,7 @@ test("formatFoldSectionOrder lists human-readable steps", () => {
   const steps = formatFoldSectionOrder("iterate-first");
   assert.ok(steps[0].includes("decision") || steps[0].includes("Decision"));
   const evidenceIdx = steps.findIndex((s) => s.includes("Present evidence"));
-  const panelIdx = steps.findIndex((s) => s.includes("Judge detail"));
+  const panelIdx = steps.findIndex((s) => s.includes("Judges"));
   assert.ok(evidenceIdx < panelIdx);
 });
 

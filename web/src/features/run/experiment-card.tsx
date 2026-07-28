@@ -1,14 +1,31 @@
 "use client";
 
-import { Clock, FlaskConical, Users } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { Clock, FlaskConical, Loader2, Users } from "lucide-react";
+import { toast } from "sonner";
 
+import { ApiError } from "@/lib/api/client";
+import { parseApiDetail } from "@/lib/api/types-helpers";
+import {
+  validationDataQueryKey,
+  validationOverviewQueryKey,
+} from "@/lib/api/workspaces";
+import {
+  ensureCaseExperiment,
+  seedFromRunExperiment,
+} from "@/lib/experiment/ensure-case-experiment";
 import {
   EXPERIMENT_STATUS_LABELS,
   formatEffort,
   type Experiment,
 } from "@/lib/experiment/experiment";
+import { experimentDisplayCopy } from "@/lib/experiment/experiment-display";
 import { cn } from "@/lib/utils";
+import { Button } from "@/ui/button";
 
+import { caseValidationHref } from "./resolve-verdict-next-action";
 import { RUN_PAGE_COPY } from "./run-page-copy";
 
 const STATUS_CLASS: Record<Experiment["status"], string> = {
@@ -21,10 +38,42 @@ const STATUS_CLASS: Record<Experiment["status"], string> = {
 export function ExperimentCard({
   experiment,
   className,
+  workspaceId,
 }: {
   experiment: Experiment;
   className?: string;
+  workspaceId?: string | null;
 }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const { headline, detail } = experimentDisplayCopy(experiment.title, experiment.hypothesis);
+
+  const addToCase = async () => {
+    if (!workspaceId || pending) return;
+    setPending(true);
+    try {
+      const { experiment: caseExp } = await ensureCaseExperiment(
+        workspaceId,
+        seedFromRunExperiment(experiment),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: validationDataQueryKey(workspaceId) }),
+        queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) }),
+      ]);
+      toast.success("Added to Case experiments");
+      router.push(caseValidationHref(workspaceId, caseExp.id));
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? parseApiDetail(error.body)
+          : "Could not add experiment to Case";
+      toast.error(message ?? "Could not add experiment to Case");
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
     <section
       className={cn("border border-rule-soft bg-card", className)}
@@ -52,10 +101,12 @@ export function ExperimentCard({
 
       <div className="space-y-4 px-4 py-4">
         <div>
-          <p className="font-sans text-sm font-semibold leading-snug text-ink">{experiment.title}</p>
-          <p className="mt-1.5 font-sans text-sm leading-relaxed text-ink-muted">
-            {experiment.hypothesis}
+          <p className="whitespace-normal break-words font-sans text-sm font-semibold leading-snug text-ink">
+            {headline}
           </p>
+          {detail ? (
+            <p className="mt-1.5 font-sans text-sm leading-relaxed text-ink-muted">{detail}</p>
+          ) : null}
         </div>
 
         <dl className="grid gap-3 sm:grid-cols-2">
@@ -101,6 +152,20 @@ export function ExperimentCard({
             </ol>
           </div>
         )}
+
+        {workspaceId ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={pending}
+            aria-busy={pending || undefined}
+            onClick={() => void addToCase()}
+          >
+            {pending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
+            Add to experiments
+          </Button>
+        ) : null}
       </div>
     </section>
   );

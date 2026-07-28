@@ -20,8 +20,8 @@ export const RUN_FOLD_SECTION_LABELS: Record<RunFoldSection, string> = {
   decision: "Overall decision and next steps",
   version: "Progress since last version",
   appeal: "Present evidence",
-  judges: "Judge detail (collapsed)",
-  transcript: "Debate transcript (collapsed)",
+  judges: "Judges (scores open; debate detail collapsed)",
+  transcript: "Debate transcript (live / nested when complete)",
   context: "Sources, metrics, and related reviews (collapsed)",
 };
 

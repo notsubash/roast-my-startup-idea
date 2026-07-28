@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ApiError } from "@/lib/api/client";
 import { parseApiDetail } from "@/lib/api/types-helpers";
 import {
+  createAssumption,
   createEvidence,
   createExperiment,
   createInterview,
@@ -108,6 +109,16 @@ export function useValidationMutations(workspaceId: string) {
     onError: mutationError("Could not create experiment"),
   });
 
+  const createAssumptionMutation = useMutation({
+    mutationFn: (input: { statement: string; type?: string }) =>
+      createAssumption(workspaceId, input),
+    onSuccess: () => {
+      toast.success("Assumption added");
+      invalidate();
+    },
+    onError: mutationError("Could not add assumption"),
+  });
+
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: AssumptionStatus }) =>
       updateAssumption(workspaceId, id, { status }),
@@ -141,6 +152,7 @@ export function useValidationMutations(workspaceId: string) {
     suggestExperimentMutation,
     competitorScanMutation,
     saveExperimentMutation,
+    createAssumptionMutation,
     statusMutation,
     experimentStatusMutation,
   };

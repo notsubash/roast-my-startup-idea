@@ -118,7 +118,8 @@ export function ValidationProgressChecklist({
       <ol className="mt-4 space-y-2">
         {overview.checklist.items.map((item) => {
           const isCurrent = !item.completed && item.stage === nextStage;
-          const action = !item.completed
+          // ponytail: only Current focus gets a CTA — one next proof step, not a button per row
+          const action = isCurrent
             ? stageAction(workspaceId, item.stage, item.label, handlers)
             : null;
 
@@ -183,6 +184,9 @@ export function ValidationProgressChecklist({
           );
         })}
       </ol>
+      <p className="mt-3 font-sans text-xs text-ink-muted">
+        Gavel picks the next proof step from your case.
+      </p>
     </section>
   );
 }

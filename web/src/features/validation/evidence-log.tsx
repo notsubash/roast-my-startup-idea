@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import {
-  EVIDENCE_STRENGTH_LABEL,
   EVIDENCE_TYPE_LABEL,
   isCompetitorEvidenceType,
   parseCompetitorEvidenceContent,
@@ -16,10 +15,24 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { EmptyState } from "@/ui/empty-state";
 
-function strengthTone(strength: string): "pass" | "conditional" | "default" {
-  if (strength === "strong") return "pass";
-  if (strength === "weak" || strength === "anecdotal") return "conditional";
-  return "default";
+type EvidenceFamily = "interviews" | "notes" | "research" | "other";
+
+const FAMILY_ORDER: EvidenceFamily[] = ["research", "interviews", "notes", "other"];
+
+const FAMILY_LABEL: Record<EvidenceFamily, string> = {
+  research: "Research",
+  interviews: "Interviews",
+  notes: "Notes & metrics",
+  other: "Other",
+};
+
+function evidenceFamily(type: string): EvidenceFamily {
+  if (isCompetitorEvidenceType(type)) return "research";
+  if (type === "interview_quote") return "interviews";
+  if (type === "founder_note" || type === "experiment_metric" || type === "loi" || type === "payment") {
+    return "notes";
+  }
+  return "other";
 }
 
 export function EvidenceLog({
@@ -29,6 +42,19 @@ export function EvidenceLog({
   evidence: Evidence[];
   showHeading?: boolean;
 }) {
+  const grouped = useMemo(() => {
+    const buckets = new Map<EvidenceFamily, Evidence[]>();
+    for (const item of evidence) {
+      const family = evidenceFamily(item.type);
+      const list = buckets.get(family) ?? [];
+      list.push(item);
+      buckets.set(family, list);
+    }
+    return FAMILY_ORDER.filter((family) => (buckets.get(family)?.length ?? 0) > 0).map(
+      (family) => ({ family, items: buckets.get(family)! }),
+    );
+  }, [evidence]);
+
   return (
     <section aria-labelledby={showHeading ? "evidence-heading" : undefined}>
       {showHeading ? (
@@ -43,38 +69,49 @@ export function EvidenceLog({
           description={EMPTY_COPY.evidence}
         />
       ) : (
-        <ul className={cn("divide-y divide-rule-soft border-y border-rule-soft", showHeading && "mt-4")}>
-          {evidence.map((item) => {
-            const parsedCompetitor = isCompetitorEvidenceType(item.type)
-              ? parseCompetitorEvidenceContent(item.content)
-              : null;
+        <div className={cn("space-y-8", showHeading && "mt-4")}>
+          {grouped.map(({ family, items }) => (
+            <div key={family}>
+              {grouped.length > 1 ? (
+                <h3 className="mb-3 font-sans text-meta font-medium uppercase tracking-[0.12em] text-ink-subtle">
+                  {FAMILY_LABEL[family]}
+                </h3>
+              ) : null}
+              <ul className="space-y-3">
+                {items.map((item) => {
+                  const parsedCompetitor = isCompetitorEvidenceType(item.type)
+                    ? parseCompetitorEvidenceContent(item.content)
+                    : null;
 
-            return (
-              <li key={item.id} className="py-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="default">
-                    {EVIDENCE_TYPE_LABEL[item.type] ?? item.type.replaceAll("_", " ")}
-                  </Badge>
-                  <Badge variant={strengthTone(item.strength)}>
-                    {EVIDENCE_STRENGTH_LABEL[item.strength] ?? item.strength}
-                  </Badge>
-                </div>
-                {parsedCompetitor ? (
-                  <div className="mt-3">
-                    <CompetitorIntelCards
-                      title={parsedCompetitor.title}
-                      rows={parsedCompetitor.rows}
-                      overallGap={parsedCompetitor.overallGap}
-                      compact
-                    />
-                  </div>
-                ) : (
-                  <EvidenceBody content={item.content} />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  return (
+                    <li
+                      key={item.id}
+                      className="rounded-ui border border-rule-soft bg-card px-4 py-4"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="default">
+                          {EVIDENCE_TYPE_LABEL[item.type] ?? item.type.replaceAll("_", " ")}
+                        </Badge>
+                      </div>
+                      {parsedCompetitor ? (
+                        <div className="mt-3">
+                          <CompetitorIntelCards
+                            title={parsedCompetitor.title}
+                            rows={parsedCompetitor.rows}
+                            overallGap={parsedCompetitor.overallGap}
+                            compact
+                          />
+                        </div>
+                      ) : (
+                        <EvidenceBody content={item.content} />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   );

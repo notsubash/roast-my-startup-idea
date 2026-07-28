@@ -15,7 +15,7 @@ test.describe("product loop", { tag: "@core" }, () => {
 
     await page.goto(`/workspaces/${workspaceId}/validation`);
     await expectWorkspaceTab(page, "Case");
-    await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Start review" })).toBeVisible();
 
     await openReadinessGate(page, workspaceId);

@@ -282,7 +282,6 @@ function RunSheetContent({
     return null;
   }, [status, appeal, appealBaseline.length]);
 
-  const collapseJudgeDetail = status === "completed" && !showJudgeSkeletons;
   const shellV2 = true;
   const sectionHeadingClass = shellV2
     ? "font-sans text-section font-semibold text-ink"
@@ -347,29 +346,8 @@ function RunSheetContent({
             runId={runId}
             workspaceId={workspaceId}
           />
-          {/* Phase 5: debate + confidence available but not competing with CTA */}
-          {status === "completed" ? (
-            <details className="group mt-6 border-t border-rule-soft pt-4">
-              <summary className={collapsibleSummaryClass}>
-                <DisclosureChevron />
-                <span>Debate &amp; confidence</span>
-              </summary>
-              <div className="mt-4 space-y-6">
-                <DebateConsequenceBlock
-                  structuredSynthesis={stream.structuredSynthesis}
-                  synthesisProse={stream.synthesis}
-                  verdicts={revealedVerdicts}
-                  revoteBaseline={stream.revoteBaseline}
-                  revoteChangeReasons={stream.revoteChangeReasons}
-                  topProblems={workflowBrief.problems}
-                />
-                <ConfidenceBars
-                  verdicts={revealedVerdicts}
-                  structuredSynthesis={stream.structuredSynthesis}
-                />
-              </div>
-            </details>
-          ) : (
+          {/* Live run: show debate consequence in-flow. Completed: quieter nested detail under Judges. */}
+          {status !== "completed" ? (
             <>
               <DebateConsequenceBlock
                 structuredSynthesis={stream.structuredSynthesis}
@@ -386,53 +364,72 @@ function RunSheetContent({
                 className="mt-6"
               />
             </>
-          )}
+          ) : null}
         </div>
       </section>
     ) : null,
-    judges: collapseJudgeDetail ? (
-      <details
-        className="group mt-8 border-t border-rule-soft pt-8"
-        role="group"
-        aria-label={RUN_PAGE_COPY.judgePanel}
-      >
-        <summary className={collapsibleSummaryClass}>
-          <DisclosureChevron />
-          <span id="judge-panel-heading">{RUN_PAGE_COPY.judgePanel}</span>
-        </summary>
-        <div className="mt-5">
-          {judgeGrid}
-          <JudgePanelFootnotes
-            hasRevote={hasRevote}
-            revoteQuality={revoteQuality}
-            showQualityDebug={showQualityDebug && status === "completed"}
-            panelQuality={stream.panelQuality}
-            verdicts={revealedVerdicts}
-          />
-        </div>
-      </details>
-    ) : (
+    judges: (
       <section className="mt-8" aria-labelledby="judge-panel-heading">
-        <h2
-          id="judge-panel-heading"
-          className={sectionHeadingClass}
-        >
+        <h2 id="judge-panel-heading" className={sectionHeadingClass}>
           {RUN_PAGE_COPY.judgePanel}
         </h2>
-        {judgeGrid}
-        <JudgePanelFootnotes
-          hasRevote={hasRevote}
-          revoteQuality={revoteQuality}
-          showQualityDebug={showQualityDebug && status === "completed"}
-          panelQuality={stream.panelQuality}
-          verdicts={revealedVerdicts}
-        />
+        {status === "completed" && !showJudgeSkeletons ? (
+          <div className="mt-5 space-y-8">
+            {judgeGrid}
+            <JudgePanelFootnotes
+              hasRevote={hasRevote}
+              revoteQuality={revoteQuality}
+              showQualityDebug={showQualityDebug && status === "completed"}
+              panelQuality={stream.panelQuality}
+              verdicts={revealedVerdicts}
+            />
+            <details className="group border-t border-rule-soft pt-6">
+              <summary className={collapsibleSummaryClass}>
+                <DisclosureChevron />
+                <span id="inspect-debate-heading">{RUN_PAGE_COPY.inspectDebate}</span>
+              </summary>
+              <div className="mt-5 space-y-6">
+                <DebateConsequenceBlock
+                  structuredSynthesis={stream.structuredSynthesis}
+                  synthesisProse={stream.synthesis}
+                  verdicts={revealedVerdicts}
+                  revoteBaseline={stream.revoteBaseline}
+                  revoteChangeReasons={stream.revoteChangeReasons}
+                  topProblems={workflowBrief.problems}
+                />
+                <ConfidenceBars
+                  verdicts={revealedVerdicts}
+                  structuredSynthesis={stream.structuredSynthesis}
+                />
+              </div>
+            </details>
+            <details className="group border-t border-rule-soft pt-6">
+              <summary className={collapsibleSummaryClass}>
+                <DisclosureChevron />
+                <span id="debate-transcript-heading">{RUN_PAGE_COPY.debateTranscript}</span>
+              </summary>
+              <div className="mt-5">
+                <DebateTranscript turns={stream.debateTurns} currentRound={stream.currentRound} />
+              </div>
+            </details>
+          </div>
+        ) : (
+          <>
+            {judgeGrid}
+            <JudgePanelFootnotes
+              hasRevote={hasRevote}
+              revoteQuality={revoteQuality}
+              showQualityDebug={showQualityDebug && status === "completed"}
+              panelQuality={stream.panelQuality}
+              verdicts={revealedVerdicts}
+            />
+          </>
+        )}
       </section>
     ),
     version:
       status === "completed" && parentRunId && version > 1 ? (
         <section className="mt-8 space-y-4 border-t border-rule-soft pt-8">
-          {/* Compact progress above the fold — founder answers "what changed?" without opening transcript. */}
           <LatestImprovement
             completed
             version={version}
@@ -465,24 +462,26 @@ function RunSheetContent({
         confidenceSnapshotBefore={confidenceSnapshotBefore}
       />
     ),
-    transcript: (
-      <details
-        className="group mt-8 border-t border-rule-soft pt-8"
-        aria-labelledby="debate-transcript-heading"
-        {...(liveDebate ? { open: true } : {})}
-      >
-        <summary className={collapsibleSummaryClass}>
-          <DisclosureChevron />
-          <span id="debate-transcript-heading">{RUN_PAGE_COPY.debateTranscript}</span>
-          {liveDebate && (
-            <span className="font-sans text-sm font-normal text-cta">(live)</span>
-          )}
-        </summary>
-        <div className="mt-5">
-          <DebateTranscript turns={stream.debateTurns} currentRound={stream.currentRound} />
-        </div>
-      </details>
-    ),
+    // Completed: transcript nests under Judges. Live: open while debating.
+    transcript:
+      status === "completed" ? null : (
+        <details
+          className="group mt-8 border-t border-rule-soft pt-8"
+          aria-labelledby="debate-transcript-heading"
+          {...(liveDebate ? { open: true } : {})}
+        >
+          <summary className={collapsibleSummaryClass}>
+            <DisclosureChevron />
+            <span id="debate-transcript-heading">{RUN_PAGE_COPY.debateTranscript}</span>
+            {liveDebate && (
+              <span className="font-sans text-sm font-normal text-cta">(live)</span>
+            )}
+          </summary>
+          <div className="mt-5">
+            <DebateTranscript turns={stream.debateTurns} currentRound={stream.currentRound} />
+          </div>
+        </details>
+      ),
     context: (
       <RunContextGroup
         runId={runId}
@@ -497,7 +496,22 @@ function RunSheetContent({
     <>
       <header>
         {workspaceId ? (
-          <nav className="mb-4 font-sans text-sm text-ink-muted" aria-label="Breadcrumb">
+          <Link
+            href={`/workspaces/${workspaceId}/validation`}
+            className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          >
+            ← {RUN_PAGE_COPY.backToCase}
+          </Link>
+        ) : (
+          <Link
+            href="/workspaces"
+            className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          >
+            ← Ideas
+          </Link>
+        )}
+        {workspaceId ? (
+          <nav className="mt-4 font-sans text-sm text-ink-muted" aria-label="Breadcrumb">
             <Link href={`/workspaces/${workspaceId}`} className="hover:text-ink">
               {workingName ?? "Workspace"}
             </Link>
@@ -509,7 +523,7 @@ function RunSheetContent({
             <span className="text-ink">Run</span>
           </nav>
         ) : null}
-        <p className="font-sans text-meta font-semibold uppercase tracking-widest text-cta">
+        <p className="mt-4 font-sans text-meta font-semibold uppercase tracking-widest text-cta">
           {RUN_PAGE_COPY.reviewEyebrow}
         </p>
         <h1 className={pageTitleClass}>

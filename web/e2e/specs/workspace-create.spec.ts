@@ -75,7 +75,7 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
     await gotoWorkspaceTab(page, workspaceId, "Evidence");
     await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}/validation$`));
     await expectWorkspaceTab(page, "Case");
-    await expect(page.getByRole("heading", { name: "Evidence", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
 
     await openWorkspaceTab(page, "Pitch");
     await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}/worksheet$`));
@@ -91,7 +91,7 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
     await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}/validation$`));
     await expectWorkspaceTab(page, "Case");
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Evidence", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     await expectWorkspaceTab(page, "Case");
 

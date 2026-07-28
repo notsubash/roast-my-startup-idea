@@ -800,6 +800,7 @@ function DevGalleryContent() {
               onLogInterview={() => toast.info("Log interview (demo)")}
               onAddEvidence={() => toast.info("Add evidence (demo)")}
               onStartExperiment={() => toast.info("Start experiment (demo)")}
+              onAddAssumption={() => toast.info("Add assumption (demo)")}
               onQuestionsReady={() => toast.info("Questions ready (demo)")}
               onCompetitorScanSuccess={() => toast.info("Competitor scan (demo)")}
             />
@@ -811,6 +812,7 @@ function DevGalleryContent() {
               onLogInterview={() => toast.info("Log interview (demo)")}
               onAddEvidence={() => toast.info("Add evidence (demo)")}
               onStartExperiment={() => toast.info("Start experiment (demo)")}
+              onAddAssumption={() => toast.info("Add assumption (demo)")}
               onQuestionsReady={() => toast.info("Questions ready (demo)")}
               onCompetitorScanSuccess={() => toast.info("Competitor scan (demo)")}
             />

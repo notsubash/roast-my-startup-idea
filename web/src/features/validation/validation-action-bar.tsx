@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, Loader2, Sparkles } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Loader2, Sparkles } from "lucide-react";
 
 import { deriveValidationWorkbenchAction } from "@/features/workspace/derive-primary-action";
 import type {
@@ -9,10 +10,9 @@ import type {
   ValidationOverview,
   WorkspaceLifecycle,
 } from "@/lib/api/workspaces";
-import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
-import { Menu, useMenuClose } from "@/ui/menu";
 
+import { caseChildSlug, type CaseTabSlug } from "./case-tab";
 import type { ValidationMutations } from "./use-validation-mutations";
 
 type ValidationActionBarProps = {
@@ -23,9 +23,84 @@ type ValidationActionBarProps = {
   onLogInterview: () => void;
   onAddEvidence: () => void;
   onStartExperiment: () => void;
+  onAddAssumption: () => void;
+  /** True when Case already has competitor / AI research evidence. */
+  hasCompetitorEvidence?: boolean;
+  /** True when interview question suggestions are already loaded for reuse. */
+  hasSuggestedQuestions?: boolean;
   onQuestionsReady: (questions: { question: string; rationale: string }[]) => void;
   onCompetitorScanSuccess: (result: CompetitorScanResponse) => void;
 };
+
+type ActionKind =
+  | "log_interview"
+  | "add_evidence"
+  | "start_experiment"
+  | "scan_competitors"
+  | "suggest_questions"
+  | "add_assumption"
+  | "navigate";
+
+type BarConfig = {
+  primary: { kind: ActionKind; label: string; href?: string } | null;
+  /** Visible secondary actions — never bury tab-defining work in a More menu. */
+  secondary: Array<{ kind: ActionKind; label: string }>;
+};
+
+function barForTab(
+  tab: CaseTabSlug,
+  workspaceId: string,
+  lifecycle: WorkspaceLifecycle,
+  overview: ValidationOverview | null | undefined,
+  hasSuggestedQuestions: boolean,
+): BarConfig {
+  const derived = deriveValidationWorkbenchAction(workspaceId, lifecycle, overview);
+
+  if (tab === "") {
+    // Overview: checklist + ledger own next steps. Only keep a navigate CTA (Start review / Revise).
+    if (derived.kind === "navigate" && derived.href) {
+      return { primary: derived, secondary: [] };
+    }
+    return { primary: null, secondary: [] };
+  }
+
+  if (tab === "interviews") {
+    return {
+      primary: { kind: "log_interview", label: "Log interview" },
+      // Questions already loaded — Log interview reuses them until dismiss.
+      secondary: hasSuggestedQuestions
+        ? []
+        : [{ kind: "suggest_questions", label: "Suggest questions" }],
+    };
+  }
+  if (tab === "evidence") {
+    return {
+      primary: { kind: "add_evidence", label: "Add evidence" },
+      secondary: [
+        {
+          kind: "scan_competitors",
+          label: "Map competitors",
+        },
+      ],
+    };
+  }
+  if (tab === "experiments") {
+    const label =
+      derived.kind === "start_experiment" ? derived.label : "Start experiment";
+    return {
+      primary: { kind: "start_experiment", label },
+      secondary: [],
+    };
+  }
+  if (tab === "assumptions") {
+    return {
+      primary: { kind: "add_assumption", label: "Add assumption" },
+      secondary: [],
+    };
+  }
+
+  return { primary: null, secondary: [] };
+}
 
 export function ValidationActionBar({
   workspaceId,
@@ -35,29 +110,85 @@ export function ValidationActionBar({
   onLogInterview,
   onAddEvidence,
   onStartExperiment,
+  onAddAssumption,
+  hasCompetitorEvidence = false,
+  hasSuggestedQuestions = false,
   onQuestionsReady,
   onCompetitorScanSuccess,
 }: ValidationActionBarProps) {
+  const pathname = usePathname();
+  const tab = caseChildSlug(pathname, workspaceId);
   const { questionsMutation, competitorScanMutation } = mutations;
-  const primary = deriveValidationWorkbenchAction(workspaceId, lifecycle, overview);
+  const { primary, secondary } = barForTab(
+    tab,
+    workspaceId,
+    lifecycle,
+    overview,
+    hasSuggestedQuestions,
+  );
+
+  if (!primary && secondary.length === 0) return null;
 
   const runSuggestQuestions = () =>
     questionsMutation.mutate(undefined, {
       onSuccess: (res) => onQuestionsReady(res.questions),
     });
 
-  const runCompetitorScan = () =>
+  const runCompetitorScan = () => {
+    if (hasCompetitorEvidence) {
+      const ok = window.confirm(
+        "Competitors are already mapped on this Case. Run the scan again to refresh research and create a new evidence entry?",
+      );
+      if (!ok) return;
+    }
     competitorScanMutation.mutate(undefined, {
       onSuccess: (res) => onCompetitorScanSuccess(res),
     });
+  };
 
-  const primaryPending = primary.kind === "scan_competitors" && competitorScanMutation.isPending;
+  const runAction = (kind: ActionKind) => {
+    if (kind === "log_interview") onLogInterview();
+    else if (kind === "add_evidence") onAddEvidence();
+    else if (kind === "start_experiment") onStartExperiment();
+    else if (kind === "add_assumption") onAddAssumption();
+    else if (kind === "scan_competitors") runCompetitorScan();
+    else if (kind === "suggest_questions") runSuggestQuestions();
+  };
 
-  const onPrimary = () => {
-    if (primary.kind === "log_interview") onLogInterview();
-    else if (primary.kind === "add_evidence") onAddEvidence();
-    else if (primary.kind === "start_experiment") onStartExperiment();
-    else if (primary.kind === "scan_competitors") runCompetitorScan();
+  const pendingFor = (kind: ActionKind) => {
+    if (kind === "scan_competitors") return competitorScanMutation.isPending;
+    if (kind === "suggest_questions") return questionsMutation.isPending;
+    return false;
+  };
+
+  const renderButton = (
+    action: { kind: ActionKind; label: string; href?: string },
+    variant: "default" | "outline",
+  ) => {
+    const pending = pendingFor(action.kind);
+    if (action.kind === "navigate" && action.href) {
+      return (
+        <Button key={action.label} asChild variant={variant}>
+          <Link href={action.href}>{action.label}</Link>
+        </Button>
+      );
+    }
+    return (
+      <Button
+        key={action.label}
+        type="button"
+        variant={variant}
+        onClick={() => runAction(action.kind)}
+        disabled={pending}
+        aria-busy={pending || undefined}
+      >
+        {pending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
+        {!pending && (action.kind === "suggest_questions" || action.kind === "scan_competitors") ? (
+          <Sparkles className="mr-2 size-4 text-info" aria-hidden />
+        ) : null}
+        {action.label}
+      </Button>
+    );
   };
 
   return (
@@ -65,108 +196,14 @@ export function ValidationActionBar({
       <h2 id="actions-heading" className="sr-only">
         Validation actions
       </h2>
-      {primary.kind === "navigate" && primary.href ? (
-        <Button asChild>
-          <Link href={primary.href}>{primary.label}</Link>
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          onClick={onPrimary}
-          disabled={primaryPending}
-          aria-busy={primaryPending || undefined}
-        >
-          {primaryPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
-          {primary.label}
-        </Button>
-      )}
-
-      <Menu
-        label="Add validation items"
-        triggerClassName={cn(
-          "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-ui border border-rule-soft bg-card px-4",
-          "font-sans text-sm font-semibold text-ink transition-colors duration-200",
-          "hover:bg-paper-2 active:bg-paper",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta",
-        )}
-        trigger={
-          <>
-            Add…
-            <ChevronDown className="size-4 text-ink-muted" aria-hidden />
-          </>
-        }
-        panelClassName="min-w-56"
-      >
-        <AddMenuItem
-          label="Suggest interview questions"
-          icon
-          pending={questionsMutation.isPending}
-          onClick={runSuggestQuestions}
-        />
-        {primary.kind !== "log_interview" ? (
-          <AddMenuItem label="Log interview" onClick={onLogInterview} />
-        ) : null}
-        {primary.kind !== "add_evidence" ? (
-          <AddMenuItem label="Add evidence" onClick={onAddEvidence} />
-        ) : null}
-        {primary.kind !== "start_experiment" ? (
-          <AddMenuItem label="Start experiment" onClick={onStartExperiment} />
-        ) : null}
-        {primary.kind !== "scan_competitors" ? (
-          <AddMenuItem
-            label="Map competitors"
-            icon
-            pending={competitorScanMutation.isPending}
-            onClick={runCompetitorScan}
-            hint="Logs research as evidence; Pitch keeps the short summary"
-          />
-        ) : null}
-      </Menu>
+      {primary ? renderButton(primary, "default") : null}
+      {secondary.map((action) => {
+        const label =
+          action.kind === "scan_competitors" && hasCompetitorEvidence
+            ? "Refresh competitor map"
+            : action.label;
+        return renderButton({ ...action, label }, "outline");
+      })}
     </section>
-  );
-}
-
-function AddMenuItem({
-  label,
-  icon,
-  pending,
-  onClick,
-  hint,
-}: {
-  label: string;
-  icon?: boolean;
-  pending?: boolean;
-  onClick: () => void;
-  hint?: string;
-}) {
-  const close = useMenuClose();
-
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      disabled={pending}
-      aria-busy={pending || undefined}
-      title={hint}
-      className={cn(
-        "flex w-full min-h-11 flex-col items-start gap-0.5 px-4 py-2 text-left font-sans text-sm text-ink",
-        "hover:bg-paper-2 active:bg-paper disabled:opacity-50",
-        "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cta",
-      )}
-      onClick={() => {
-        onClick();
-        close?.();
-      }}
-    >
-      <span className="inline-flex items-center gap-2">
-        {pending ? (
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-        ) : icon ? (
-          <Sparkles className="size-4 text-info" aria-hidden />
-        ) : null}
-        {label}
-      </span>
-      {hint ? <span className="pl-6 text-xs text-ink-muted">{hint}</span> : null}
-    </button>
   );
 }

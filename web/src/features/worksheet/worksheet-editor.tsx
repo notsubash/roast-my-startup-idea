@@ -354,6 +354,12 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
   return (
     <div className="space-y-8">
       <header className="space-y-3">
+        <Link
+          href="/workspaces"
+          className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+        >
+          ← Ideas
+        </Link>
         <p className="font-sans text-meta font-semibold uppercase tracking-widest text-cta">
           Pitch
         </p>

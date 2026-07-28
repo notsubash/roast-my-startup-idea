@@ -36,6 +36,7 @@ export function CaseExperimentsPage() {
       onDecisionChange={setExperimentDecision}
       onDismissRevisePrompt={() => setRevisePromptExperimentId(null)}
       onExperimentCompleted={onExperimentCompleted}
+      showHeading={false}
     />
   );
 }

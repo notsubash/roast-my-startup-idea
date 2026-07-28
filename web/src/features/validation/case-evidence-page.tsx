@@ -5,5 +5,5 @@ import { EvidenceLog } from "./evidence-log";
 
 export function CaseEvidencePage() {
   const { data } = useCase();
-  return <EvidenceLog evidence={data.evidence} />;
+  return <EvidenceLog evidence={data.evidence} showHeading={false} />;
 }

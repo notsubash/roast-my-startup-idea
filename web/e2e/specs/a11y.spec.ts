@@ -21,7 +21,7 @@ test.describe("accessibility", { tag: ["@core", "@a11y"] }, () => {
     const workspaceId = detail.workspace.id;
 
     await page.goto(`/workspaces/${workspaceId}/validation`);
-    await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible({
       timeout: 15_000,
     });
 

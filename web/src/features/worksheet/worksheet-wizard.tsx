@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -217,7 +218,13 @@ export function WorksheetWizard() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="font-sans text-meta font-semibold uppercase tracking-widest text-cta">
+        <Link
+          href="/workspaces"
+          className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+        >
+          ← Ideas
+        </Link>
+        <p className="mt-3 font-sans text-meta font-semibold uppercase tracking-widest text-cta">
           New idea
         </p>
         <h1 className="mt-2 font-sans text-display-home font-semibold tracking-tight text-ink md:text-display-md">
