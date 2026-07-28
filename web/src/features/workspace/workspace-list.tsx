@@ -144,10 +144,12 @@ export function WorkspaceList() {
             Each idea is one case in Gavel — pitch, evidence, and reviews.
           </p>
         </div>
-        <Link href="/workspaces/new" className={cn(heatCtaClass, "inline-flex gap-2")}>
-          <Plus className="size-4" aria-hidden />
-          New idea
-        </Link>
+        {workspaces.length > 0 ? (
+          <Link href="/workspaces/new" className={cn(heatCtaClass, "inline-flex gap-2")}>
+            <Plus className="size-4" aria-hidden />
+            New idea
+          </Link>
+        ) : null}
       </div>
 
       {workspaces.length === 0 ? (

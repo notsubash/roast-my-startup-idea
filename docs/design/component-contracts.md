@@ -2,7 +2,7 @@
 
 Authority: `DESIGN.md` (Precision Workbench), `PRODUCT.md`, Phase 2 lock (2026-07-28).  
 Code: `web/src/ui/*` (Layer 1), named patterns under `web/src/features/*` (Layer 2).  
-Gallery: `/dev` — not every pattern is covered yet (Phase 3 fills gaps).
+Gallery: `/dev` — Layer 2 patterns covered including WorkspaceNav, WorkspaceActionBar, ValidationActionBar, VersionComparison (Phase 3).
 
 **Global a11y floor:** WCAG 2.2 AA. Interactive controls: `min-h-11` (44px) unless an intentional hit-pad expansion is documented. Focus: `focus-visible:outline-2 outline-offset-2 outline-cta` (accent steel). Never rely on color alone for status (pair with text or icon).
 
@@ -95,7 +95,7 @@ Legend: **Y** required and shipped · **P** partial · **N** missing / Phase 3�
 - **Job:** Switch Case / Pitch / Reviews inside a workspace.
 - **Contract:** Labels fixed (`Case`, `Pitch`, `Reviews`). Active: `aria-current="page"`; accent fill today (`bg-cta`). Links `min-h-11` + focus ring.
 - **Do:** Keep three tabs only. **Don’t:** Add Overview as a fourth competing “what next” home.
-- **Gallery:** Not yet in `/dev` (Phase 3).
+- **Gallery:** Covered in `/dev` (Phase 3).
 
 ### WorkspaceActionBar (`features/workspace/workspace-action-bar.tsx`)
 
@@ -142,7 +142,7 @@ Legend: **Y** required and shipped · **P** partial · **N** missing / Phase 3�
 | VersionComparison | `features/iteration/version-comparison.tsx` | Lineage vs prior | v1 / parent / embedded |
 
 - **Do:** Progressive disclosure for debate/transcript. Reduced-motion safe fills.
-- **Don’t:** Color-only confidence. VersionComparison still missing from `/dev` (Phase 3).
+- **Don’t:** Color-only confidence. VersionComparison covered in `/dev` (Phase 3).
 
 ---
 

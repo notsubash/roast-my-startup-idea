@@ -1,15 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { ChevronDown, Loader2, Sparkles } from "lucide-react";
 
 import { deriveValidationWorkbenchAction } from "@/features/workspace/derive-primary-action";
-import type { CompetitorScanResponse, ValidationOverview } from "@/lib/api/workspaces";
+import type {
+  CompetitorScanResponse,
+  ValidationOverview,
+  WorkspaceLifecycle,
+} from "@/lib/api/workspaces";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 
 import type { ValidationMutations } from "./use-validation-mutations";
 
 type ValidationActionBarProps = {
+  workspaceId: string;
+  lifecycle: WorkspaceLifecycle;
   overview: ValidationOverview | null | undefined;
   mutations: ValidationMutations;
   onLogInterview: () => void;
@@ -20,6 +27,8 @@ type ValidationActionBarProps = {
 };
 
 export function ValidationActionBar({
+  workspaceId,
+  lifecycle,
   overview,
   mutations,
   onLogInterview,
@@ -29,7 +38,7 @@ export function ValidationActionBar({
   onCompetitorScanSuccess,
 }: ValidationActionBarProps) {
   const { questionsMutation, competitorScanMutation } = mutations;
-  const primary = deriveValidationWorkbenchAction(overview);
+  const primary = deriveValidationWorkbenchAction(workspaceId, lifecycle, overview);
 
   const runSuggestQuestions = () =>
     questionsMutation.mutate(undefined, {
@@ -47,7 +56,7 @@ export function ValidationActionBar({
     if (primary.kind === "log_interview") onLogInterview();
     else if (primary.kind === "add_evidence") onAddEvidence();
     else if (primary.kind === "start_experiment") onStartExperiment();
-    else runCompetitorScan();
+    else if (primary.kind === "scan_competitors") runCompetitorScan();
   };
 
   return (
@@ -55,10 +64,21 @@ export function ValidationActionBar({
       <h2 id="actions-heading" className="sr-only">
         Validation actions
       </h2>
-      <Button type="button" onClick={onPrimary} disabled={primaryPending} aria-busy={primaryPending || undefined}>
-        {primaryPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
-        {primary.label}
-      </Button>
+      {primary.kind === "navigate" && primary.href ? (
+        <Button asChild>
+          <Link href={primary.href}>{primary.label}</Link>
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          onClick={onPrimary}
+          disabled={primaryPending}
+          aria-busy={primaryPending || undefined}
+        >
+          {primaryPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
+          {primary.label}
+        </Button>
+      )}
 
       <details className="relative">
         <summary
@@ -95,7 +115,7 @@ export function ValidationActionBar({
           ) : null}
           {primary.kind !== "scan_competitors" ? (
             <MenuItem
-              label="Scan competitors"
+              label="Map competitors"
               icon
               pending={competitorScanMutation.isPending}
               onClick={runCompetitorScan}

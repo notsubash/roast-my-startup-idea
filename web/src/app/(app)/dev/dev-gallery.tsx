@@ -13,6 +13,7 @@ import { ScoreDeltaBadge } from "@/features/appeal/score-delta-badge";
 import { HistoryConfidencePreview } from "@/features/history/history-confidence-preview";
 import { WorkspaceHistoryRow } from "@/features/history/workspace-history-row";
 import { ConfidenceBars } from "@/features/iteration/confidence-bars";
+import { VersionComparison } from "@/features/iteration/version-comparison";
 import { PostRoastHandoff } from "@/features/judges/post-roast-handoff";
 import { ReadinessGateModal } from "@/features/judges/readiness-gate-modal";
 import { DebateConsequenceBlock, DebateConsequenceView } from "@/features/run/debate-consequence-block";
@@ -40,8 +41,11 @@ import { EvidenceLog } from "@/features/validation/evidence-log";
 import { ExperimentsList } from "@/features/validation/experiments-list";
 import { InterviewDialog } from "@/features/validation/interview-dialog";
 import { InterviewsList } from "@/features/validation/interviews-list";
+import { ValidationActionBar } from "@/features/validation/validation-action-bar";
 import { ValidationProgressChecklist } from "@/features/validation/validation-progress-checklist";
 import { NextStepHero } from "@/features/workspace/next-step-hero";
+import { WorkspaceActionBar } from "@/features/workspace/workspace-action-bar";
+import { WorkspaceNav } from "@/features/workspace/workspace-nav";
 import { WorksheetFieldRenderer } from "@/features/worksheet/worksheet-field-renderer";
 import { WorksheetVersionDiff } from "@/features/worksheet/worksheet-version-diff";
 import { WORKSHEET_FIELDS, worksheetDefaults, type WorksheetValues } from "@/features/worksheet/worksheet-schema";
@@ -182,6 +186,9 @@ const pendingStatusMutations = stubValidationMutations({
     variables: { id: "a1", status: "testing" },
   },
 } as unknown as Partial<import("@/features/validation/use-validation-mutations").ValidationMutations>);
+
+const idleBarMutation = { mutate: () => toast.info("Demo action"), isPending: false };
+const pendingBarMutation = { mutate: () => {}, isPending: true };
 
 function WorksheetFieldDemo({
   variant,
@@ -553,6 +560,26 @@ function DevGalleryContent() {
           </div>
         </Subsection>
 
+        <Subsection label="VersionComparison">
+          <div className="w-full max-w-xl space-y-6">
+            <VersionComparison
+              version={1}
+              parentRunId={null}
+              currentVerdicts={KEYBOARD_VERDICTS}
+              structuredSynthesis={STRUCTURED_SYNTHESIS}
+              completed
+            />
+            <VersionComparison
+              version={1}
+              parentRunId={null}
+              currentVerdicts={KEYBOARD_VERDICTS}
+              structuredSynthesis={STRUCTURED_SYNTHESIS}
+              completed
+              embedded
+            />
+          </div>
+        </Subsection>
+
         <Subsection label="LatestImprovement">
           <LatestImprovementCard improvement={MOCK_LATEST_IMPROVEMENT} className="w-full max-w-xl" />
         </Subsection>
@@ -635,6 +662,33 @@ function DevGalleryContent() {
       </Section>
 
       <Section title="Workspace & worksheet">
+        <Subsection label="WorkspaceNav">
+          <WorkspaceNav workspaceId="ws-demo" />
+        </Subsection>
+
+        <Subsection label="WorkspaceActionBar">
+          <div className="flex flex-wrap items-start gap-8">
+            <div>
+              <p className="mb-2 font-sans text-xs text-ink-muted">idle</p>
+              <WorkspaceActionBar
+                coachMutation={idleBarMutation}
+                exportMarkdownMutation={idleBarMutation}
+                exportBriefMutation={idleBarMutation}
+                weeklyMutation={idleBarMutation}
+              />
+            </div>
+            <div>
+              <p className="mb-2 font-sans text-xs text-ink-muted">pending</p>
+              <WorkspaceActionBar
+                coachMutation={pendingBarMutation}
+                exportMarkdownMutation={idleBarMutation}
+                exportBriefMutation={idleBarMutation}
+                weeklyMutation={pendingBarMutation}
+              />
+            </div>
+          </div>
+        </Subsection>
+
         <Subsection label="WorkspaceList">
           <WorkspaceListStatePanels />
         </Subsection>
@@ -708,6 +762,33 @@ function DevGalleryContent() {
       </Section>
 
       <Section title="Validation">
+        <Subsection label="ValidationActionBar">
+          <div className="flex w-full flex-col gap-6">
+            <ValidationActionBar
+              workspaceId="ws-demo"
+              lifecycle="discovery"
+              overview={MOCK_OVERVIEW}
+              mutations={stubMutations}
+              onLogInterview={() => toast.info("Log interview (demo)")}
+              onAddEvidence={() => toast.info("Add evidence (demo)")}
+              onStartExperiment={() => toast.info("Start experiment (demo)")}
+              onQuestionsReady={() => toast.info("Questions ready (demo)")}
+              onCompetitorScanSuccess={() => toast.info("Competitor scan (demo)")}
+            />
+            <ValidationActionBar
+              workspaceId="ws-demo"
+              lifecycle="testing"
+              overview={MOCK_OVERVIEW_READY}
+              mutations={stubMutations}
+              onLogInterview={() => toast.info("Log interview (demo)")}
+              onAddEvidence={() => toast.info("Add evidence (demo)")}
+              onStartExperiment={() => toast.info("Start experiment (demo)")}
+              onQuestionsReady={() => toast.info("Questions ready (demo)")}
+              onCompetitorScanSuccess={() => toast.info("Competitor scan (demo)")}
+            />
+          </div>
+        </Subsection>
+
         <ValidationProgressChecklist overview={MOCK_OVERVIEW} isLoading={false} isError={false} onRetry={() => {}} />
         <ValidationProgressChecklist overview={undefined} isLoading isError={false} onRetry={() => {}} />
         <ValidationProgressChecklist overview={undefined} isLoading={false} isError onRetry={() => toast.info("Retry")} />

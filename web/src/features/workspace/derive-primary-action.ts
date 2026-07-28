@@ -18,16 +18,16 @@ function stageHref(base: string, stage: ValidationStage, nextAction: string): st
 
 function stageLabel(stage: ValidationStage, nextAction: string): string {
   const lower = nextAction.toLowerCase();
-  if (stage === "problem_clarity") return "Edit pitch";
+  if (stage === "problem_clarity") return RUN_PAGE_COPY.revisePitch;
   if (stage === "problem_evidence") {
     return lower.includes("interview") ? "Log interview" : "Add evidence";
   }
   if (stage === "solution_evidence") {
     if (lower.includes("run your experiment")) return "Continue experiment";
-    return lower.includes("experiment") ? "Start experiment" : "Continue validation";
+    return lower.includes("experiment") ? "Start experiment" : "Add evidence";
   }
-  if (stage === "willingness_to_pay") return "Test pricing";
-  if (stage === "channel") return "Test channel";
+  if (stage === "willingness_to_pay") return "Add evidence";
+  if (stage === "channel") return "Add evidence";
   if (stage === "competition_moat") return "Map competitors";
   return nextAction.length > 40 ? `${nextAction.slice(0, 37)}…` : nextAction;
 }
@@ -42,9 +42,9 @@ export function derivePrimaryAction(
 
   if (!overview) {
     if (lifecycle === "draft") {
-      return { label: "Edit pitch", href: `${base}/worksheet` };
+      return { label: RUN_PAGE_COPY.revisePitch, href: `${base}/worksheet` };
     }
-    return { label: "Go to validation", href: `${base}/validation` };
+    return { label: RUN_PAGE_COPY.continueOnCase, href: `${base}/validation` };
   }
 
   // Match backend: active experiment wins over readiness/judges
@@ -70,50 +70,45 @@ export function derivePrimaryAction(
   }
 
   if (lifecycle === "draft") {
-    return { label: "Edit pitch", href: `${base}/worksheet` };
+    return { label: RUN_PAGE_COPY.revisePitch, href: `${base}/worksheet` };
   }
 
-  return { label: "Go to validation", href: `${base}/validation` };
+  return { label: RUN_PAGE_COPY.continueOnCase, href: `${base}/validation` };
 }
 
 export type ValidationWorkbenchKind =
   | "log_interview"
   | "add_evidence"
   | "start_experiment"
-  | "scan_competitors";
+  | "scan_competitors"
+  | "navigate";
 
 export type ValidationWorkbenchAction = {
   kind: ValidationWorkbenchKind;
   label: string;
+  /** Set when kind is navigate (Start review, Revise pitch, etc.). */
+  href?: string;
 };
 
-/** Primary Validation toolbar action from the same checklist as Case home. */
+/** Map derivePrimaryAction onto Case toolbar: local dialogs vs navigate. */
 export function deriveValidationWorkbenchAction(
+  workspaceId: string,
+  lifecycle: WorkspaceLifecycle,
   overview: ValidationOverview | null | undefined,
 ): ValidationWorkbenchAction {
-  if (overview?.active_experiment) {
-    return { kind: "add_evidence", label: "Add evidence" };
-  }
+  const primary = derivePrimaryAction(workspaceId, lifecycle, overview);
 
-  const stage = overview?.checklist.next_stage;
-  const nextAction = overview?.checklist.next_action ?? "";
-  const lower = nextAction.toLowerCase();
-
-  if (stage === "problem_evidence" && lower.includes("interview")) {
-    return { kind: "log_interview", label: "Log interview" };
+  switch (primary.label) {
+    case "Log interview":
+      return { kind: "log_interview", label: primary.label };
+    case "Add evidence":
+      return { kind: "add_evidence", label: primary.label };
+    case "Start experiment":
+    case "Continue experiment":
+      return { kind: "start_experiment", label: primary.label };
+    case "Map competitors":
+      return { kind: "scan_competitors", label: primary.label };
+    default:
+      return { kind: "navigate", label: primary.label, href: primary.href };
   }
-  if (stage === "solution_evidence" && lower.includes("experiment")) {
-    return {
-      kind: "start_experiment",
-      label: lower.includes("run your experiment") ? "Continue experiment" : "Start experiment",
-    };
-  }
-  if (stage === "competition_moat") {
-    return { kind: "scan_competitors", label: "Map competitors" };
-  }
-  if (stage === "problem_evidence") {
-    return { kind: "add_evidence", label: "Add evidence" };
-  }
-
-  return { kind: "add_evidence", label: "Add evidence" };
 }

@@ -9,7 +9,7 @@ import { listRuns } from "@/lib/api/runs";
 import { heatCtaClass } from "@/lib/cta-classes";
 import { groupByLineage } from "@/lib/lineage/lineage";
 import { deriveStartupWorkspace } from "@/lib/lineage/workspace";
-import { HISTORY_COPY, RUN_PAGE_COPY } from "@/features/run/run-page-copy";
+import { HISTORY_COPY, EMPTY_COPY } from "@/features/run/run-page-copy";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
@@ -74,7 +74,7 @@ export function RunHistoryList() {
             description={HISTORY_COPY.emptyDescription}
             action={
               <Link href="/workspaces/new" className={`inline-flex ${heatCtaClass}`}>
-                {RUN_PAGE_COPY.submitIdea}
+                {EMPTY_COPY.ideasCta}
               </Link>
             }
           />

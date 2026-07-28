@@ -57,7 +57,6 @@ export function ValidationProgressChecklist({
         Validation progress
       </h2>
       <Card className="mt-3 space-y-4 p-5">
-        <p className="font-sans text-body text-ink">{overview.checklist.next_action}</p>
         <div className="flex flex-wrap gap-2">
           {overview.checklist.items.map((item) => (
             <Badge

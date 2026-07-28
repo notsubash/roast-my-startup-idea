@@ -55,6 +55,8 @@ Hard bans in UI strings:
 
 ≤1 heat/primary CTA per screen. Allowed labels:
 
+**Cross-surface**
+
 1. Start free  
 2. Start review  
 3. Continue on Case  
@@ -66,9 +68,17 @@ Hard bans in UI strings:
 9. Create your first idea  
 10. Open review  
 
+**Case-local only** (D-010 — heat allowed on Case Validation workbench, not as competing heat on Run/Reviews/Ideas)
+
+11. Log interview  
+12. Add evidence  
+13. Start experiment  
+14. Continue experiment  
+15. Map competitors  
+
 **Dialog footers** (`DIALOG_COPY`): Cancel · Save · Submit · Delete — generic only (no “Save interview”, “Create experiment”).
 
-**Secondary (not heat):** Present evidence to judges, Present evidence, Share/export, overrides.
+**Secondary (not heat):** Present evidence to judges, Present evidence, Share/export, overrides. Sidebar **New idea** is secondary (D-011); page-owned create heat stays on Ideas / Landing.
 
 String source of truth: `RUN_PAGE_COPY`, `DIALOG_COPY`, `GLOSSARY` in `run-page-copy.ts`. Prefer imports over re-literalizing.
 

@@ -10,6 +10,9 @@
  *
  * Prefer these tokens over ad-hoc strings. Deprecated roast/refine aliases stay
  * for one release so old imports don't break.
+ *
+ * Case-local heat (D-010, Case Validation only): Log interview · Add evidence ·
+ * Start/Continue experiment · Map competitors.
  */
 
 /** Canonical product glossary — one preferred term per concept. */

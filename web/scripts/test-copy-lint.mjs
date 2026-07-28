@@ -62,6 +62,12 @@ const PRIMARY_CTA_LABELS = [
   "New idea",
   "Create your first idea",
   "Open review",
+  // Case-local (D-010)
+  "Log interview",
+  "Add evidence",
+  "Start experiment",
+  "Continue experiment",
+  "Map competitors",
 ];
 for (const label of PRIMARY_CTA_LABELS) {
   assert.ok(label.length > 0);
@@ -69,6 +75,13 @@ for (const label of PRIMARY_CTA_LABELS) {
 assert.ok(!PRIMARY_CTA_LABELS.includes("Roast my idea"));
 assert.ok(!PRIMARY_CTA_LABELS.includes("Complete experiment"));
 assert.ok(!PRIMARY_CTA_LABELS.includes("Refine this idea"));
+assert.ok(PRIMARY_CTA_LABELS.includes("Log interview"));
+assert.ok(PRIMARY_CTA_LABELS.includes("Map competitors"));
+
+const shell = read("src/components/app-shell-v2.tsx");
+assert.match(shell, /secondaryCtaClass/);
+assert.doesNotMatch(shell, /heatCtaClass/, "sidebar must not import heatCtaClass (D-011)");
+assert.match(shell, /New idea/);
 
 const hits = [];
 for (const file of walk(srcRoot)) {

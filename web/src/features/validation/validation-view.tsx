@@ -179,6 +179,7 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
   return (
     <ValidationPageChrome
       subtitle={workingName !== "workspace" ? workingName : undefined}
+      nextStep={overviewQuery.data?.checklist.next_action ?? null}
       actions={
         <WorkspaceActionBar
           coachMutation={{
@@ -199,6 +200,8 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
       />
 
       <ValidationActionBar
+        workspaceId={workspaceId}
+        lifecycle={workspaceQuery.data?.workspace.lifecycle ?? "draft"}
         overview={overviewQuery.data}
         mutations={mutations}
         onLogInterview={() => setInterviewOpen(true)}

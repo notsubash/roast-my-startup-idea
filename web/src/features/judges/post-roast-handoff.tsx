@@ -208,17 +208,23 @@ export function PostRoastHandoff({
           <Link href={caseHref}>{RUN_PAGE_COPY.continueOnCase}</Link>
         </Button>
       ) : (
-        <Button
-          type="button"
-          disabled={mutation.isPending || selectedPending.length === 0 || caseQuery.isLoading}
-          aria-busy={mutation.isPending || undefined}
-          onClick={() => mutation.mutate(selectedPending)}
-        >
-          {mutation.isPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
-          {selectedPending.length > 1
-            ? `Add ${selectedPending.length} to Case`
-            : "Add to Case"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" asChild>
+            <Link href={caseHref}>{RUN_PAGE_COPY.continueOnCase}</Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={mutation.isPending || selectedPending.length === 0 || caseQuery.isLoading}
+            aria-busy={mutation.isPending || undefined}
+            onClick={() => mutation.mutate(selectedPending)}
+          >
+            {mutation.isPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
+            {selectedPending.length > 1
+              ? `Add ${selectedPending.length} to Case`
+              : "Add to Case"}
+          </Button>
+        </div>
       )}
     </Card>
   );

@@ -56,3 +56,24 @@ Locked decisions for the Gavel UI/UX program. Append-only; supersede with a new 
 ### D-009 Phase 2 exit
 - **Decision:** Phase 2 closed (2026-07-28).
 - **Next:** Phase 3 surface redesign and alignment (`docs/ui-ux-master-plan.md`).
+
+## 2026-07-28 — Phase 3 surface alignment
+
+### D-010 Case-local heat verbs
+- **Decision:** Expand the primary CTA allowlist with Case-only workbench labels: **Log interview**, **Add evidence**, **Start experiment**, **Continue experiment**, **Map competitors**.
+- **Why:** Surface ownership already lets Case claim proof work as “what’s next”; forcing those actions onto the short cross-surface list either lied about the job or banned honest Case heat.
+- **Scope:** Heat allowed on Case Validation only. Do not use these as ink heat on Run, Reviews, Ideas, or Pitch.
+
+### D-011 Shell create is secondary
+- **Decision:** App shell sidebar **New idea** uses `secondaryCtaClass` (bordered), not `heatCtaClass`.
+- **Why:** Shell heat competed with every Operate surface’s page job (Ideas duplicate, Case workbench, Pitch Save, Reviews Start review).
+- **Page-owned create heat:** Ideas header **New idea** / empty **Create your first idea**; Landing **Start free**.
+
+### D-012 Case fold framing
+- **Decision:** Do not revive unused `WorkspaceOverview` as a parallel Case home. Live Case fold = `ValidationPageChrome` next-step strip + `ValidationActionBar` (checklist `next_action` + one heat primary). Keep `NextStepHero` for Ideas rows / `/dev`.
+- **Why:** One Case home; Overview was already off the live route.
+
+### D-013 Phase 3 exit
+- **Decision:** Phase 3 closed (2026-07-28). Surface CTA hierarchy, Case-local allowlist, Create/Pitch Save labels, Reviews handoff demotion, History empty CTA, and `/dev` Layer 2 gaps (WorkspaceNav, WorkspaceActionBar, ValidationActionBar, VersionComparison) are landed.
+- **Report:** `docs/design/phase-3-copy-consistency-report.md`
+- **Next:** Phase 4 resilience, accessibility, and verification hardening (`docs/ui-ux-master-plan.md`).

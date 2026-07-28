@@ -136,11 +136,11 @@ export function ExperimentsList({
             before your next judge review.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button asChild size="sm">
+            <Button asChild size="sm" variant="outline">
               <Link
                 href={`/workspaces/${workspaceId}/worksheet?revise=1&revise_experiment=${revisePromptExperimentId}`}
               >
-                Revise from evidence
+                Revise pitch
               </Link>
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={onDismissRevisePrompt}>

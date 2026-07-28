@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-/** Inline mirror of derivePrimaryAction for node self-check (no TS path aliases). */
+/** Inline mirror of derivePrimaryAction / deriveValidationWorkbenchAction (Phase 3 labels). */
 function stageHref(base, stage, nextAction) {
   if (stage === "problem_clarity") return `${base}/worksheet`;
   if (stage === "problem_evidence" && nextAction.toLowerCase().includes("interview")) {
@@ -11,16 +11,16 @@ function stageHref(base, stage, nextAction) {
 
 function stageLabel(stage, nextAction) {
   const lower = nextAction.toLowerCase();
-  if (stage === "problem_clarity") return "Edit pitch";
+  if (stage === "problem_clarity") return "Revise pitch";
   if (stage === "problem_evidence") {
     return lower.includes("interview") ? "Log interview" : "Add evidence";
   }
   if (stage === "solution_evidence") {
     if (lower.includes("run your experiment")) return "Continue experiment";
-    return lower.includes("experiment") ? "Start experiment" : "Continue validation";
+    return lower.includes("experiment") ? "Start experiment" : "Add evidence";
   }
-  if (stage === "willingness_to_pay") return "Test pricing";
-  if (stage === "channel") return "Test channel";
+  if (stage === "willingness_to_pay") return "Add evidence";
+  if (stage === "channel") return "Add evidence";
   if (stage === "competition_moat") return "Map competitors";
   return nextAction;
 }
@@ -28,8 +28,8 @@ function stageLabel(stage, nextAction) {
 function derivePrimaryAction(workspaceId, lifecycle, overview) {
   const base = `/workspaces/${workspaceId}`;
   if (!overview) {
-    if (lifecycle === "draft") return { label: "Edit pitch", href: `${base}/worksheet` };
-    return { label: "Go to validation", href: `${base}/validation` };
+    if (lifecycle === "draft") return { label: "Revise pitch", href: `${base}/worksheet` };
+    return { label: "Continue on Case", href: `${base}/validation` };
   }
   if (overview.active_experiment) {
     return { label: "Add evidence", href: `${base}/validation` };
@@ -46,13 +46,30 @@ function derivePrimaryAction(workspaceId, lifecycle, overview) {
     return { label: stageLabel(nextStage, nextAction), href: stageHref(base, nextStage, nextAction) };
   }
   if (lifecycle === "draft") {
-    return { label: "Edit pitch", href: `${base}/worksheet` };
+    return { label: "Revise pitch", href: `${base}/worksheet` };
   }
-  return { label: "Go to validation", href: `${base}/validation` };
+  return { label: "Continue on Case", href: `${base}/validation` };
 }
 
-assert.equal(derivePrimaryAction("abc", "testing", null).label, "Go to validation");
-assert.equal(derivePrimaryAction("abc", "draft", null).label, "Edit pitch");
+function deriveValidationWorkbenchAction(workspaceId, lifecycle, overview) {
+  const primary = derivePrimaryAction(workspaceId, lifecycle, overview);
+  switch (primary.label) {
+    case "Log interview":
+      return { kind: "log_interview", label: primary.label };
+    case "Add evidence":
+      return { kind: "add_evidence", label: primary.label };
+    case "Start experiment":
+    case "Continue experiment":
+      return { kind: "start_experiment", label: primary.label };
+    case "Map competitors":
+      return { kind: "scan_competitors", label: primary.label };
+    default:
+      return { kind: "navigate", label: primary.label, href: primary.href };
+  }
+}
+
+assert.equal(derivePrimaryAction("abc", "testing", null).label, "Continue on Case");
+assert.equal(derivePrimaryAction("abc", "draft", null).label, "Revise pitch");
 
 const clarityOverview = {
   readiness: { can_run_judges: false },
@@ -63,8 +80,12 @@ const clarityOverview = {
   },
 };
 const clarity = derivePrimaryAction("abc", "discovery", clarityOverview);
-assert.equal(clarity.label, "Edit pitch");
+assert.equal(clarity.label, "Revise pitch");
 assert.equal(clarity.href, "/workspaces/abc/worksheet");
+assert.equal(
+  deriveValidationWorkbenchAction("abc", "discovery", clarityOverview).kind,
+  "navigate",
+);
 
 const interviewOverview = {
   readiness: { can_run_judges: false },
@@ -77,6 +98,10 @@ const interviewOverview = {
 const interview = derivePrimaryAction("abc", "discovery", interviewOverview);
 assert.equal(interview.label, "Log interview");
 assert.equal(interview.href, "/workspaces/abc/validation?log_interview=1");
+assert.equal(
+  deriveValidationWorkbenchAction("abc", "discovery", interviewOverview).kind,
+  "log_interview",
+);
 
 const judgesOverview = {
   readiness: { can_run_judges: true },
@@ -84,6 +109,14 @@ const judgesOverview = {
   checklist: { next_stage: "problem_clarity", next_action: "ignored" },
 };
 assert.equal(derivePrimaryAction("abc", "testing", judgesOverview).label, "Start review");
+assert.equal(
+  deriveValidationWorkbenchAction("abc", "testing", judgesOverview).kind,
+  "navigate",
+);
+assert.equal(
+  deriveValidationWorkbenchAction("abc", "testing", judgesOverview).href,
+  "/workspaces/abc/judges",
+);
 
 const activeExpOverview = {
   readiness: { can_run_judges: true },
@@ -91,40 +124,22 @@ const activeExpOverview = {
   checklist: { next_stage: null, next_action: "Run your experiment: Smoke test" },
 };
 assert.equal(derivePrimaryAction("abc", "testing", activeExpOverview).label, "Add evidence");
-
-function deriveValidationWorkbenchAction(overview) {
-  if (overview?.active_experiment) {
-    return { kind: "add_evidence", label: "Add evidence" };
-  }
-  const stage = overview?.checklist.next_stage;
-  const nextAction = overview?.checklist.next_action ?? "";
-  const lower = nextAction.toLowerCase();
-  if (stage === "problem_evidence" && lower.includes("interview")) {
-    return { kind: "log_interview", label: "Log interview" };
-  }
-  if (stage === "solution_evidence" && lower.includes("experiment")) {
-    return {
-      kind: "start_experiment",
-      label: lower.includes("run your experiment") ? "Continue experiment" : "Start experiment",
-    };
-  }
-  if (stage === "competition_moat") {
-    return { kind: "scan_competitors", label: "Map competitors" };
-  }
-  return { kind: "add_evidence", label: "Add evidence" };
-}
-
-assert.equal(deriveValidationWorkbenchAction(interviewOverview).kind, "log_interview");
-assert.equal(deriveValidationWorkbenchAction(activeExpOverview).kind, "add_evidence");
 assert.equal(
-  deriveValidationWorkbenchAction({
+  deriveValidationWorkbenchAction("abc", "testing", activeExpOverview).kind,
+  "add_evidence",
+);
+
+assert.equal(
+  deriveValidationWorkbenchAction("abc", "discovery", {
+    readiness: { can_run_judges: false },
     active_experiment: null,
     checklist: { next_stage: "competition_moat", next_action: "Map competitors" },
   }).kind,
   "scan_competitors",
 );
 assert.equal(
-  deriveValidationWorkbenchAction({
+  deriveValidationWorkbenchAction("abc", "discovery", {
+    readiness: { can_run_judges: false },
     active_experiment: null,
     checklist: {
       next_stage: "solution_evidence",
@@ -132,6 +147,15 @@ assert.equal(
     },
   }).label,
   "Start experiment",
+);
+
+assert.equal(
+  derivePrimaryAction("abc", "judged", {
+    readiness: { can_run_judges: false },
+    active_experiment: null,
+    checklist: { next_stage: null, next_action: "" },
+  }).label,
+  "Revise pitch",
 );
 
 console.log("derive-primary-action: ok");

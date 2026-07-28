@@ -79,7 +79,7 @@ export function WorksheetWizard() {
   const saveMutation = useMutation({
     mutationFn: createWorkspace,
     onSuccess: (data) => {
-      toast.success("Workspace saved");
+      toast.success("Idea saved");
       // Case home — Log interview is the primary Validation CTA; don't force the modal.
       router.push(`/workspaces/${data.workspace.id}/validation`);
     },
@@ -232,18 +232,20 @@ export function WorksheetWizard() {
       <div className="flex flex-wrap gap-2" role="group" aria-label="Input mode">
         <Button
           type="button"
-          variant={mode === "fields" ? "default" : "outline"}
+          variant="outline"
           size="sm"
           aria-pressed={mode === "fields"}
+          className={mode === "fields" ? "border-ink bg-paper-2" : undefined}
           onClick={() => setMode("fields")}
         >
           Structured fields
         </Button>
         <Button
           type="button"
-          variant={mode === "paste" ? "default" : "outline"}
+          variant="outline"
           size="sm"
           aria-pressed={mode === "paste"}
+          className={mode === "paste" ? "border-ink bg-paper-2" : undefined}
           onClick={() => setMode("paste")}
         >
           Paste notes
@@ -325,7 +327,7 @@ export function WorksheetWizard() {
                     </Button>
                   ) : (
                     <Button type="submit" disabled={isSubmitting || saveMutation.isPending}>
-                      Save workspace
+                      Save
                     </Button>
                   )}
                 </div>
@@ -367,7 +369,7 @@ export function WorksheetWizard() {
                   {(isSubmitting || saveMutation.isPending) && (
                     <Loader2 className="size-4 animate-spin" aria-hidden />
                   )}
-                  Save workspace
+                  Save
                 </Button>
               </>
             )}

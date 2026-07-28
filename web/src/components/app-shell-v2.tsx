@@ -12,7 +12,7 @@ import type { LucideIcon } from "lucide-react";
 
 import { GavelLogo } from "@/components/gavel-logo";
 import { HealthStatus } from "@/components/health-status";
-import { heatCtaClass } from "@/lib/cta-classes";
+import { secondaryCtaClass } from "@/lib/cta-classes";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -176,7 +176,10 @@ export function AppSidebar({ className }: { className?: string }) {
       </nav>
 
       <div className="mt-auto shrink-0 space-y-3 border-t border-rule-soft p-4">
-        <Link href="/workspaces/new" className={cn(heatCtaClass, "w-full justify-center shadow-none")}>
+        <Link
+          href="/workspaces/new"
+          className={cn(secondaryCtaClass, "w-full justify-center shadow-none")}
+        >
           New idea
         </Link>
         <AdvancedMenu />

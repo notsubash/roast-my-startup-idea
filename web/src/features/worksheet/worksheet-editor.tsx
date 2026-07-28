@@ -385,11 +385,16 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
                 <Button
                   type="button"
                   size="sm"
-                  variant={
+                  variant="outline"
+                  aria-pressed={
                     selectedVersionId === v.id ||
                     (!selectedVersionId && v.id === currentVersion.id)
-                      ? "default"
-                      : "outline"
+                  }
+                  className={
+                    selectedVersionId === v.id ||
+                    (!selectedVersionId && v.id === currentVersion.id)
+                      ? "border-ink bg-paper-2"
+                      : undefined
                   }
                   onClick={() =>
                     setSelectedVersionId(v.id === currentVersion.id ? null : v.id)
@@ -445,6 +450,7 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
           {revisePatches.length === 0 ? (
             <Button
               type="button"
+              variant="outline"
               onClick={() => reviseMutation.mutate()}
               disabled={reviseMutation.isPending}
             >
@@ -491,7 +497,7 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
                   </div>
                 );
               })}
-              <Button type="button" onClick={applyAcceptedPatches}>
+              <Button type="button" variant="outline" onClick={applyAcceptedPatches}>
                 Apply selected to form
               </Button>
             </div>
@@ -575,9 +581,7 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
               {(isSubmitting || saveMutation.isPending) && (
                 <Loader2 className="size-4 animate-spin" aria-hidden />
               )}
-              {willBumpVersion
-                ? `Save as version ${currentVersion.version + 1}`
-                : "Save worksheet"}
+              Save
             </Button>
             {saveDisabledReason && (
               <p id={saveHintId} className="font-sans text-sm text-ink-muted">

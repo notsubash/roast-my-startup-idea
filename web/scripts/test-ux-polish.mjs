@@ -28,7 +28,7 @@ const FIRST_TIME_STEPS = [
 
 assert.equal(FIRST_TIME_STEPS.length, 6, "happy path stays ≤6 user-facing steps");
 
-/** Primary CTA labels allowed as heat/primary actions (loop contract). */
+/** Primary CTA labels allowed as heat/primary actions (loop contract + D-010 Case-local). */
 const PRIMARY_CTA_LABELS = [
   "Start free",
   "Start review",
@@ -40,6 +40,11 @@ const PRIMARY_CTA_LABELS = [
   "New idea",
   "Create your first idea",
   "Open review",
+  "Log interview",
+  "Add evidence",
+  "Start experiment",
+  "Continue experiment",
+  "Map competitors",
 ];
 
 const copy = read("src/features/run/run-page-copy.ts");
