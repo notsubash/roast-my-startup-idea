@@ -72,7 +72,8 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
     await expect(
       page.getByRole("heading", { name: "Recommended for Case" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("button", { name: "Add to Case" })).toBeVisible();
+    await expect(page.getByRole("checkbox").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Case" })).toBeDisabled();
   });
 
   test("cancels a running stub run from the UI", async ({ page, request }) => {
@@ -132,7 +133,8 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
       timeout: 30_000,
     });
 
-    await page.locator("#next-action").getByRole("button", { name: "More" }).click();
+    // MoreMenu uses <summary> — exposed as generic, not button (see smoke Advanced clicks).
+    await page.locator("#next-action").locator("summary").filter({ hasText: "More" }).click();
     await page.getByRole("button", { name: "Present evidence to judges" }).click();
     const dialog = page.getByRole("dialog", { name: "Submit evidence" });
     await dialog.getByLabel("What happened?").fill(

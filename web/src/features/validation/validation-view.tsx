@@ -7,15 +7,19 @@ import { toast } from "sonner";
 
 import {
   getValidationOverview,
+  getWorkspace,
   listAssumptions,
   listEvidence,
   listExperiments,
   listInterviews,
   validationDataQueryKey,
   validationOverviewQueryKey,
+  workspaceQueryKey,
   type CompetitorIntelItem,
   type Experiment,
 } from "@/lib/api/workspaces";
+import { WorkspaceActionBar } from "@/features/workspace/workspace-action-bar";
+import { useWorkspaceOverviewMutations } from "@/features/workspace/use-workspace-overview-mutations";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -53,6 +57,14 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
     queryKey: validationOverviewQueryKey(workspaceId),
     queryFn: () => getValidationOverview(workspaceId),
   });
+
+  const workspaceQuery = useQuery({
+    queryKey: workspaceQueryKey(workspaceId),
+    queryFn: () => getWorkspace(workspaceId),
+  });
+  const workingName =
+    workspaceQuery.data?.current_version.worksheet.working_name ?? "workspace";
+  const overviewMutations = useWorkspaceOverviewMutations(workspaceId, workingName);
 
   const mutations = useValidationMutations(workspaceId);
 
@@ -160,8 +172,25 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
 
   const { assumptions, experiments, evidence, interviews } = data;
 
+  const hasEvidence = (overviewQuery.data?.checklist.items.some(
+    (item) => item.completed && item.stage === "problem_evidence",
+  ) ?? false);
+
   return (
-    <ValidationPageChrome>
+    <ValidationPageChrome
+      subtitle={workingName !== "workspace" ? workingName : undefined}
+      actions={
+        <WorkspaceActionBar
+          coachMutation={{
+            mutate: () => overviewMutations.coachMutation.mutate(),
+            isPending: overviewMutations.coachMutation.isPending,
+          }}
+          exportMarkdownMutation={overviewMutations.exportMarkdownMutation}
+          exportBriefMutation={overviewMutations.exportBriefMutation}
+          weeklyMutation={hasEvidence ? overviewMutations.weeklyMutation : null}
+        />
+      }
+    >
       <ValidationProgressChecklist
         overview={overviewQuery.data}
         isLoading={overviewQuery.isLoading}

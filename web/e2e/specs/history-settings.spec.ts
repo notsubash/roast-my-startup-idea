@@ -42,11 +42,11 @@ test.describe.serial("history, exports, and settings", { tag: "@extended" }, () 
     await page.goto(`/run/${completedRunId}`);
     await waitForRunTerminalState(page, "completed");
     await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: workingName }).click();
-    await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}$`));
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}/validation`));
   });
 
-  test("downloads workspace markdown export from the overview UI", async ({ page }) => {
-    await page.goto(`/workspaces/${workspaceId}`);
+  test("downloads workspace markdown export from the Case UI", async ({ page }) => {
+    await page.goto(`/workspaces/${workspaceId}/validation`);
 
     const downloadPromise = page.waitForEvent("download");
     await page.locator("summary").filter({ hasText: "More actions" }).click();
