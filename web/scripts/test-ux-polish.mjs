@@ -156,13 +156,9 @@ assert.match(interviewsList, /Question/);
 assert.match(interviewsList, /Answer/);
 
 const landing = read("src/features/marketing/landing-page.tsx");
-assert.match(landing, /LandingVerdictVisual/);
 assert.match(landing, /Start free/);
-
-const visual = read("src/features/marketing/landing-verdict-visual.tsx");
-assert.match(visual, /Continue on Case/);
-assert.doesNotMatch(visual, /Submit evidence/);
-assert.match(visual, /Iterate/);
+assert.match(landing, /Five judges, five ways to fail/);
+assert.doesNotMatch(landing, /LandingVerdictVisual/);
 
 const moreMenu = read("src/ui/more-menu.tsx");
 assert.match(moreMenu, /export function MoreMenu/);
