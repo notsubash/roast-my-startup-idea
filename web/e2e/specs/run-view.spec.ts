@@ -64,7 +64,7 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
 
     await expect(page.getByRole("heading", { name: "Overall decision" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Iterate" })).toBeVisible();
-    await expect(page.locator('footer[aria-label="Run metrics"]')).toContainText(/0 tokens|Roast/i);
+    await expect(page.locator('footer[aria-label="Run metrics"]')).toContainText(/0 tokens|Review/i);
   });
 
   test("shows post-roast handoff on the judges page", async ({ page }) => {

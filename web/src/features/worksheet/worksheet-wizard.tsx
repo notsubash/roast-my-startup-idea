@@ -279,7 +279,7 @@ export function WorksheetWizard() {
             {draftMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="size-4 text-ai-processing" aria-hidden />
+              <Sparkles className="size-4 text-info" aria-hidden />
             )}
             Draft from notes
           </Button>

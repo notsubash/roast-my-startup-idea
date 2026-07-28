@@ -96,7 +96,7 @@ export function ContributionGraph() {
         <span>
           {total === 0 && !query.isLoading
             ? "Start an idea in Gavel — contributions show up here."
-            : "Evidence compounds before the roast."}
+            : "Evidence compounds before the review."}
         </span>
         <span className="flex items-center gap-1">
           Less

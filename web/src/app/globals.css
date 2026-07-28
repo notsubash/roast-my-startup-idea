@@ -12,6 +12,9 @@
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-ink-subtle: var(--ink-subtle);
+  --color-on-ink: var(--on-ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-pressed: var(--ink-pressed);
   --color-rule: var(--rule);
   --color-rule-soft: var(--rule-soft);
   --color-heat: var(--heat);
@@ -42,7 +45,6 @@
   --text-display-xl: var(--text-72);
   --text-display-home: var(--text-48);
   --color-info: var(--info);
-  --color-ai-processing: var(--ai-processing);
   --shadow-hard: var(--elevation-hard);
   --shadow-soft: var(--elevation-soft);
   --radius-editorial: var(--radius-0);
@@ -58,7 +60,7 @@ body {
   line-height: 1.5;
 }
 
-/* Path A — flat workflow rows (hover + focus, not color alone) */
+/* Flat workflow rows (hover + focus, not color alone) */
 .surface-row {
   border-bottom: 1px solid var(--rule-soft);
   transition: background-color var(--dur-in) var(--ease);

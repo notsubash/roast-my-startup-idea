@@ -1,57 +1,61 @@
 :root {
-  /* Trust & authority palette (product-realignment-plan §3) — legacy default */
-  --primary: #0f172a;
-  --secondary: #334155;
-  --cta: #0369a1;
+  /* Precision Workbench — cool zinc neutrals (DESIGN.md, locked Phase 2) */
+  --primary: #0a0a0b;
+  --secondary: #3f3f46;
+  --cta: #0c4a6e; /* accent steel — sparse emphasis, not primary fill */
   --cta-fg: #ffffff;
-  --paper: #f8fafc;
-  --paper-2: #f1f5f9;
+  --paper: #f4f4f5;
+  --paper-2: #e4e4e7;
   --card: #ffffff;
-  --ink: #020617;
-  --ink-muted: #334155;
-  --ink-subtle: #64748b;
-  --rule: #0f172a;
-  --rule-soft: #e2e8f0;
+  --ink: #0a0a0b;
+  --ink-muted: #3f3f46;
+  --ink-subtle: #71717a;
+  --on-ink: #ffffff; /* label/icon on ink primary fills */
+  /* Button-only hover/press — do not reuse ink-muted (too close to ink for affordance) */
+  --ink-hover: #27272a;
+  --ink-pressed: #000000;
+  --rule: #a1a1aa;
+  --rule-soft: #d4d4d8;
 
   /* Legacy accent aliases (--heat-ink = accent on light bg, not CTA button text) */
   --heat: var(--cta);
   --heat-ink: var(--cta);
 
-  /* Shell (Path A) */
+  /* Shell */
   --shell-width: 15rem;
   --shell-nav-meta-tracking: 0.01em;
 
-  /* Elevation — reserve for modals, toasts, and one optional highlight surface */
-  --elevation-hard: 0 1px 2px rgb(15 23 42 / 0.06);
-  --elevation-soft: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
+  /* Elevation — overlays only (dialogs, popovers, toasts) */
+  --elevation-hard: 0 1px 2px rgb(10 10 11 / 0.06);
+  --elevation-soft: 0 1px 2px rgb(10 10 11 / 0.06), 0 8px 24px rgb(10 10 11 / 0.08);
 
   /* Verdict semantics */
   --pass: #15803d;
   --fail: #b91c1c;
   --conditional: #a16207;
 
-  /* Information / AI processing */
+  /* Information / AI processing (no purple) */
   --info: #0369a1;
-  --ai-processing: #5b21b6;
 
   /* Assumption lifecycle (kanban) — AA on paper, tint-safe at /5–/10 */
-  --status-untested: #64748b; /* slate — not yet probed */
-  --status-testing: #0369a1; /* blue — in flight */
-  --status-supported: #15803d; /* green — evidence for */
-  --status-contradicted: #b91c1c; /* red — evidence against */
-  --status-retired: #94a3b8; /* muted — parked */
+  --status-untested: #71717a;
+  --status-testing: #0369a1;
+  --status-supported: #15803d;
+  --status-contradicted: #b91c1c;
+  --status-retired: #a1a1aa;
 
   /* Judge accents — five distinct lenses (AA on paper) */
-  --judge-vc: #b45309; /* amber — fundability / money */
-  --judge-engineer: #0369a1; /* blue — feasibility */
-  --judge-pm: #7c3aed; /* violet — product-market fit */
-  --judge-customer: #15803d; /* green — willingness to pay */
-  --judge-competitor: #b91c1c; /* red — defensibility */
-  --judge-moderator: #0f172a; /* ink — synthesis */
+  --judge-vc: #b45309;
+  --judge-engineer: #0369a1;
+  --judge-pm: #6d28d9;
+  --judge-customer: #15803d;
+  --judge-competitor: #b91c1c;
+  --judge-moderator: #0a0a0b;
 
   /* Radii */
   --radius-0: 0px;
   --radius: 8px;
+  --radius-sm: 6px;
 
   /* Elevation aliases */
   --shadow-hard: var(--elevation-hard);
@@ -62,9 +66,9 @@
   --dur-in: 200ms;
   --dur-out: 250ms;
 
-  /* Type scale — Phase 9 locked */
+  /* Type scale — Operate fixed rem */
   --text-12: 0.75rem; /* 12 — captions */
-  --text-13: 0.8125rem; /* 13 — meta */
+  --text-13: 0.8125rem; /* 13 — meta / label */
   --text-14: 0.875rem; /* 14 — compact body */
   --text-16: 1rem; /* 16 — in-app body default */
   --text-20: 1.25rem;
@@ -74,15 +78,4 @@
   --text-48: 3rem; /* 48 — display / home hero */
   --text-56: 2.75rem;
   --text-72: 3.5rem;
-}
-
-/*
- * Phase 9 — Path A (Lean Notion) warm paper overrides.
- * Scoped to shell v2 so NEXT_PUBLIC_UI_SHELL_V2=false restores cool legacy palette.
- * Path B would replace this block with dark base; Path C would add --heat vermilion + serif.
- */
-[data-ui-shell-v2] {
-  --paper: #fbfbfa;
-  --paper-2: #f4f3f1;
-  --rule-soft: #e8e6e3;
 }

@@ -351,7 +351,7 @@ export function VersionBadge({
   return (
     <span className={cn("font-mono text-xs text-ink-subtle", className)}>
       v{version}
-      {parentRunId ? " · refines prior run" : ""}
+      {parentRunId ? " · from prior run" : ""}
     </span>
   );
 }

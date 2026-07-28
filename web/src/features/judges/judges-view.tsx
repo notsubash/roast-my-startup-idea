@@ -83,8 +83,8 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
     },
     onError: (error) => {
       const message =
-        error instanceof ApiError ? parseApiDetail(error.body) : "Could not start roast";
-      toast.error(message ?? "Could not start roast");
+        error instanceof ApiError ? parseApiDetail(error.body) : "Could not start review";
+      toast.error(message ?? "Could not start review");
     },
   });
 
@@ -162,12 +162,12 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
       </section>
 
       {handoffQuery.isLoading && latestRunId ? (
-        <Skeleton className="h-32 w-full" aria-label="Loading post-roast handoff" />
+        <Skeleton className="h-32 w-full" aria-label="Loading Case handoff" />
       ) : null}
 
       {handoffQuery.isError ? (
         <div className="space-y-3 border border-rule-soft bg-paper-2 p-4" role="alert">
-          <p className="font-sans text-sm text-fail">Could not load post-roast handoff items.</p>
+          <p className="font-sans text-sm text-fail">Could not load Case handoff items.</p>
           <Button type="button" variant="outline" size="sm" onClick={() => void handoffQuery.refetch()}>
             Try again
           </Button>

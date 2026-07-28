@@ -5,6 +5,9 @@ colors:
   ink: "#0a0a0b"
   ink-muted: "#3f3f46"
   ink-subtle: "#71717a"
+  on-ink: "#ffffff"
+  ink-hover: "#27272a"
+  ink-pressed: "#000000"
   paper: "#f4f4f5"
   paper-2: "#e4e4e7"
   surface: "#ffffff"
@@ -78,7 +81,10 @@ components:
     padding: "10px 16px"
     height: "40px"
   button-primary-hover:
-    backgroundColor: "{colors.ink-muted}"
+    backgroundColor: "{colors.ink-hover}"
+    textColor: "{colors.surface}"
+  button-primary-active:
+    backgroundColor: "{colors.ink-pressed}"
     textColor: "{colors.surface}"
   button-secondary:
     backgroundColor: "{colors.surface}"
@@ -104,7 +110,7 @@ components:
 
 <!-- impeccable:design-schema 1 -->
 <!-- Direction seed: Precision Workbench · key 314d0c80 · assigned index 3 · locked 2026-07-28 -->
-<!-- Tokens below are provisional until the first build pass settles them in web/src/styles/tokens.css -->
+<!-- Tokens landed in web/src/styles/tokens.css (Phase 2, 2026-07-28) -->
 
 ## Overview
 
@@ -151,7 +157,7 @@ Cool zinc neutrals with ink-forward actions. Accent is a deep sky steel used spa
 
 **UI Font:** Geist (fallback: ui-sans-serif, system-ui, sans-serif)  
 **Mono Font:** Geist Mono (fallback: ui-monospace, Menlo, monospace)  
-**Incumbent (replace):** `Plus_Jakarta_Sans` + `JetBrains_Mono` in `web/src/app/layout.tsx` — Jakarta is a known vibecode-default face; migrate to Geist in the Phase 2 token lock.
+**Incumbent (replaced Phase 2):** `Plus_Jakarta_Sans` + `JetBrains_Mono` — migrated to Geist / Geist Mono in `web/src/app/layout.tsx`.
 
 **Character:** One optical grotesk for the whole product. No display serif pairing. Mono is for scores, IDs, timestamps, and compact metrics only.
 
@@ -197,7 +203,7 @@ Character: refined and restrained. Familiar affordances; optical polish.
 
 ### Buttons
 - **Shape:** 6px radius, min height 40px (44px touch on mobile targets).
-- **Primary:** Ink fill, white label.
+- **Primary:** Ink fill, white label (`text-on-ink` / `--on-ink`). Never `text-card` on ink fills (Links inherit body ink and labels disappear). Hover uses `--ink-hover`; active uses `--ink-pressed`.
 - **Accent:** Accent steel sparingly when ink primary already exists on-screen and a second emphasis is required.
 - **Secondary / Ghost:** Surface or transparent with rule border; ink label.
 - **States:** default, hover, active, focus-visible, disabled, loading — all required.

@@ -168,7 +168,7 @@ export function WorkspaceList() {
                 {seedMutation.isPending ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden />
                 ) : (
-                  <Sparkles className="size-4 text-ai-processing" aria-hidden />
+                  <Sparkles className="size-4 text-info" aria-hidden />
                 )}
                 Load example
               </button>

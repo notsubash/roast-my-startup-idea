@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 
 import { AppToaster } from "@/components/app-toaster";
 import { SkipLink } from "@/components/app-shell";
@@ -7,20 +8,6 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { QueryProvider } from "@/components/query-provider";
 
 import "./globals.css";
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-ui",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-  weight: ["400", "500", "700"],
-});
 
 export const metadata: Metadata = {
   title: "Gavel",
@@ -39,8 +26,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full`}
-      data-ui-shell-v2=""
+      className={`${GeistSans.variable} ${GeistMono.variable} h-full`}
+      style={
+        {
+          "--font-ui": "var(--font-geist-sans)",
+          "--font-mono": "var(--font-geist-mono)",
+        } as React.CSSProperties
+      }
     >
       <body className="flex min-h-full flex-col antialiased">
         <SkipLink />

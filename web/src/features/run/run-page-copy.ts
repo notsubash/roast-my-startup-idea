@@ -101,7 +101,7 @@ export const SETTINGS_COPY = {
     "Defaults for new Gavel reviews. Stored in this browser only — founders can ignore this page and use the simple submit flow on",
   newReviewDefaults: "New review defaults",
   newReviewDescription:
-    "Applied every time you submit or refine an idea. The submit form no longer shows these controls.",
+    "Applied every time you submit or revise an idea. The submit form no longer shows these controls.",
   webSearchLabel: "Enable web search for new reviews",
   projectMemoryLabel: "Use past project memory for new reviews",
 } as const;

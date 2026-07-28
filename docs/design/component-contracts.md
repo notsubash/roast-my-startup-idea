@@ -1,0 +1,159 @@
+# Component contracts
+
+Authority: `DESIGN.md` (Precision Workbench), `PRODUCT.md`, Phase 2 lock (2026-07-28).  
+Code: `web/src/ui/*` (Layer 1), named patterns under `web/src/features/*` (Layer 2).  
+Gallery: `/dev` — not every pattern is covered yet (Phase 3 fills gaps).
+
+**Global a11y floor:** WCAG 2.2 AA. Interactive controls: `min-h-11` (44px) unless an intentional hit-pad expansion is documented. Focus: `focus-visible:outline-2 outline-offset-2 outline-cta` (accent steel). Never rely on color alone for status (pair with text or icon).
+
+Legend: **Y** required and shipped · **P** partial · **N** missing / Phase 3–4 · **—** N/A
+
+---
+
+## Layer 1 — Primitives (`web/src/ui/*`)
+
+### Button (`button.tsx`)
+
+- **Purpose:** Primary and secondary actions.
+- **Variants:** `default` (ink fill), `secondary`, `outline`, `ghost`, `destructive`.
+- **Sizes:** `default` | `sm` | `lg` | `icon` — all keep `min-h-11` / `size-11`.
+- **Props:** standard button + `asChild` (Radix Slot).
+- **States:**
+
+| default | hover | focus | active | disabled | loading | error | empty |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Y | Y | Y | Y | Y | P | — | — |
+
+- **Loading:** Callers compose `disabled` + spinner; no first-class `loading` prop. Prefer `aria-busy` when busy.
+- **Do:** One heat/primary Button per fold. Use ink `default` for the page job.
+- **Don’t:** Restyle with off-token colors. Don’t use `destructive` for cancel.
+
+### Input (`input.tsx`) / Textarea (`textarea.tsx`)
+
+- **Purpose:** Form fields on surface fill + rule border.
+- **States:** default, hover (border), focus-visible, disabled. **Error:** callers add `border-fail` + `aria-invalid` + helper text (no built-in variant).
+- **Do:** Always associate a `Label`. Error never color-only.
+- **Don’t:** Shrink below `min-h-11` (Input) / readable `min-h-24` (Textarea).
+
+### Label (`label.tsx`)
+
+- Radix Label; peer-disabled opacity. Required for every Input/Select/Textarea.
+
+### Select (`select.tsx`)
+
+- Radix compound. Trigger `min-h-11` + focus outline. Item focus uses `bg-paper-2` (acceptable; keyboard operable).
+- Error: same caller pattern as Input.
+
+### Switch (`switch.tsx`) / Slider (`slider.tsx`)
+
+- Visual track/thumb may be &lt; 44px; **hit area expanded** via `before:-inset-[12px]` (intentional, A-05 mitigated).
+- States: default, hover, focus, disabled.
+
+### Card (`card.tsx`)
+
+- Presentational shell (`Card`, `Header`, `Title`, `Description`, `Content`, `Footer`). No elevation on resting cards (Flat-By-Default). Prefer `border-rule-soft` + `bg-card`.
+
+### Badge (`badge.tsx`)
+
+- Variants: `default` | `pass` | `fail` | `conditional` | `heat` (accent tint).
+- Non-interactive. Always pair semantic color with readable text (A-06).
+
+### Dialog (`dialog.tsx`)
+
+- Radix: trap, Escape, overlay elevation (`shadow-soft`). Footer buttons use `DIALOG_COPY` (Cancel / Save / Submit / Delete).
+
+### Tooltip (`tooltip.tsx`)
+
+- Provider default `delayDuration={0}`. Supplementary only — never the only label for an icon button (`aria-label` required).
+
+### Skeleton (`skeleton.tsx`)
+
+- Loading placeholder for content regions. Prefer over a lone centered spinner.
+
+### EmptyState (`empty-state.tsx`)
+
+- Props: `title`, `description?`, `action?`. Copy must teach the next action in product vocabulary (Case / proof / review).
+
+### MoreMenu (`more-menu.tsx`)
+
+- Overflow actions. Items `min-h-11` + focus. Busy items: `disabled` + `aria-busy`.
+
+### AnimatedScore (`animated-score.tsx`)
+
+- Numeric display; null → em dash. Respects reduced motion via `use-animated-number`.
+
+### DisclosureChevron (`disclosure-chevron.tsx`)
+
+- Decorative (`aria-hidden`); parent owns expand/collapse name.
+
+---
+
+## Layer 2 — Shared product patterns
+
+### WorkspaceNav (`features/workspace/workspace-nav.tsx`)
+
+- **Job:** Switch Case / Pitch / Reviews inside a workspace.
+- **Contract:** Labels fixed (`Case`, `Pitch`, `Reviews`). Active: `aria-current="page"`; accent fill today (`bg-cta`). Links `min-h-11` + focus ring.
+- **Do:** Keep three tabs only. **Don’t:** Add Overview as a fourth competing “what next” home.
+- **Gallery:** Not yet in `/dev` (Phase 3).
+
+### WorkspaceActionBar (`features/workspace/workspace-action-bar.tsx`)
+
+- **Job:** Workspace-level overflow (coach, export, optional weekly).
+- **States:** idle / mutation pending (`aria-busy` on busy items) / error toast.
+- **Do:** Secondary to the surface primary CTA. **Don’t:** Compete with Case’s next proof step.
+
+### ValidationActionBar (`features/validation/validation-action-bar.tsx`)
+
+- **Job:** One primary action from Case overview + Add… menu.
+- **Contract:** ≤1 heat primary from overview; pending disables primary.
+- **Do:** Derive label from overview. **Don’t:** Invent a second primary beside NextStepHero.
+
+### ValidationProgressChecklist (`features/validation/validation-progress-checklist.tsx`)
+
+- **Job:** Show readiness progress toward a reviewable pitch.
+- **States:** happy / loading / error+retry.
+- **Do:** Retry control ≥44px + focus. Honest checklist (no `founder_note` theater).
+
+### ReadinessGateModal (`features/judges/readiness-gate-modal.tsx`)
+
+- **Job:** Block or allow review launch with honest readiness.
+- **States:** ready / blocked / loading / error / override ack / launch busy.
+- **Do:** Explain blockers in plain language. **Don’t:** Shame the founder into overriding.
+
+### VerdictCard (`features/run/verdict-card.tsx`)
+
+- **Job:** Decision-first fold of a completed review.
+- **States:** empty / unstructured prose / structured GO|ITERATE|NO-GO / low-confidence banner.
+- **Do:** Decision before debate chrome. **Don’t:** Lead with roast theater styling.
+
+### WorkflowBrief (`features/run/workflow-brief.tsx`)
+
+- **Job:** Problems & experiment + single next action (`#next-action`).
+- **Contract:** When workspace exists, primary = Continue on Case (before evidence-replay gates). Secondary = Present evidence to judges.
+- **Do:** Seed Case experiment via `ensureCaseExperiment`. **Don’t:** Host a parallel experiment workbench on Run.
+
+### Decision panel family
+
+| Pattern | File | Purpose | Key states |
+| --- | --- | --- | --- |
+| JudgeColumn | `features/run/judge-column.tsx` | Per-lens score + concern/fix/proof | idle / thinking / revealed / failed (+ delta) |
+| ConfidenceBars | `features/iteration/confidence-bars.tsx` | Trust in evidence vs worksheet | default / why-open / compact |
+| VersionComparison | `features/iteration/version-comparison.tsx` | Lineage vs prior | v1 / parent / embedded |
+
+- **Do:** Progressive disclosure for debate/transcript. Reduced-motion safe fills.
+- **Don’t:** Color-only confidence. VersionComparison still missing from `/dev` (Phase 3).
+
+---
+
+## CTA helpers (`lib/cta-classes.ts`)
+
+- `heatCtaClass` — ink primary (same grammar as Button `default`).
+- `secondaryCtaClass` — bordered surface.
+- Prefer `Button` or these helpers; don’t fork one-off primary styles.
+
+---
+
+## Change control
+
+Contract changes require a dated entry in `docs/design/design-decision-log.md`. Token values live in `web/src/styles/tokens.css` only.

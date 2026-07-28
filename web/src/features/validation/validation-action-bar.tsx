@@ -138,7 +138,7 @@ function MenuItem({
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden />
         ) : icon ? (
-          <Sparkles className="size-4 text-ai-processing" aria-hidden />
+          <Sparkles className="size-4 text-info" aria-hidden />
         ) : null}
         {label}
       </span>

@@ -29,15 +29,15 @@ const fixedDate = new Date(2026, 5, 28, 14, 30, 45);
 test("formatRunMetricsFooter matches backend example", () => {
   assert.equal(
     formatRunMetricsFooter(metrics),
-    "Roast 4.2s · Debate 11.8s · ~3.1k tokens · ~$0.004",
+    "Review 4.2s · Debate 11.8s · ~3.1k tokens · ~$0.004",
   );
   assert.equal(
     formatRunMetricsFooter({ ...metrics, estimated_cost_usd: 0 }),
-    "Roast 4.2s · Debate 11.8s · ~3.1k tokens · ~$0.00",
+    "Review 4.2s · Debate 11.8s · ~3.1k tokens · ~$0.00",
   );
   assert.equal(
     formatRunMetricsFooter({ ...metrics, revote_seconds: 8.3 }),
-    "Roast 4.2s · Debate 11.8s · Re-vote 8.3s · ~3.1k tokens · ~$0.004",
+    "Review 4.2s · Debate 11.8s · Re-vote 8.3s · ~3.1k tokens · ~$0.004",
   );
 });
 
@@ -92,7 +92,7 @@ test("buildTranscriptMarkdown mirrors backend layout", () => {
   const engineerIdx = md.indexOf("**ENGINEER:**");
   assert.ok(vcIdx !== -1 && engineerIdx !== -1 && vcIdx < engineerIdx, "debate export preserves turn order");
 
-  assert.match(md, /## Phase 1: Individual Roasts/);
+  assert.match(md, /## Phase 1: Individual reviews/);
   assert.match(md, /### VC — FAIL \(4\/10\)/);
   assert.match(md, /## Phase 2: Debate/);
   assert.match(md, /\*\*VC:\*\* Still too small\./);

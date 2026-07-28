@@ -51,7 +51,7 @@ export function WorkspaceActionBar({
           {coachMutation.isPending ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
           ) : (
-            <Sparkles className="size-4 text-ai-processing" aria-hidden />
+            <Sparkles className="size-4 text-info" aria-hidden />
           )}
           Coach
         </MoreMenuItem>
@@ -63,7 +63,7 @@ export function WorkspaceActionBar({
             {weeklyMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="size-4 text-ai-processing" aria-hidden />
+              <Sparkles className="size-4 text-info" aria-hidden />
             )}
             Review week
           </MoreMenuItem>

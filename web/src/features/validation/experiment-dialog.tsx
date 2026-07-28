@@ -126,7 +126,7 @@ export function ExperimentDialog({
           {suggestExperimentMutation.isPending ? (
             <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
           ) : (
-            <Sparkles className="mr-2 size-4 text-ai-processing" aria-hidden />
+            <Sparkles className="mr-2 size-4 text-info" aria-hidden />
           )}
           Suggest experiment
         </Button>

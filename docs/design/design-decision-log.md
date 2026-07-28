@@ -34,3 +34,25 @@ Locked decisions for the Gavel UI/UX program. Append-only; supersede with a new 
 ### D-006 Phase 1 exit
 - **Decision:** Phase 1 closed (confirmed 2026-07-28).
 - **Authorities into Phase 2:** `docs/loop-contract.md` (UX loop) + `DESIGN.md` Precision Workbench (visual). No reopen of Path A warm paper without a new dated decision.
+
+## 2026-07-28 — Phase 2 design system lock
+
+### D-007 Tokens landed
+- **Decision:** Precision Workbench tokens are live in `web/src/styles/tokens.css`. `DESIGN.md` frontmatter is no longer provisional (supersedes D-005).
+- **Landed:** cool zinc paper `#f4f4f5` / paper-2 `#e4e4e7`; ink `#0a0a0b`; accent/CTA steel `#0c4a6e`; judge-pm `#6d28d9`; ink-based overlay shadows; Geist + Geist Mono via `geist` package.
+- **Removed:** `[data-ui-shell-v2]` warm cream overrides; `data-ui-shell-v2` on `<html>`; `--ai-processing` purple; Plus Jakarta / JetBrains.
+- **CTA model:** Primary buttons + `heatCtaClass` = ink fill; `--cta` reserved for sparse accent (nav selection, focus ring, links, `heat` badge).
+- **Docs:** `docs/design/component-contracts.md`, `motion-system.md`, `content-and-voice-rules.md`.
+- **Gates:** `npm run test:token-lint` + `npm run test:copy-lint` (wired into `test:unit`).
+
+### D-008 Contrast spot-check (A-09)
+- **Ink on paper / white on ink:** AA for body and UI chrome (near-black on zinc-100).
+- **White on accent `#0c4a6e`:** AA for button/link labels on accent fills.
+- **Accent on paper:** AA for emphasis text/links.
+- **Watch:** `--ink-subtle` (`#71717a`) on paper is tertiary-only (captions/meta); do not use for body or sole status. Re-check any new tinted surfaces in Phase 3.
+- **Primary button affordance (follow-up):** hover/press must use `--ink-hover` / `--ink-pressed`, not `--ink-muted` (too close to resting ink).
+- **Reduced motion:** globals kill-switch unchanged; documented in `motion-system.md`.
+
+### D-009 Phase 2 exit
+- **Decision:** Phase 2 closed (2026-07-28).
+- **Next:** Phase 3 surface redesign and alignment (`docs/ui-ux-master-plan.md`).

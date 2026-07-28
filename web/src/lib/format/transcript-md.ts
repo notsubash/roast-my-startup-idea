@@ -58,7 +58,7 @@ export function buildTranscriptMarkdown(input: TranscriptInput, now = new Date()
     );
   }
 
-  lines.push(...formatRunMetricsMarkdown(input.metrics), "---", "", "## Phase 1: Individual Roasts", "");
+  lines.push(...formatRunMetricsMarkdown(input.metrics), "---", "", "## Phase 1: Individual reviews", "");
 
   for (const v of verdicts) {
     lines.push(`### ${v.judge.toUpperCase()} — ${v.verdict} (${v.score}/10)`);
