@@ -41,12 +41,17 @@ Field rules:
   Name judge roles when helpful (for example VC vs PM). This field is panel disagreement only — never restate a founder problem, risk, or next step.
   Do not copy highest_priority or top_problems[0] verbatim.
 - recommended_experiment: one object describing the single best validation step the founder should run next.
-  Ground it in the debate and judge recommended fixes. Fields:
+  Ground it in highest_priority (the experiment must test that blocker), not panel politics or score averages.
+  Prefer the weakest lens's proof bar when it maps to highest_priority; do not invent a sixth concern.
+  Fields:
   - title: one plain sentence naming the experiment action (what to run, not why judges failed).
   - audience: who to test with — a specific ICP segment only, no interview instructions.
-  - hypothesis: one plain sentence stating the assumption being tested.
-  - questions: three to five plain questions the founder should answer by running the experiment. Founder-facing, not legal evidence demands.
+  - hypothesis: one plain sentence stating the assumption being tested. Include pass/fail threshold language
+    (e.g. "at least 7 of 10 buyers name X unprompted", "≥3 signed LOIs", "p99 under 200ms").
+  - questions: three to five plain questions the founder should answer by running the experiment.
+    At least one question must state a measurable pass/fail bar. Founder-facing, not legal evidence demands.
   - effort_minutes: realistic integer estimate (15 to 2880) for a solo founder to complete the experiment.
+  Soft-reject experiments that only restate judge disagreement or duplicate a generic "talk to users" ask.
 - confidence_dimensions: exactly four objects, one per dimension key demand, pricing, competition, moat.
   Each object must include:
   - dimension: the key string (demand, pricing, competition, or moat)

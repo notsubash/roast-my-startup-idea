@@ -11,6 +11,7 @@ import {
   waitForRunTerminalState,
   waitForStubRunCompleted,
 } from "../fixtures/run";
+import { listExperiments } from "../fixtures/validation";
 
 test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" }, () => {
   let workspaceId: string;
@@ -69,9 +70,10 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
   test("shows post-roast handoff on the judges page", async ({ page }) => {
     await page.goto(`/workspaces/${workspaceId}/judges`);
     await expect(
-      page.getByRole("heading", { name: "Recommended tasks from last review" }),
+      page.getByRole("heading", { name: "Recommended for Case" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("button", { name: "Add recommended tasks" })).toBeVisible();
+    await expect(page.getByRole("checkbox").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Case" })).toBeDisabled();
   });
 
   test("cancels a running stub run from the UI", async ({ page, request }) => {
@@ -93,15 +95,47 @@ test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" 
     expect(status.status).toBe("completed");
   });
 
+  test("Continue on Case persists synthesis experiment and focuses it", async ({
+    page,
+    request,
+  }) => {
+    const created = await createStubRun(request, workspaceId);
+    await page.goto(`/run/${created.run_id}`);
+    await waitForRunTerminalState(page, "completed");
+
+    const continueBtn = page.getByRole("button", { name: "Continue on Case" });
+    await expect(continueBtn).toBeVisible({ timeout: 30_000 });
+    await continueBtn.click();
+
+    await expect(page).toHaveURL(/\/workspaces\/[^/]+\/validation\?experiment=/, {
+      timeout: 30_000,
+    });
+    await expect(page.getByText(/Run five buyer interviews/i).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/Threshold:/i).first()).toBeVisible();
+
+    const experiments = await listExperiments(request, workspaceId);
+    const seeded = experiments.find((e) => /buyer interviews/i.test(e.title));
+    expect(seeded).toBeTruthy();
+    expect(seeded?.pass_fail_threshold).toBeTruthy();
+
+    const focused = page.locator(`#experiment-${seeded!.id}`);
+    await expect(focused).toBeVisible();
+    await expect(focused.locator("[aria-current=true]")).toBeVisible();
+  });
+
   test("submits evidence once and shows revised outcome", async ({ page, request }) => {
     const created = await createStubRun(request, workspaceId);
     await page.goto(`/run/${created.run_id}`);
     await waitForRunTerminalState(page, "completed");
-    await expect(page.getByRole("button", { name: "Submit evidence" })).toBeVisible({
+    await expect(page.getByRole("button", { name: "Continue on Case" })).toBeVisible({
       timeout: 30_000,
     });
 
-    await page.getByRole("button", { name: "Submit evidence" }).click();
+    // MoreMenu uses <summary> — exposed as generic, not button (see smoke Advanced clicks).
+    await page.locator("#next-action").locator("summary").filter({ hasText: "More" }).click();
+    await page.getByRole("button", { name: "Present evidence to judges" }).click();
     const dialog = page.getByRole("dialog", { name: "Submit evidence" });
     await dialog.getByLabel("What happened?").fill(
       "We ran five buyer interviews and three founders signed LOIs after the pilot demo.",

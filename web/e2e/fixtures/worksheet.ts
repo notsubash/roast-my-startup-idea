@@ -45,6 +45,8 @@ export async function fillWorksheetForm(
   await page.getByLabel("Problem statement").fill(data.problem_statement);
   await page.getByLabel("Solution statement").fill(data.solution_statement);
   await page.getByLabel("Top risky assumption").fill(data.top_risky_assumption);
+  // ponytail: blur so RHF onBlur re-render doesn't swallow the next Save click (Playwright).
+  await page.getByLabel("Top risky assumption").blur();
 }
 
 /** Phase 4 tabs. Evidence is Case's /validation route (no separate tab). */
@@ -58,13 +60,11 @@ export async function gotoWorkspaceTab(
   label: WorkspaceSectionLabel,
 ): Promise<void> {
   const slug =
-    label === "Case"
-      ? ""
-      : label === "Evidence"
-        ? "/validation"
-        : label === "Pitch"
-          ? "/worksheet"
-          : "/judges";
+    label === "Case" || label === "Evidence"
+      ? "/validation"
+      : label === "Pitch"
+        ? "/worksheet"
+        : "/judges";
   await page.goto(`/workspaces/${workspaceId}${slug}`);
 }
 

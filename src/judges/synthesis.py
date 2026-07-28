@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from judges.confidence import ConfidenceDimensionScore
 from judges.schemas import RoastPanel, Verdict
-from verification import is_degenerate_fixes, is_degenerate_panel
+from verification import assess_lens_uniqueness, is_degenerate_fixes, is_degenerate_panel
 
 SYNTHESIS_ITEM_MAX_LENGTH = 300
 BIGGEST_DISAGREEMENT_MAX_LENGTH = 400
@@ -23,6 +23,22 @@ _META_SUMMARY_PATTERNS = (
     re.compile(r"\bscoring it between\b", re.I),
     re.compile(r"\bacross all (five )?(perspectives|judges|lenses)\b", re.I),
     re.compile(r"\ball five judges\b", re.I),
+)
+
+# Measurable bars only — avoid lone "pass"/"completed"/"signed" false positives
+_THRESHOLD_LANGUAGE = re.compile(
+    r"(?:"
+    r"\b(?:at least|at most|no more than|fewer than|threshold|pass\s*/\s*fail)\b|"
+    r"[≥≤]|\b\d+\s*%|\b\d+\s*/\s*\d+|"
+    r"\b(?:>=|<=|>|<)\s*\d+"
+    r")",
+    re.I,
+)
+
+_GENERIC_EXPERIMENT = re.compile(
+    r"\b(?:talk to users|get feedback|validate the (?:market|idea)|do more research|"
+    r"conduct customer discovery|show traction|gather more data)\b",
+    re.I,
 )
 
 
@@ -57,9 +73,20 @@ class ConfidenceLevel(StrEnum):
 class RecommendedExperiment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str = Field(min_length=10, max_length=EXPERIMENT_TITLE_MAX_LENGTH)
+    title: str = Field(
+        min_length=10,
+        max_length=EXPERIMENT_TITLE_MAX_LENGTH,
+        description="One plain sentence naming the experiment action grounded in highest_priority.",
+    )
     audience: str = Field(min_length=5, max_length=EXPERIMENT_AUDIENCE_MAX_LENGTH)
-    hypothesis: str = Field(min_length=10, max_length=EXPERIMENT_HYPOTHESIS_MAX_LENGTH)
+    hypothesis: str = Field(
+        min_length=10,
+        max_length=EXPERIMENT_HYPOTHESIS_MAX_LENGTH,
+        description=(
+            "Assumption under test, including pass/fail threshold language "
+            "(counts, %, signed artifacts, measurable bars)."
+        ),
+    )
     questions: list[str] = Field(min_length=3, max_length=5)
     effort_minutes: int = Field(ge=15, le=2880)
 
@@ -80,6 +107,85 @@ class RecommendedExperiment(BaseModel):
                 text = text[: SYNTHESIS_ITEM_MAX_LENGTH - 3].rstrip() + "..."
             cleaned.append(text)
         return cleaned
+
+
+def experiment_has_threshold_language(experiment: RecommendedExperiment) -> bool:
+    """True when hypothesis or questions name a measurable pass/fail bar."""
+    blob = " ".join([experiment.hypothesis, experiment.title, *experiment.questions])
+    return bool(_THRESHOLD_LANGUAGE.search(blob))
+
+
+def experiment_is_generic(experiment: RecommendedExperiment) -> bool:
+    """True when the ask is generic filler *and* lacks a measurable bar (or is meta)."""
+    blob = " ".join([experiment.title, experiment.hypothesis, *experiment.questions])
+    if is_meta_summary_text(blob):
+        return True
+    if not _GENERIC_EXPERIMENT.search(blob):
+        return False
+    # Strong threshold rescues a weakly titled experiment
+    return not experiment_has_threshold_language(experiment)
+
+
+def experiment_grounds_highest_priority(
+    experiment: RecommendedExperiment,
+    highest_priority: str | None,
+) -> bool:
+    """Soft check: experiment shares ≥2 content tokens (word-boundary) with highest_priority."""
+    priority = (highest_priority or "").strip().lower()
+    if len(priority) < 8:
+        return True
+    priority_tokens = {t for t in re.findall(r"[a-z0-9]{4,}", priority) if t not in _STOPWORDS}
+    if len(priority_tokens) < 2:
+        return True
+    blob = " ".join([experiment.title, experiment.hypothesis, *experiment.questions]).lower()
+    blob_tokens = set(re.findall(r"[a-z0-9]{4,}", blob))
+    overlap = priority_tokens & blob_tokens
+    return len(overlap) >= 2
+
+
+_STOPWORDS = frozenset(
+    {
+        "that",
+        "this",
+        "with",
+        "from",
+        "have",
+        "will",
+        "must",
+        "before",
+        "after",
+        "their",
+        "there",
+        "about",
+        "would",
+        "could",
+        "should",
+        "prove",
+        "first",
+        "next",
+        "into",
+        "over",
+        "under",
+        "when",
+        "what",
+        "which",
+        "while",
+        "where",
+        "market",
+        "idea",
+        "ideas",
+        "test",
+        "tests",
+        "user",
+        "users",
+        "buyer",
+        "buyers",
+        "product",
+        "startup",
+        "founders",
+        "founder",
+    }
+)
 
 
 class Synthesis(BaseModel):
@@ -236,6 +342,11 @@ def assess_verdict_output_quality(
     if verdicts and is_degenerate_fixes(verdicts):
         reasons.append("Judges returned near-identical recommended fixes.")
 
+    if verdicts:
+        lens = assess_lens_uniqueness(verdicts)
+        if not lens.get("lens_legacy") and not lens.get("lens_uniqueness_passed", True):
+            reasons.append("Evidence asks or concerns overlap across lenses.")
+
     final_synthesis = str((debate_result or {}).get("final_synthesis") or "")
     if (
         structured is None
@@ -246,6 +357,17 @@ def assess_verdict_output_quality(
 
     if structured is not None and structured.confidence == ConfidenceLevel.LOW:
         reasons.append("Moderator reported low confidence in the recommendation.")
+
+    experiment = structured.recommended_experiment if structured else None
+    if experiment is not None:
+        if not experiment_has_threshold_language(experiment):
+            reasons.append("Recommended experiment lacks pass/fail threshold language.")
+        if experiment_is_generic(experiment):
+            reasons.append("Recommended experiment is too generic to seed Case work.")
+        if structured and not experiment_grounds_highest_priority(
+            experiment, structured.highest_priority
+        ):
+            reasons.append("Recommended experiment is not grounded in highest_priority.")
 
     return {
         "low_confidence": bool(reasons),

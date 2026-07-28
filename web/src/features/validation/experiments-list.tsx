@@ -70,7 +70,12 @@ function ExperimentCompleteForm({
         </Select>
       </div>
       <div className="flex gap-2">
-        <Button type="button" size="sm" onClick={onSave} disabled={pending}>
+        <Button
+          type="button"
+          size="sm"
+          onClick={onSave}
+          disabled={pending || !result.trim()}
+        >
           {pending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
           Save decision
         </Button>
@@ -90,6 +95,7 @@ export function ExperimentsList({
   experimentResult,
   experimentDecision,
   revisePromptExperimentId,
+  focusExperimentId = null,
   onStartComplete,
   onCancelComplete,
   onResultChange,
@@ -104,6 +110,8 @@ export function ExperimentsList({
   experimentResult: string;
   experimentDecision: string;
   revisePromptExperimentId: string | null;
+  /** Deep-link highlight from Run Continue on Case (`?experiment=`). */
+  focusExperimentId?: string | null;
   onStartComplete: (id: string) => void;
   onCancelComplete: () => void;
   onResultChange: (value: string) => void;
@@ -143,8 +151,15 @@ export function ExperimentsList({
       )}
       <ul className="mt-3 space-y-3">
         {experiments.map((experiment) => (
-          <li key={experiment.id}>
-            <Card className="p-4">
+          <li key={experiment.id} id={`experiment-${experiment.id}`} className="scroll-mt-6">
+            <Card
+              className={
+                focusExperimentId === experiment.id
+                  ? "border-cta/40 p-4 ring-1 ring-cta/30"
+                  : "p-4"
+              }
+              aria-current={focusExperimentId === experiment.id ? "true" : undefined}
+            >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-sans text-body font-medium text-ink">{experiment.title}</p>

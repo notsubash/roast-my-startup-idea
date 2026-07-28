@@ -45,7 +45,10 @@ def build_validation_overview(
         has_prior_run=has_prior_run,
         worksheet_changed_since_run=store.worksheet_changed_since_last_run(workspace_id),
     )
-    active = next((e for e in experiments if e.status == "active"), None)
+    # Handoff seeds land as planned; treat those as open Case work too
+    active = next((e for e in experiments if e.status == "active"), None) or next(
+        (e for e in experiments if e.status == "planned"), None
+    )
     top_assumptions = assumptions[:3]
 
     return ValidationOverviewResponse(

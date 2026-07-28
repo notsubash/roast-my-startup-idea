@@ -107,6 +107,15 @@ export async function listAssumptions(
   return response.json();
 }
 
+export async function listExperiments(
+  request: APIRequestContext,
+  workspaceId: string,
+): Promise<Array<{ id: string; title: string; pass_fail_threshold: string | null; status: string }>> {
+  const response = await request.get(`${E2E_API_URL}/api/workspaces/${workspaceId}/experiments`);
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return response.json();
+}
+
 export type WorksheetVersionSummary = { id: string; version: number };
 
 export type WorksheetVersionDiff = {

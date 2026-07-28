@@ -506,6 +506,18 @@ class ValidationLlmMockTest(unittest.TestCase):
         self.assertEqual(worksheet.working_name, SAMPLE.working_name)
         self.assertEqual(fields, ["audience"])
 
+    def test_draft_result_coerces_worksheet_json_string(self):
+        """Providers sometimes stringify nested worksheet under structured output."""
+        from validation.llm.draft import _DraftResult
+
+        payload = {
+            "worksheet": SAMPLE.model_dump_json(),
+            "ai_drafted_fields": ["working_name", "audience"],
+        }
+        draft = _DraftResult.model_validate(payload)
+        self.assertEqual(draft.worksheet.working_name, SAMPLE.working_name)
+        self.assertEqual(draft.ai_drafted_fields, ["working_name", "audience"])
+
 
 if __name__ == "__main__":
     unittest.main()

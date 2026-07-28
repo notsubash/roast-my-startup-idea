@@ -35,6 +35,25 @@ class TavilyResearchResult:
     sources: list[dict]
 
 
+# Dictionary / glossary hosts that drown market queries in etymology results.
+LOW_SIGNAL_SEARCH_DOMAINS = [
+    "merriam-webster.com",
+    "dictionary.cambridge.org",
+    "dictionary.com",
+    "wiktionary.org",
+    "vocabulary.com",
+    "collinsdictionary.com",
+    "oxfordlearnersdictionaries.com",
+    "thefreedictionary.com",
+    "lexico.com",
+]
+
+_LOW_SIGNAL_TITLE_RE = re.compile(
+    r"\b(definition|meaning of|synonyms of|etymology|pronunciation)\b",
+    re.IGNORECASE,
+)
+
+
 class WebSearchDecision(BaseModel):
     use_search: bool = Field(description="Whether web search is required for factual validation.")
     rationale: str = Field(
@@ -42,7 +61,10 @@ class WebSearchDecision(BaseModel):
     )
     query: str | None = Field(
         default=None,
-        description="A single high-signal Tavily query when use_search is true.",
+        description=(
+            "One short market/competitor query (8–14 words) when use_search is true. "
+            "No tech-keyword dumps or dictionary lookups."
+        ),
     )
 
 
@@ -262,13 +284,20 @@ def _build_search_query(startup_idea: str) -> str:
     )
 
 
+def _is_low_signal_finding(title: str, url: str) -> bool:
+    if _LOW_SIGNAL_TITLE_RE.search(title):
+        return True
+    host = url.lower()
+    return any(domain in host for domain in LOW_SIGNAL_SEARCH_DOMAINS)
+
+
 def _normalize_findings(raw_results: list[dict]) -> list[ResearchFinding]:
     findings: list[ResearchFinding] = []
     for row in raw_results:
         title = str(row.get("title") or "Untitled source").strip()
         url = str(row.get("url") or "").strip()
         content = str(row.get("content") or "").strip()
-        if not url:
+        if not url or _is_low_signal_finding(title, url):
             continue
         findings.append(
             ResearchFinding(
@@ -310,10 +339,16 @@ def build_research_context(
             return None
         query = (decision.query or "").strip() or _build_search_query(startup_idea)
 
+    blocked = list(LOW_SIGNAL_SEARCH_DOMAINS)
+    if exclude_domains:
+        blocked.extend(domain for domain in exclude_domains if domain not in blocked)
+
+    # Ask Tavily for a few extras so dictionary hits don't empty the list after filter.
+    fetch_count = max(max_results + 2, max_results)
     raw_results = tavily_client.search(
         query=query,
-        max_results=max_results,
-        exclude_domains=exclude_domains,
+        max_results=fetch_count,
+        exclude_domains=blocked,
     )
     findings = _normalize_findings(raw_results)
     if not findings:

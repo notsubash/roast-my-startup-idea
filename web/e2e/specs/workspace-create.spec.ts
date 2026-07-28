@@ -25,10 +25,11 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
     await page.getByRole("button", { name: "Save workspace" }).click();
     expect((await createResponse).status()).toBe(201);
 
-    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+\/validation(\?log_interview=1)?$/, {
+    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+\/validation$/, {
       timeout: 15_000,
     });
-    await expect(page.getByRole("dialog", { name: /interview/i })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /interview/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Log interview" })).toBeVisible();
     await expectWorkspaceTab(page, "Case");
   });
 
@@ -68,7 +69,7 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
     await expect(page.getByRole("heading", { name })).toBeVisible();
 
     await page.getByRole("link", { name }).click();
-    await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}$`));
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}/validation$`));
     await expectWorkspaceTab(page, "Case");
 
     await gotoWorkspaceTab(page, workspaceId, "Evidence");
@@ -87,19 +88,20 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 
     await openWorkspaceTab(page, "Case");
-    await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}$`));
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceId}/validation$`));
     await expectWorkspaceTab(page, "Case");
     await page.reload();
-    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Evidence", level: 1 })).toBeVisible();
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     await expectWorkspaceTab(page, "Case");
 
     await page.goto(`/workspaces/${workspaceId}/validation`);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Top risks" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Top risks|Assumption board/ })).toBeVisible();
   });
 
   test("unknown workspace shows a user-visible API error", async ({ page }) => {
     await page.goto("/workspaces/00000000-0000-4000-8000-000000000001");
-    await expect(page.getByText("Workspace not found or API unavailable.")).toBeVisible();
+    await expect(page.getByText(/Could not load validation data|not found|unavailable/i)).toBeVisible();
   });
 });

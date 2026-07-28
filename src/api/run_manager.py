@@ -44,7 +44,7 @@ from judges.confidence import (
     confidence_snapshot_from_structured,
 )
 from judges.schemas import RoastPanel, Verdict
-from memory.context import build_memory_context
+from memory.context import build_iteration_context, build_memory_context
 from memory.identity import LOCAL_USER
 from memory.models import IdeaRecord
 from memory.retrieval import records_for_memory
@@ -314,22 +314,31 @@ class RunManager:
         record = self.get(run_id)
         if record is None:
             return
-        completed = self._store.get_latest_event(run_id, "run_completed")
-        if completed is None:
-            return
-        roast_panel_raw = completed.payload.get("roast_panel")
-        if not isinstance(roast_panel_raw, dict):
+        # Match UI: post-revote / post-appeal panel, not initial roast only
+        panel_raw = _effective_panel_for_run(self._store, run_id)
+        if not isinstance(panel_raw, dict):
             return
         try:
-            panel = RoastPanel.model_validate(roast_panel_raw)
+            panel = RoastPanel.model_validate(panel_raw)
         except Exception:
-            logger.exception("Could not parse roast panel for handoff on run %s", run_id)
+            logger.exception("Could not parse effective panel for handoff on run %s", run_id)
             return
-        debate_result = completed.payload.get("debate_result")
-        items = build_run_handoff(
-            roast_panel=panel,
-            debate_result=debate_result if isinstance(debate_result, dict) else None,
-        )
+
+        completed = self._store.get_latest_event(run_id, "run_completed")
+        debate_result = completed.payload.get("debate_result") if completed is not None else None
+        if not isinstance(debate_result, dict):
+            debate_result = None
+
+        appeal = self._store.get_latest_event(run_id, "appeal_completed")
+        if appeal is not None:
+            revised_ss = appeal.payload.get("revised_structured_synthesis")
+            if isinstance(revised_ss, dict):
+                debate_result = {
+                    **(debate_result or {}),
+                    "structured_synthesis": revised_ss,
+                }
+
+        items = build_run_handoff(roast_panel=panel, debate_result=debate_result)
         if not items:
             return
         ws_store = workspace_store.get_workspace_store()
@@ -470,12 +479,14 @@ class RunManager:
         roast_panel = appeal_baseline_panel(original_panel, debate_result)
         startup_idea = build_startup_idea_context(run_id, record.request)
         idea_store = get_idea_store()
-        prior_records = [
-            idea
-            for idea in records_for_memory(idea_store, LOCAL_USER, startup_idea, limit=4)
-            if idea.id != run_id
-        ][:3]
-        memory_context = build_memory_context(prior_records) or None
+        memory_context = None
+        if record.request.enable_project_memory:
+            prior_records = [
+                idea
+                for idea in records_for_memory(idea_store, LOCAL_USER, startup_idea, limit=4)
+                if idea.id != run_id
+            ][:3]
+            memory_context = build_memory_context(prior_records) or None
 
         if settings.e2e_test_mode:
             from api.e2e_test_support import run_e2e_stub_appeal
@@ -550,6 +561,7 @@ class RunManager:
             appeal_text=appeal_text.strip(),
             result=result,
         )
+        self._ingest_run_handoff(run_id)
         return roast_panel, result
 
     def _ensure_state(self, run_id: str) -> _RunState:
@@ -670,6 +682,43 @@ class RunManager:
                 emit(research_findings_envelope(run_id=run_id, sequence=0, context=research))
             research_context = format_research_context(research) if research is not None else None
             idea_store = get_idea_store()
+            # None = auto-load prior ideas; "" = founder disabled project memory in settings.
+            # Parent-linked runs always inject prior concerns + Case delta (loop contract).
+            iteration_context = ""
+            parent_id = record.request.parent_run_id
+            if parent_id:
+                parent_record = self.get(parent_id)
+                prior_panel = _effective_panel_for_run(self._store, parent_id)
+                prior_concerns: list[tuple[str, str]] = []
+                for verdict in _verdicts_from_panel_dict(prior_panel):
+                    concern = (verdict.key_concern or "").strip()
+                    if concern:
+                        prior_concerns.append((verdict.judge.value, concern))
+                ws = workspace_store.get_workspace_store()
+                case_evidence = ws.list_evidence(record.request.workspace_id)
+                since = parent_record.created_at if parent_record is not None else None
+                iteration_context = build_iteration_context(
+                    prior_concerns=prior_concerns,
+                    evidence=case_evidence,
+                    since=since,
+                )
+            if record.request.enable_project_memory:
+                if iteration_context:
+                    prior_records = [
+                        idea
+                        for idea in records_for_memory(
+                            idea_store, LOCAL_USER, startup_idea, limit=4
+                        )
+                        if idea.id != run_id
+                    ][:3]
+                    project_memory = build_memory_context(prior_records)
+                    memory_context = "\n\n".join(
+                        part for part in (iteration_context, project_memory) if part
+                    )
+                else:
+                    memory_context = None
+            else:
+                memory_context = iteration_context
             for event in stream_pipeline(
                 model,
                 startup_idea,
@@ -677,6 +726,7 @@ class RunManager:
                 user_id=LOCAL_USER,
                 idea_store=idea_store,
                 idea_id=run_id,
+                memory_context=memory_context,
                 research_context=research_context,
                 model_runtime=record.request.model_runtime,
                 abort_check=abort_check,

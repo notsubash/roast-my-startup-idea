@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-/** Phase 4: Case covers overview + validation routes; Pitch = worksheet; Reviews = judges. */
+/** Case = evidence workbench (validation). Pitch = worksheet; Reviews = judges. */
 const TABS = [
-  { slug: "", label: "Case", matchSlugs: ["", "validation"] },
+  { slug: "validation", label: "Case", matchSlugs: ["", "validation"] },
   { slug: "worksheet", label: "Pitch", matchSlugs: ["worksheet"] },
   { slug: "judges", label: "Reviews", matchSlugs: ["judges"] },
 ] as const;
@@ -26,11 +26,11 @@ export function WorkspaceNav({ workspaceId }: { workspaceId: string }) {
   return (
     <nav className="mb-8 flex flex-wrap gap-2 border-b border-rule-soft pb-3" aria-label="Workspace sections">
       {TABS.map((tab) => {
-        const href = tab.slug ? `${base}/${tab.slug}` : base;
+        const href = `${base}/${tab.slug}`;
         const active = (tab.matchSlugs as readonly string[]).includes(current);
         return (
           <Link
-            key={tab.slug || "case"}
+            key={tab.slug}
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(

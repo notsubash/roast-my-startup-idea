@@ -112,7 +112,7 @@ class ReadinessTest(unittest.TestCase):
                 )
             ],
         )
-        self.assertIn("ready to roast", _deterministic_briefing(ready).lower())
+        self.assertIn("ready to review", _deterministic_briefing(ready).lower())
 
     def test_briefing_falls_back_when_structured_output_is_none(self):
         readiness = evaluate_readiness(SAMPLE, [])
@@ -171,10 +171,109 @@ class ChecklistTest(unittest.TestCase):
         self.assertTrue(problem_ev.completed)
         self.assertIn("experiment", checklist.next_action.lower())
 
+    def test_founder_note_does_not_complete_problem_evidence(self):
+        checklist = build_checklist(
+            worksheet=SAMPLE,
+            assumptions=[],
+            evidence=[
+                Evidence(
+                    id="e1",
+                    workspace_id="w1",
+                    type="founder_note",
+                    content="Proof target from handoff — not logged buyer signal.",
+                )
+            ],
+            experiments=[],
+            interviews=[],
+        )
+        problem_ev = next(i for i in checklist.items if i.stage == "problem_evidence")
+        self.assertFalse(problem_ev.completed)
+
+    def test_completed_experiment_needs_threshold_and_result(self):
+        from validation.schemas import Experiment
+
+        bare = Experiment(
+            id="x1",
+            workspace_id="w1",
+            title="Interview sprint",
+            hypothesis="Founders feel validation pain weekly",
+            status="completed",
+            decision="continue",
+        )
+        checklist = build_checklist(
+            worksheet=SAMPLE,
+            assumptions=[],
+            evidence=[],
+            experiments=[bare],
+            interviews=[],
+        )
+        solution = next(i for i in checklist.items if i.stage == "solution_evidence")
+        self.assertFalse(solution.completed)
+
+        with_proof = bare.model_copy(
+            update={
+                "pass_fail_threshold": "3 of 5 mention spreadsheet pain",
+                "result": "4 of 5 mentioned it; continue.",
+            }
+        )
+        checklist2 = build_checklist(
+            worksheet=SAMPLE,
+            assumptions=[],
+            evidence=[],
+            experiments=[with_proof],
+            interviews=[],
+        )
+        solution2 = next(i for i in checklist2.items if i.stage == "solution_evidence")
+        self.assertTrue(solution2.completed)
+
+    def test_competitors_alone_do_not_complete_competition_moat(self):
+        checklist = build_checklist(
+            worksheet=SAMPLE,
+            assumptions=[],
+            evidence=[],
+            experiments=[],
+            interviews=[],
+        )
+        moat = next(i for i in checklist.items if i.stage == "competition_moat")
+        self.assertFalse(moat.completed)
+
+        with_research = build_checklist(
+            worksheet=SAMPLE,
+            assumptions=[],
+            evidence=[
+                Evidence(
+                    id="e2",
+                    workspace_id="w1",
+                    type="competitor_research",
+                    content="ChatGPT is the default; switching cost is habit, not lock-in.",
+                )
+            ],
+            experiments=[],
+            interviews=[],
+        )
+        moat2 = next(i for i in with_research.items if i.stage == "competition_moat")
+        self.assertTrue(moat2.completed)
+
 
 class ConfidenceTest(unittest.TestCase):
     def test_unknown_demand_without_evidence(self):
         result = compute_confidence(worksheet=SAMPLE, assumptions=[], evidence=[])
+        demand = next(c for c in result.chips if c.dimension == "demand")
+        self.assertEqual(demand.label, "unknown")
+
+    def test_founder_note_does_not_advance_demand(self):
+        result = compute_confidence(
+            worksheet=SAMPLE,
+            assumptions=[],
+            evidence=[
+                Evidence(
+                    id="e1",
+                    workspace_id="w1",
+                    type="founder_note",
+                    content="I talked to three friends who said this sounds useful.",
+                )
+            ],
+        )
         demand = next(c for c in result.chips if c.dimension == "demand")
         self.assertEqual(demand.label, "unknown")
 

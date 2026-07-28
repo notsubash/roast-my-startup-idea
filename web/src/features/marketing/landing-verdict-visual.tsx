@@ -24,13 +24,13 @@ export function LandingVerdictVisual({ className }: { className?: string }) {
           </header>
           <div className="flex flex-wrap items-center justify-between gap-3 bg-card px-5 py-4">
             <div>
-              <p className="font-sans text-sm font-semibold text-ink">Present evidence</p>
+              <p className="font-sans text-sm font-semibold text-ink">Continue on Case</p>
               <p className="mt-1 font-sans text-xs text-ink-muted">
-                One next step after the verdict.
+                One next step — do this week&apos;s proof on Case.
               </p>
             </div>
             <span className="inline-flex min-h-11 items-center rounded-ui border border-rule-soft bg-card px-4 py-2 font-sans text-sm font-semibold text-ink">
-              Submit evidence
+              Continue on Case
             </span>
           </div>
         </div>

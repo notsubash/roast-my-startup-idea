@@ -83,7 +83,7 @@ export function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
   const { workspace, current_version } = data;
   const ws = current_version.worksheet;
   const overview = overviewQuery.data;
-  // ponytail: problem_evidence requires interview/evidence; competition_moat alone is worksheet text
+  // problem_evidence needs interview/quote; competition_moat needs research or tested assumption
   const hasEvidence =
     overview?.checklist.items.some(
       (item) => item.completed && item.stage === "problem_evidence",

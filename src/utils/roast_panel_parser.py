@@ -23,6 +23,12 @@ def _coerce_verdict_dict(data: dict) -> dict:
         data["judge"] = data["judge"].strip().lower()
     if "verdict" in data and isinstance(data["verdict"], str):
         data["verdict"] = data["verdict"].strip().upper()
+    # Phase 4: accept critique/rationale aliases; wire key stays roast
+    if "roast" not in data:
+        for alias in ("critique", "rationale"):
+            if alias in data:
+                data["roast"] = data.pop(alias)
+                break
     for key in list(data.keys()):
         if key not in _VERDICT_KEYS:
             del data[key]
@@ -40,9 +46,16 @@ def _parse_json_dict(content: str) -> dict | None:
     return data
 
 
+_MARKDOWN_FIELD_BOUNDARY = (
+    r"Verdict|Roast|Critique|Rationale|Score|Key concern|"
+    r"Recommended fix|Evidence(?: ask| to change verdict)?"
+)
+
+
 def _extract_markdown_field(content: str, label: str) -> str | None:
     pattern = (
-        rf"(?is){re.escape(label)}\s*:\s*(.+?)(?=\n\s*(?:Verdict|Roast|Score|Key concern)\s*:|\Z)"
+        rf"(?is){re.escape(label)}\s*:\s*(.+?)"
+        rf"(?=\n\s*(?:{_MARKDOWN_FIELD_BOUNDARY})\s*:|\Z)"
     )
     match = re.search(pattern, content)
     if not match:
@@ -56,7 +69,11 @@ def _parse_markdown_verdict(content: str, judge: str | None) -> dict | None:
         return None
 
     verdict = _extract_markdown_field(content, "Verdict")
-    roast = _extract_markdown_field(content, "Roast")
+    roast = (
+        _extract_markdown_field(content, "Roast")
+        or _extract_markdown_field(content, "Critique")
+        or _extract_markdown_field(content, "Rationale")
+    )
     score = _extract_markdown_field(content, "Score")
     key_concern = _extract_markdown_field(content, "Key concern")
 

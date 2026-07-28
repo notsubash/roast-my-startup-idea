@@ -30,6 +30,7 @@ export type CreateRunRequest = {
   execution_flow?: "deterministic";
   max_debate_rounds?: number;
   enable_web_search?: boolean;
+  enable_project_memory?: boolean;
   parent_run_id?: string | null;
   readiness_override?: boolean;
   version?: number;

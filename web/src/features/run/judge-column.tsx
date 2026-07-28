@@ -185,6 +185,13 @@ function CompactJudgeColumnBody({
         {verdict.key_concern}
       </p>
 
+      {verdict.recommended_fix?.trim() && (
+        <p className="mt-3 font-sans text-sm text-ink-muted">
+          <span className="font-semibold text-ink">{RUN_PAGE_COPY.judgeRecommendedFix}:</span>{" "}
+          {verdict.recommended_fix.trim()}
+        </p>
+      )}
+
       {showScoreChangeReason && (
         <p className="mt-2 font-sans text-sm text-ink-muted">
           <span className="font-semibold text-ink">Why it moved:</span> {scoreChangeReasonTrimmed}
@@ -222,11 +229,6 @@ function CompactJudgeColumnBody({
         </summary>
         <div className="mt-3 space-y-3 border-l-2 border-rule-soft pl-3">
           <p className="font-sans text-sm italic leading-relaxed text-ink-muted">{verdict.roast}</p>
-          {verdict.recommended_fix && (
-            <p className="font-sans text-sm text-ink-muted">
-              <span className="font-semibold text-ink">Fix:</span> {verdict.recommended_fix}
-            </p>
-          )}
         </div>
       </details>
     </>

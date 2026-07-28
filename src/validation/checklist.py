@@ -22,7 +22,8 @@ _STAGE_LABELS: dict[ValidationStage, str] = {
     "competition_moat": "Competition and moat understood",
 }
 
-_PROBLEM_EVIDENCE_TYPES = frozenset({"interview_quote", "founder_note"})
+# founder_note is a target/note, not human proof (Phase 3 trust)
+_PROBLEM_EVIDENCE_TYPES = frozenset({"interview_quote"})
 _PAYMENT_EVIDENCE_TYPES = frozenset({"loi", "payment"})
 _SOLUTION_EVIDENCE_TYPES = frozenset({"experiment_metric", "usage"})
 _CHANNEL_EVIDENCE_TYPES = frozenset({"market_research"})
@@ -50,8 +51,13 @@ def _problem_evidence_complete(interviews: list[InterviewNote], evidence: list[E
 def _solution_evidence_complete(evidence: list[Evidence], experiments: list[Experiment]) -> bool:
     if any(e.type in _SOLUTION_EVIDENCE_TYPES for e in evidence):
         return True
+    # Completed experiment alone is theater without threshold + recorded result
     return any(
-        ex.status == "completed" and ex.decision in ("continue", "retest") for ex in experiments
+        ex.status == "completed"
+        and ex.decision in ("continue", "retest")
+        and bool((ex.pass_fail_threshold or "").strip())
+        and bool((ex.result or "").strip())
+        for ex in experiments
     )
 
 
@@ -67,11 +73,8 @@ def _channel_complete(evidence: list[Evidence], assumptions: list[Assumption]) -
     return any(a.type == "channel" and a.status in ("supported", "testing") for a in assumptions)
 
 
-def _competition_moat_complete(
-    worksheet: IdeaWorksheet, evidence: list[Evidence], assumptions: list[Assumption]
-) -> bool:
-    if worksheet.competitors:
-        return True
+def _competition_moat_complete(evidence: list[Evidence], assumptions: list[Assumption]) -> bool:
+    # Worksheet competitors list = mapped claim only; need research or tested assumption
     if any(e.type in _COMPETITION_EVIDENCE_TYPES for e in evidence):
         return True
     return any(
@@ -95,7 +98,7 @@ def _stage_complete(
         "solution_evidence": lambda: _solution_evidence_complete(evidence, experiments),
         "willingness_to_pay": lambda: _willingness_to_pay_complete(evidence, assumptions),
         "channel": lambda: _channel_complete(evidence, assumptions),
-        "competition_moat": lambda: _competition_moat_complete(worksheet, evidence, assumptions),
+        "competition_moat": lambda: _competition_moat_complete(evidence, assumptions),
     }
     return checks[stage]()
 
@@ -131,7 +134,7 @@ def _next_action(
         return "Test pricing with a real commitment (deposit, LOI, or paid pilot)", stage
     if stage == "channel":
         return "Run a small outreach test to reach your target audience", stage
-    return "Map competitors and articulate why customers would switch now", stage
+    return "Map competitors with research or interview signal — a list alone is a claim", stage
 
 
 def build_checklist(

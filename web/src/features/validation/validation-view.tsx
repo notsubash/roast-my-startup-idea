@@ -7,15 +7,19 @@ import { toast } from "sonner";
 
 import {
   getValidationOverview,
+  getWorkspace,
   listAssumptions,
   listEvidence,
   listExperiments,
   listInterviews,
   validationDataQueryKey,
   validationOverviewQueryKey,
+  workspaceQueryKey,
   type CompetitorIntelItem,
   type Experiment,
 } from "@/lib/api/workspaces";
+import { WorkspaceActionBar } from "@/features/workspace/workspace-action-bar";
+import { useWorkspaceOverviewMutations } from "@/features/workspace/use-workspace-overview-mutations";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -54,12 +58,22 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
     queryFn: () => getValidationOverview(workspaceId),
   });
 
+  const workspaceQuery = useQuery({
+    queryKey: workspaceQueryKey(workspaceId),
+    queryFn: () => getWorkspace(workspaceId),
+  });
+  const workingName =
+    workspaceQuery.data?.current_version.worksheet.working_name ?? "workspace";
+  const overviewMutations = useWorkspaceOverviewMutations(workspaceId, workingName);
+
   const mutations = useValidationMutations(workspaceId);
 
-  // Open from ?log_interview=1 on mount (wizard deep-link); effect only clears the URL.
+  // Open from ?log_interview=1 on mount (Case "Log interview" deep-link); effect only clears the URL.
   const [interviewOpen, setInterviewOpen] = useState(
     () => searchParams.get("log_interview") === "1",
   );
+  // Keep ?experiment= in the URL (don't strip) so remount / share still focuses the row.
+  const focusExperimentId = searchParams.get("experiment");
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [experimentOpen, setExperimentOpen] = useState(false);
   const [questions, setQuestions] = useState<{ question: string; rationale: string }[]>([]);
@@ -92,6 +106,15 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
     if (searchParams.get("log_interview") !== "1") return;
     router.replace(`/workspaces/${workspaceId}/validation`, { scroll: false });
   }, [searchParams, router, workspaceId]);
+
+  useEffect(() => {
+    if (!focusExperimentId || !data?.experiments.some((e) => e.id === focusExperimentId)) {
+      return;
+    }
+    document
+      .getElementById(`experiment-${focusExperimentId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusExperimentId, data?.experiments]);
 
   const resetInterview = () => {
     setPersonLabel("");
@@ -149,8 +172,25 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
 
   const { assumptions, experiments, evidence, interviews } = data;
 
+  const hasEvidence = (overviewQuery.data?.checklist.items.some(
+    (item) => item.completed && item.stage === "problem_evidence",
+  ) ?? false);
+
   return (
-    <ValidationPageChrome>
+    <ValidationPageChrome
+      subtitle={workingName !== "workspace" ? workingName : undefined}
+      actions={
+        <WorkspaceActionBar
+          coachMutation={{
+            mutate: () => overviewMutations.coachMutation.mutate(),
+            isPending: overviewMutations.coachMutation.isPending,
+          }}
+          exportMarkdownMutation={overviewMutations.exportMarkdownMutation}
+          exportBriefMutation={overviewMutations.exportBriefMutation}
+          weeklyMutation={hasEvidence ? overviewMutations.weeklyMutation : null}
+        />
+      }
+    >
       <ValidationProgressChecklist
         overview={overviewQuery.data}
         isLoading={overviewQuery.isLoading}
@@ -252,6 +292,7 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
         experimentResult={experimentResult}
         experimentDecision={experimentDecision}
         revisePromptExperimentId={revisePromptExperimentId}
+        focusExperimentId={focusExperimentId}
         onStartComplete={setCompletingExperimentId}
         onCancelComplete={() => setCompletingExperimentId(null)}
         onResultChange={setExperimentResult}

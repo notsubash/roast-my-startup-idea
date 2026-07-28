@@ -63,7 +63,12 @@ function legacyExperimentFromVerdicts(
   };
 }
 
-/** Read experiment from moderator structured output; legacy verdict fallback only. */
+/**
+ * Browser-only display entity from synthesis / verdicts (keyed by run id).
+ * Case persistence: `ensureCaseExperiment` on Continue on Case (Phase 1).
+ * Still used for Run display + appeal targeting — not the founder workbench.
+ * See docs/loop-contract.md.
+ */
 export function deriveExperiment(
   runId: string,
   synthesisProse: string | null,

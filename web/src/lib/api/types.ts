@@ -224,6 +224,11 @@ export interface components {
              * @default false
              */
             enable_web_search: boolean;
+            /**
+             * Enable Project Memory
+             * @default true
+             */
+            enable_project_memory?: boolean;
             /** @default null */
             parent_run_id?: string | null;
             /** @default 1 */

@@ -1,9 +1,10 @@
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
-ROAST_MAX_LENGTH = 1000
+# ponytail: critique stays short; wire key remains "roast" for API/SSE compat
+ROAST_MAX_LENGTH = 400
 KEY_CONCERN_MAX_LENGTH = 400
 RECOMMENDED_FIX_MAX_LENGTH = 400
 EVIDENCE_MAX_LENGTH = 400
@@ -25,22 +26,18 @@ class judgeLabel(StrEnum):
 
 
 class Verdict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # Field order steers structured output: concern → fix → proof before critique.
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     judge: judgeLabel
     verdict: VerdictLabel
-    roast: str = Field(
-        min_length=20,
-        max_length=ROAST_MAX_LENGTH,
-        description="A sharp plain-prose critique in 1-3 paragraphs. No JSON, bullet points, or markdown formatting — just sentences.",
-    )
     score: int = Field(
-        ge=1, le=10, description="A score between 1 and 10 based on the quality of the critique"
+        ge=1, le=10, description="A score between 1 and 10 based on your lens rubric."
     )
     key_concern: str = Field(
         min_length=5,
         max_length=KEY_CONCERN_MAX_LENGTH,
-        description="The single biggest issue with this idea, stated as one clear sentence.",
+        description="The single biggest issue with this idea from your lens, as one clear sentence.",
     )
     recommended_fix: str | None = Field(
         default=None,
@@ -52,11 +49,24 @@ class Verdict(BaseModel):
         default=None,
         min_length=ACTIONABLE_SENTENCE_MIN_LENGTH,
         max_length=EVIDENCE_MAX_LENGTH,
-        description="One specific piece of evidence that would change this judge's score.",
+        description=(
+            "One specific, verifiable proof artifact that would change this judge's score. "
+            "Must be falsifiable and lens-specific — not generic research."
+        ),
     )
     evidence_quality: Literal["weak", "moderate", "strong"] | None = Field(
         default=None,
         description="How strong the founder's submitted evidence is from this judge's lens.",
+    )
+    roast: str = Field(
+        min_length=20,
+        max_length=ROAST_MAX_LENGTH,
+        validation_alias=AliasChoices("roast", "critique", "rationale"),
+        serialization_alias="roast",
+        description=(
+            "Brief rationale (1-2 sentences) explaining the score. Optional color only — "
+            "not the primary deliverable. Plain prose; no dunking without a testable claim."
+        ),
     )
 
     @field_validator("roast", mode="before")

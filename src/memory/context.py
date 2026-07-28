@@ -1,6 +1,14 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
 from idea_context import unwrap_user_idea
 from judges.synthesis import synthesis_compact_summary
 from memory.models import IdeaRecord
+
+if TYPE_CHECKING:
+    from validation.schemas import Evidence
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -8,6 +16,54 @@ def _truncate(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[: limit - 3].rstrip() + "..."
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def build_iteration_context(
+    *,
+    prior_concerns: list[tuple[str, str]],
+    evidence: list[Evidence],
+    since: datetime | None = None,
+    max_chars: int = 1200,
+) -> str:
+    """Compact prior-criticism + Case delta for parent-linked re-reviews."""
+    if not prior_concerns and not evidence and since is None:
+        return ""
+
+    lines = [
+        "This pitch is a revision after a prior review. "
+        "Call out whether the founder addressed prior criticism.",
+    ]
+    if prior_concerns:
+        joined = "; ".join(
+            f"{judge}: {_truncate(concern, 160)}" for judge, concern in prior_concerns[:5]
+        )
+        lines.append(f"Prior key concerns: {joined}")
+
+    # When `since` is set, only count dated evidence after that instant — do not
+    # fall back to the full ledger (that mislabels pre-parent rows as "since").
+    if since is not None:
+        since_utc = _as_utc(since)
+        new_evidence = [
+            item
+            for item in evidence
+            if item.occurred_at is not None and _as_utc(item.occurred_at) > since_utc
+        ]
+    else:
+        new_evidence = evidence
+    if new_evidence:
+        lines.append(f"Case evidence since last review ({len(new_evidence)} items):")
+        for item in new_evidence[:5]:
+            lines.append(f"- {item.type}: {_truncate(item.content, 180)}")
+    else:
+        lines.append("Case evidence since last review: none logged yet.")
+
+    return _truncate("\n".join(lines), max_chars)
 
 
 def build_memory_context(records: list[IdeaRecord], *, max_chars: int = 1800) -> str:

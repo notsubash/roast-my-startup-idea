@@ -60,6 +60,12 @@ export function NextStepHero({
             </p>
           )}
           <p className="font-sans text-body text-ink">{nextAction}</p>
+          {overview?.readiness.level === "speculative" ? (
+            <p className="mt-2 font-sans text-sm text-ink-muted">
+              Judges will treat missing human evidence as risk. Add interview quotes or other
+              buyer signal to reach ready — or review now knowing traction is unproven.
+            </p>
+          ) : null}
           {coachNarrative && (
             <p className="mt-3 border-t border-rule-soft pt-3 font-sans text-sm text-ink-muted">
               <Badge variant="heat" className="mb-2">

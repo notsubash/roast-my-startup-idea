@@ -10,7 +10,7 @@ from validation.schemas import (
     ReadinessResponse,
 )
 
-# founder_note is self-reported; counts for checklist/confidence, not "ready"
+# founder_note is self-reported; not "ready" and not checklist problem_evidence (Phase 3)
 _HUMAN_EVIDENCE_TYPES = frozenset(
     {"interview_quote", "loi", "payment", "usage", "experiment_metric"}
 )

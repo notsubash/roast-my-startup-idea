@@ -24,9 +24,9 @@ function summaryFromRun(
   };
 }
 
-/** Completed History rows deep-link to Run's CTA strip — Run owns the fork. */
+/** Completed History rows: Case for ITERATE; Run strip otherwise (docs/loop-contract.md). */
 function historyHrefForCompleted(runId: string, action: { kind: string; href: string }): string {
-  if (action.kind === "view_evidence") return action.href;
+  if (action.kind === "view_evidence" || action.kind === "open_case") return action.href;
   return `/run/${runId}#next-action`;
 }
 

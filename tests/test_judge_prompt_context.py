@@ -20,7 +20,7 @@ class JudgePromptContextTest(unittest.TestCase):
         )
 
         self.assertIn("Evaluate this startup idea", prompt)
-        self.assertIn("Prior user memory", prompt)
+        self.assertIn("Prior review / Case context", prompt)
         self.assertIn("Web research", prompt)
         self.assertIn("https://example.com/compliance-market", prompt)
 
@@ -41,6 +41,18 @@ class JudgePromptContextTest(unittest.TestCase):
             self.assertIn("Lens isolation (mandatory)", prompt, judge)
             self.assertIn("Never overlap another judge", prompt, judge)
             self.assertIn("evidence_to_change_verdict", prompt, judge)
+
+    def test_judge_system_prompt_leads_with_falsification_deliverables(self):
+        prompt = judge_system_prompt("vc")
+        self.assertIn("Deliverables (priority order)", prompt)
+        self.assertIn("blunt and specific, evidence-gated", prompt)
+        self.assertNotIn("ruthless", prompt.lower())
+        concern_pos = prompt.index("key_concern")
+        roast_pos = prompt.index('Output format rules for the "roast" field')
+        self.assertLess(concern_pos, roast_pos)
+        user = build_judge_user_prompt("An idea")
+        self.assertIn("Priority order: key_concern", user)
+        self.assertIn("brief rationale last", user)
 
 
 if __name__ == "__main__":

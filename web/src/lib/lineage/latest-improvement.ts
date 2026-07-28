@@ -45,12 +45,25 @@ export function deriveLatestImprovementFromVersionDiff(
 
   if (!hasMovement) return null;
 
+  const parts = [diff.reasonSummary];
+  if (diff.evidenceAdded.length > 0) {
+    const n = diff.evidenceAdded.length;
+    parts.push(`${n} proof ask${n === 1 ? "" : "s"} updated.`);
+  }
+  const topConcern =
+    diff.changed[0]?.after ??
+    diff.added[0]?.text ??
+    (diff.removed[0] ? `Cleared: ${diff.removed[0].text}` : null);
+  if (topConcern) {
+    parts.push(`Top concern: ${topConcern}`);
+  }
+
   return {
     kind: "version",
     scoreBefore: diff.scoreBefore,
     scoreAfter: diff.scoreAfter,
     scoreDelta: diff.scoreDelta,
-    summary: diff.reasonSummary,
+    summary: parts.join(" "),
   };
 }
 

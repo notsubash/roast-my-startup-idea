@@ -1,10 +1,12 @@
 /**
- * Gavel UI copy deck (Phase 5).
+ * Gavel UI copy deck.
  *
  * Vocabulary (ban dual terms for the same concept):
  *   Idea → Case → Review → Verdict
- * Primary buttons only:
- *   Start review · Submit evidence · Revise pitch · Save · Cancel · Submit
+ * Loop contract (docs/loop-contract.md): Case owns unfinished proof; Run routes there;
+ * appeal is optional re-score. Primary buttons:
+ *   Start review · Continue on Case · Revise pitch · Save · Cancel · Submit
+ *   (+ Submit evidence only when no workspace, or as appeal modal / secondary)
  *
  * Prefer these tokens over ad-hoc strings. Deprecated roast/refine aliases stay
  * for one release so old imports don't break.
@@ -42,9 +44,14 @@ export const RUN_PAGE_COPY = {
   experimentQuestions: "Questions to answer",
   experimentHypothesis: "What you're testing",
   todaysGoal: "Today's goal",
+  continueOnCase: "Continue on Case",
+  continueOnCaseLead:
+    "Do this week's proof on Case Validation. Asking judges to re-score is optional.",
   presentEvidence: "Present evidence",
   presentEvidenceLead: "Completed your experiment? Share results to update this review.",
-  /** @deprecated Prefer submitEvidence for primary CTAs */
+  /** Secondary: optional appeal re-score (not the experiment workbench). */
+  presentEvidenceToJudges: "Present evidence to judges",
+  /** @deprecated Prefer continueOnCase when workspace exists; submitEvidence only as no-workspace fallback */
   completeExperiment: "Submit evidence",
   submitEvidence: "Submit evidence",
   evidenceStatusLoading: "Checking evidence status…",
@@ -60,6 +67,7 @@ export const RUN_PAGE_COPY = {
   judgeBeforeDebate: "Before debate",
   judgeFullRead: "Full read",
   judgeProofNeeded: "Proof needed",
+  judgeRecommendedFix: "Fix",
   debateTranscript: "Debate transcript",
   reviewComplete: "Review complete",
   reviewNotFound: "This review does not exist or the link is wrong.",
@@ -76,7 +84,7 @@ export const RUN_PAGE_COPY = {
   stopReviewTitle: "Stop this review?",
   stopReviewDescription: "The judges will halt between turns. You can always submit a new idea.",
   contextSummary: "Related reviews, sources, metrics",
-  latestImprovement: "Latest improvement",
+  latestImprovement: "Since last review",
   sseReconnecting: "Connection interrupted — reconnecting to the live review…",
   sseReconnected: "Live connection restored.",
   metricsTableScrollHint: "Scroll horizontally for the full metrics table.",
@@ -95,6 +103,7 @@ export const SETTINGS_COPY = {
   newReviewDescription:
     "Applied every time you submit or refine an idea. The submit form no longer shows these controls.",
   webSearchLabel: "Enable web search for new reviews",
+  projectMemoryLabel: "Use past project memory for new reviews",
 } as const;
 
 export const HISTORY_COPY = {
@@ -117,6 +126,7 @@ export const HISTORY_COPY = {
 
 export const VERSION_COPY = {
   comparisonTitle: "What changed since last version",
+  fullComparison: "Full version comparison",
   comparisonLead: (version: number, chainNote: string) =>
     `Comparing v${version} to the prior version${chainNote}.`,
   scoreDeltaReason: "Summary",

@@ -258,7 +258,7 @@ class ReadinessResponse(BaseModel):
 
 
 class ReadinessBriefingResponse(BaseModel):
-    briefing: str = Field(min_length=20, max_length=2000)
+    briefing: str = Field(min_length=20, max_length=400)
 
 
 class ValidationOverviewResponse(BaseModel):

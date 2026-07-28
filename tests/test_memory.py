@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from judges.schemas import RoastPanel, Verdict, VerdictLabel
-from memory.context import build_memory_context
+from memory.context import build_iteration_context, build_memory_context
 from memory.factory import build_idea_store
 from memory.identity import get_local_user_id
 from memory.lineage import (
@@ -141,6 +141,58 @@ class MemoryTest(unittest.TestCase):
         self.assertIn("Users will ignore passive summaries.", context)
         self.assertIn("The panel agreed passive summaries are too weak.", context)
         self.assertNotIn("long transcript that should not leak", context)
+
+    def test_build_iteration_context_includes_prior_concerns_and_evidence(self):
+        from validation.schemas import Evidence
+
+        evidence = [
+            Evidence(
+                id="e1",
+                workspace_id="ws",
+                type="interview_quote",
+                content="Buyer said they would pay $49/mo for weekly digests.",
+                occurred_at=datetime(2026, 2, 1, tzinfo=UTC),
+            )
+        ]
+        context = build_iteration_context(
+            prior_concerns=[("customer", "No willingness to pay."), ("vc", "TAM too small.")],
+            evidence=evidence,
+            since=datetime(2026, 1, 15, tzinfo=UTC),
+        )
+        self.assertIn("revision after a prior review", context)
+        self.assertIn("No willingness to pay.", context)
+        self.assertIn("interview_quote", context)
+        self.assertIn("$49/mo", context)
+        self.assertIn("1 items", context)
+
+    def test_build_iteration_context_since_does_not_dump_old_evidence(self):
+        from validation.schemas import Evidence
+
+        old = Evidence(
+            id="e-old",
+            workspace_id="ws",
+            type="founder_note",
+            content="Pre-review note that must not look like new proof.",
+            occurred_at=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+        context = build_iteration_context(
+            prior_concerns=[("customer", "No willingness to pay.")],
+            evidence=[old],
+            since=datetime(2026, 1, 15, tzinfo=UTC),
+        )
+        self.assertIn("No willingness to pay.", context)
+        self.assertIn("none logged yet", context)
+        self.assertNotIn("Pre-review note", context)
+
+    def test_build_iteration_context_empty_without_signals(self):
+        self.assertEqual(build_iteration_context(prior_concerns=[], evidence=[]), "")
+        framed = build_iteration_context(
+            prior_concerns=[],
+            evidence=[],
+            since=datetime(2026, 1, 15, tzinfo=UTC),
+        )
+        self.assertIn("revision after a prior review", framed)
+        self.assertIn("none logged yet", framed)
 
     def test_get_local_user_id_persists_across_calls(self):
         with tempfile.TemporaryDirectory() as tmpdir:

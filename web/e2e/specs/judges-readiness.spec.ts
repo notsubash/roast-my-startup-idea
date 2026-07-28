@@ -6,6 +6,11 @@ import {
   launchFromGate,
   openReadinessGate,
 } from "../fixtures/readiness";
+import {
+  createStubRun,
+  getRunStatus,
+  waitForStubRunCompleted,
+} from "../fixtures/run";
 import { getReadiness } from "../fixtures/workspace";
 import { openWorkspaceTab } from "../fixtures/worksheet";
 
@@ -83,6 +88,27 @@ test.describe.serial("readiness gate and judges launch", { tag: "@core" }, () =>
     expect(body.max_debate_rounds).toBe(2);
     expect(body.enable_web_search).toBe(true);
     expect(body.readiness_override).toBe(false);
+  });
+
+  test("chains parent_run_id when launching after a completed review", async ({
+    page,
+    request,
+  }) => {
+    const detail = await createLaunchReadyWorkspace(request);
+    const parent = await createStubRun(request, detail.workspace.id);
+    await waitForStubRunCompleted(request, parent.run_id);
+
+    const launchRequest = page.waitForRequest(
+      (req) => req.method() === "POST" && req.url().includes("/api/runs"),
+    );
+    await openReadinessGate(page, detail.workspace.id);
+    const childId = await launchFromGate(page);
+    const body = (await launchRequest).postDataJSON() as Record<string, unknown>;
+    expect(body.parent_run_id).toBe(parent.run_id);
+
+    const status = await getRunStatus(request, childId);
+    expect(status.parent_run_id).toBe(parent.run_id);
+    expect(status.version).toBeGreaterThanOrEqual(2);
   });
 
   test("judges page lists launched runs for the workspace", async ({ page }) => {

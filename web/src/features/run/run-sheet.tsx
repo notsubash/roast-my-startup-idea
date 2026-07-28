@@ -428,32 +428,32 @@ function RunSheetContent({
       </section>
     ),
     version:
-      status === "completed" ? (
-        <details className="group mt-8 border-t border-rule-soft pt-8">
-          <summary className={collapsibleSummaryClass}>
-            <DisclosureChevron />
-            <span>{VERSION_COPY.comparisonTitle}</span>
-          </summary>
-          <div className="mt-5">
-            <VersionComparison
-              version={version}
-              parentRunId={parentRunId}
-              currentVerdicts={revealedVerdicts}
-              structuredSynthesis={stream.structuredSynthesis}
-              completed
-              embedded
-            />
-            {showDecisionCard && (
-              <LatestImprovement
-                completed
+      status === "completed" && parentRunId && version > 1 ? (
+        <section className="mt-8 space-y-4 border-t border-rule-soft pt-8">
+          {/* Compact progress above the fold — founder answers "what changed?" without opening transcript. */}
+          <LatestImprovement
+            completed
+            version={version}
+            parentRunId={parentRunId}
+            currentVerdicts={revealedVerdicts}
+          />
+          <details className="group">
+            <summary className={collapsibleSummaryClass}>
+              <DisclosureChevron />
+              <span>{VERSION_COPY.fullComparison}</span>
+            </summary>
+            <div className="mt-5">
+              <VersionComparison
                 version={version}
                 parentRunId={parentRunId}
                 currentVerdicts={revealedVerdicts}
-                className="mt-6"
+                structuredSynthesis={stream.structuredSynthesis}
+                completed
+                embedded
               />
-            )}
-          </div>
-        </details>
+            </div>
+          </details>
+        </section>
       ) : null,
     appeal: (
       <AppealSection

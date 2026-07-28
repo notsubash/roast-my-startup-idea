@@ -27,6 +27,7 @@ export function MoreMenu({
   return (
     <details className={cn("relative", className)}>
       <summary
+        aria-label={label}
         className={cn(
           secondaryCtaClass,
           "list-none gap-2 [&::-webkit-details-marker]:hidden",

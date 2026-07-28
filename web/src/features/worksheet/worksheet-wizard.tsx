@@ -80,7 +80,8 @@ export function WorksheetWizard() {
     mutationFn: createWorkspace,
     onSuccess: (data) => {
       toast.success("Workspace saved");
-      router.push(`/workspaces/${data.workspace.id}/validation?log_interview=1`);
+      // Case home — Log interview is the primary Validation CTA; don't force the modal.
+      router.push(`/workspaces/${data.workspace.id}/validation`);
     },
     onError: (err) => {
       const msg =
