@@ -42,6 +42,18 @@ class JudgePromptContextTest(unittest.TestCase):
             self.assertIn("Never overlap another judge", prompt, judge)
             self.assertIn("evidence_to_change_verdict", prompt, judge)
 
+    def test_judge_system_prompt_leads_with_falsification_deliverables(self):
+        prompt = judge_system_prompt("vc")
+        self.assertIn("Deliverables (priority order)", prompt)
+        self.assertIn("blunt and specific, evidence-gated", prompt)
+        self.assertNotIn("ruthless", prompt.lower())
+        concern_pos = prompt.index("key_concern")
+        roast_pos = prompt.index('Output format rules for the "roast" field')
+        self.assertLess(concern_pos, roast_pos)
+        user = build_judge_user_prompt("An idea")
+        self.assertIn("Priority order: key_concern", user)
+        self.assertIn("brief rationale last", user)
+
 
 if __name__ == "__main__":
     unittest.main()

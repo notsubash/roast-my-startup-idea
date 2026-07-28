@@ -44,7 +44,7 @@ class VerdictSchemaLimitsTest(unittest.TestCase):
         self.assertIsNone(verdict.evidence_to_change_verdict)
 
     def test_verdict_truncates_overlong_roast_instead_of_failing(self):
-        long_roast = "A" * 1100
+        long_roast = "A" * 500
         verdict = Verdict(
             judge="vc",
             verdict="FAIL",
@@ -52,8 +52,21 @@ class VerdictSchemaLimitsTest(unittest.TestCase):
             score=3,
             key_concern="Demand is not proven.",
         )
-        self.assertLessEqual(len(verdict.roast), 1000)
+        self.assertLessEqual(len(verdict.roast), 400)
         self.assertTrue(verdict.roast.endswith("..."))
+
+    def test_verdict_accepts_critique_alias(self):
+        verdict = Verdict.model_validate(
+            {
+                "judge": "vc",
+                "verdict": "FAIL",
+                "critique": "Market is crowded and the buyer is unclear.",
+                "score": 3,
+                "key_concern": "No clear buyer path.",
+            }
+        )
+        self.assertEqual(verdict.roast, "Market is crowded and the buyer is unclear.")
+        self.assertEqual(verdict.model_dump()["roast"], verdict.roast)
 
 
 if __name__ == "__main__":

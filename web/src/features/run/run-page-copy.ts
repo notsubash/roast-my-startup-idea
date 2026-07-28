@@ -67,6 +67,7 @@ export const RUN_PAGE_COPY = {
   judgeBeforeDebate: "Before debate",
   judgeFullRead: "Full read",
   judgeProofNeeded: "Proof needed",
+  judgeRecommendedFix: "Fix",
   debateTranscript: "Debate transcript",
   reviewComplete: "Review complete",
   reviewNotFound: "This review does not exist or the link is wrong.",

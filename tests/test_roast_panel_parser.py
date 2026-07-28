@@ -153,3 +153,43 @@ Key concern: Without integrating the summary into user behavior flows or offerin
         pm_verdict = next(verdict for verdict in panel.verdicts if verdict.judge.value == "pm")
         self.assertEqual(pm_verdict.verdict.value, "FAIL")
         self.assertEqual(pm_verdict.score, 3)
+
+    def test_markdown_critique_label_does_not_bleed_into_verdict(self):
+        from utils.roast_panel_parser import _parse_markdown_verdict
+
+        parsed = _parse_markdown_verdict(
+            """Verdict: FAIL
+
+Critique: The wedge is too vague for a durable venture story without buyer proof.
+
+Score: 3/10
+
+Key concern: No clear buyer path.""",
+            "vc",
+        )
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["verdict"], "FAIL")
+        self.assertEqual(
+            parsed["roast"],
+            "The wedge is too vague for a durable venture story without buyer proof.",
+        )
+        self.assertEqual(parsed["score"], 3)
+
+    def test_markdown_rationale_label_parses(self):
+        from utils.roast_panel_parser import _parse_markdown_verdict
+
+        parsed = _parse_markdown_verdict(
+            """Verdict: CONDITIONAL
+
+Rationale: Feasible if reliability bars land first.
+
+Score: 5
+
+Key concern: Extraction reliability on messy docs.""",
+            "engineer",
+        )
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["verdict"], "CONDITIONAL")
+        self.assertIn("Feasible if reliability", parsed["roast"])

@@ -94,7 +94,9 @@ def _structured_debate_result() -> dict:
         recommended_experiment={
             "title": "Run five buyer interviews with compliance leads this week.",
             "audience": "Compliance leads at mid-size hospitals",
-            "hypothesis": "Buyers rank audit prep as a top-three weekly pain.",
+            "hypothesis": (
+                "At least 4 of 5 compliance leads rank audit prep as a top-three weekly pain."
+            ),
             "questions": [
                 "Do they rank audit prep in their top three pains unprompted?",
                 "What tools do they use today?",
@@ -108,6 +110,100 @@ def _structured_debate_result() -> dict:
         "final_synthesis": synthesis_to_prose(synthesis),
         "structured_synthesis": synthesis.model_dump(),
     }
+
+
+class ExperimentThresholdHelpersTest(unittest.TestCase):
+    def test_threshold_language_detected(self):
+        from judges.synthesis import (
+            experiment_grounds_highest_priority,
+            experiment_has_threshold_language,
+            experiment_is_generic,
+        )
+
+        good = RecommendedExperiment(
+            title="Interview ten compliance leads about audit prep pain.",
+            audience="Compliance leads",
+            hypothesis="At least 7 of 10 leads name audit prep as a top-three weekly pain.",
+            questions=[
+                "Do they name audit prep unprompted?",
+                "Would ≥3 sign a paid pilot LOI?",
+                "What tool do they use today?",
+            ],
+            effort_minutes=120,
+        )
+        self.assertTrue(experiment_has_threshold_language(good))
+        self.assertFalse(experiment_is_generic(good))
+        self.assertTrue(
+            experiment_grounds_highest_priority(
+                good, "Prove that compliance leads will pay before the next build sprint."
+            )
+        )
+
+        vague = RecommendedExperiment(
+            title="Talk to users about the product idea this week.",
+            audience="Potential customers",
+            hypothesis="Users might like the product if we validate the market.",
+            questions=[
+                "Do they like it?",
+                "Would they use it?",
+                "Any other feedback?",
+            ],
+            effort_minutes=60,
+        )
+        self.assertTrue(experiment_is_generic(vague))
+        self.assertFalse(experiment_has_threshold_language(vague))
+
+    def test_threshold_ignores_pass_completed_noise(self):
+        from judges.synthesis import experiment_has_threshold_language
+
+        noisy = RecommendedExperiment(
+            title="Interview completed buyers about the workflow.",
+            audience="Recent buyers",
+            hypothesis="Buyers will pass along the product to teammates.",
+            questions=["Did they complete onboarding?", "Would they pass it along?", "Why?"],
+            effort_minutes=60,
+        )
+        self.assertFalse(experiment_has_threshold_language(noisy))
+
+    def test_generic_rescued_by_threshold(self):
+        from judges.synthesis import experiment_is_generic
+
+        rescued = RecommendedExperiment(
+            title="Talk to users about audit prep friction.",
+            audience="Compliance leads",
+            hypothesis="At least 7 of 10 leads name audit prep as a top-three pain.",
+            questions=["Q1?", "Q2?", "Q3?"],
+            effort_minutes=60,
+        )
+        self.assertFalse(experiment_is_generic(rescued))
+
+    def test_grounding_requires_two_content_tokens(self):
+        from judges.synthesis import experiment_grounds_highest_priority
+
+        audit = RecommendedExperiment(
+            title="Interview ten compliance leads about audit prep pain.",
+            audience="Compliance leads",
+            hypothesis="At least 7 of 10 leads name audit prep as a top-three weekly pain.",
+            questions=["Q1?", "Q2?", "Q3?"],
+            effort_minutes=120,
+        )
+        self.assertFalse(
+            experiment_grounds_highest_priority(
+                audit, "Prove willingness to pay before the next build sprint."
+            )
+        )
+        self.assertFalse(
+            experiment_grounds_highest_priority(
+                RecommendedExperiment(
+                    title="Run a market survey this week with general buyers.",
+                    audience="General buyers",
+                    hypothesis="At least 5 of 10 respondents like the idea.",
+                    questions=["Q1?", "Q2?", "Q3?"],
+                    effort_minutes=60,
+                ),
+                "Prove willingness to pay before the next build sprint.",
+            )
+        )
 
 
 class SynthesisHelpersTest(unittest.TestCase):
@@ -295,6 +391,24 @@ class VerdictOutputQualityTest(unittest.TestCase):
         quality = assess_verdict_output_quality(_panel(), _structured_debate_result())
         self.assertFalse(quality["low_confidence"])
         self.assertTrue(quality["structured_synthesis"])
+
+    def test_assess_flags_experiment_without_threshold(self):
+        debate = _structured_debate_result()
+        synthesis = debate["structured_synthesis"]
+        synthesis["recommended_experiment"] = {
+            "title": "Explore buyer interest in the compliance workflow.",
+            "audience": "Compliance leads at mid-size hospitals",
+            "hypothesis": "Buyers care about audit prep somehow.",
+            "questions": [
+                "Do they care about audit prep?",
+                "What tools do they use today?",
+                "Would they try a new workflow?",
+            ],
+            "effort_minutes": 120,
+        }
+        quality = assess_verdict_output_quality(_panel(), debate)
+        self.assertTrue(quality["low_confidence"])
+        self.assertTrue(any("threshold" in reason for reason in quality["reasons"]))
 
     def test_assess_flags_degenerate_panel_scores(self):
         from judges.schemas import VerdictLabel

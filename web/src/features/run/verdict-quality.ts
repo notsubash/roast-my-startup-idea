@@ -1,6 +1,11 @@
 import type { Verdict } from "@/lib/sse/types";
+import { assessLensUniqueness } from "../../lib/lens/lens-quality.ts";
 
-import type { ConfidenceLevel, StructuredSynthesis } from "./structured-synthesis";
+import type {
+  ConfidenceLevel,
+  RecommendedExperiment,
+  StructuredSynthesis,
+} from "./structured-synthesis";
 
 function normalizeSentence(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
@@ -14,6 +19,92 @@ function isDegenerateFixes(verdicts: Verdict[]): boolean {
   if (fixes.length < 2) return false;
   const first = fixes[0];
   return fixes.every((fix) => fix === first);
+}
+
+/** Keep in sync with src/judges/synthesis.py threshold / generic / grounding helpers. */
+const THRESHOLD_LANGUAGE =
+  /\b(?:at least|at most|no more than|fewer than|threshold|pass\s*\/\s*fail)\b|[≥≤]|\b\d+\s*%|\b\d+\s*\/\s*\d+|\b(?:>=|<=|>|<)\s*\d+/i;
+
+const GENERIC_EXPERIMENT =
+  /\b(?:talk to users|get feedback|validate the (?:market|idea)|do more research|conduct customer discovery|show traction|gather more data)\b/i;
+
+const GROUNDING_STOPWORDS = new Set([
+  "that",
+  "this",
+  "with",
+  "from",
+  "have",
+  "will",
+  "must",
+  "before",
+  "after",
+  "their",
+  "there",
+  "about",
+  "would",
+  "could",
+  "should",
+  "prove",
+  "first",
+  "next",
+  "into",
+  "over",
+  "under",
+  "when",
+  "what",
+  "which",
+  "while",
+  "where",
+  "market",
+  "idea",
+  "ideas",
+  "test",
+  "tests",
+  "user",
+  "users",
+  "buyer",
+  "buyers",
+  "product",
+  "startup",
+  "founders",
+  "founder",
+]);
+
+function experimentBlob(experiment: RecommendedExperiment): string {
+  return [experiment.hypothesis, experiment.title, ...experiment.questions].join(" ");
+}
+
+export function experimentHasThresholdLanguage(experiment: RecommendedExperiment): boolean {
+  return THRESHOLD_LANGUAGE.test(experimentBlob(experiment));
+}
+
+export function experimentIsGeneric(experiment: RecommendedExperiment): boolean {
+  const blob = experimentBlob(experiment);
+  if (!GENERIC_EXPERIMENT.test(blob)) return false;
+  return !experimentHasThresholdLanguage(experiment);
+}
+
+export function experimentGroundsHighestPriority(
+  experiment: RecommendedExperiment,
+  highestPriority: string | null | undefined,
+): boolean {
+  const priority = (highestPriority ?? "").trim().toLowerCase();
+  if (priority.length < 8) return true;
+  const priorityTokens = new Set(
+    (priority.match(/[a-z0-9]{4,}/g) ?? []).filter((t) => !GROUNDING_STOPWORDS.has(t)),
+  );
+  if (priorityTokens.size < 2) return true;
+  const blobTokens = new Set(
+    experimentBlob(experiment)
+      .toLowerCase()
+      .match(/[a-z0-9]{4,}/g) ?? [],
+  );
+  let overlap = 0;
+  for (const token of priorityTokens) {
+    if (blobTokens.has(token)) overlap += 1;
+    if (overlap >= 2) return true;
+  }
+  return false;
 }
 
 export interface RevoteOutputQuality {
@@ -113,12 +204,32 @@ export function assessVerdictOutputQuality(
     reasons.push("Judges returned near-identical recommended fixes.");
   }
 
+  if (verdicts.length > 0) {
+    const lens = assessLensUniqueness(verdicts);
+    if (!lens.lensLegacy && !lens.lensUniquenessPassed) {
+      reasons.push("Evidence asks or concerns overlap across lenses.");
+    }
+  }
+
   if (proseFallback) {
     reasons.push("Moderator fell back to free-text synthesis.");
   }
 
   if (synthesis?.confidence === ("LOW" satisfies ConfidenceLevel)) {
     reasons.push("Moderator reported low confidence in the recommendation.");
+  }
+
+  const experiment = synthesis?.recommended_experiment ?? null;
+  if (experiment) {
+    if (!experimentHasThresholdLanguage(experiment)) {
+      reasons.push("Recommended experiment lacks pass/fail threshold language.");
+    }
+    if (experimentIsGeneric(experiment)) {
+      reasons.push("Recommended experiment is too generic to seed Case work.");
+    }
+    if (!experimentGroundsHighestPriority(experiment, synthesis?.highest_priority)) {
+      reasons.push("Recommended experiment is not grounded in highest_priority.");
+    }
   }
 
   return {
