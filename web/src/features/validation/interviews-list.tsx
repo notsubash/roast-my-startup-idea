@@ -3,6 +3,7 @@
 import type { InterviewNote } from "@/lib/api/workspaces";
 import { EMPTY_COPY } from "@/features/run/run-page-copy";
 import { Card } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
 
 export function InterviewsList({ interviews }: { interviews: InterviewNote[] }) {
   return (
@@ -11,9 +12,11 @@ export function InterviewsList({ interviews }: { interviews: InterviewNote[] }) 
         Interviews ({interviews.length})
       </h2>
       {interviews.length === 0 ? (
-        <Card className="mt-3 p-5">
-          <p className="font-sans text-body text-ink-muted">{EMPTY_COPY.interviews}</p>
-        </Card>
+        <EmptyState
+          className="mt-3"
+          title="No interviews yet"
+          description={EMPTY_COPY.interviews}
+        />
       ) : (
         <ul className="mt-3 space-y-2">
           {interviews.map((interview) => (

@@ -15,6 +15,9 @@ Browser-level tests for the Next.js founder workbench and FastAPI backend. The d
 | Worksheet versioning | `worksheet-versioning.spec.ts` (`@extended`) | Revise-from-evidence AI |
 | Readiness gate + launch | `judges-readiness.spec.ts` (`@core`) | Real LLM pipeline |
 | Stub judge runs + SSE run view | `run-view.spec.ts` (`@core`) | Real LLM pipeline |
+| Named product loop | `product-loop.spec.ts` (`@core`) | Deep Case CRUD |
+| Accessibility (axe + keyboard) | `a11y.spec.ts` (`@core` `@a11y`) | Full manual AT suite |
+| Visual regression (`/dev` states) | `visual-dev.spec.ts` (`@core` `@visual`) | Chromatic/Percy |
 | History + exports + settings | `history-settings.spec.ts` (`@extended`) | — |
 | CI lint + build + E2E | `.github/workflows/ci.yml` | Real LLM on PRs |
 | Optional real LLM smoke | `real-llm.spec.ts` (`@real-llm`) | Default / PR CI |

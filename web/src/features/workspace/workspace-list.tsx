@@ -21,6 +21,7 @@ import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 const LIFECYCLE_LABEL: Record<string, string> = {
@@ -84,7 +85,7 @@ function IdeaRowKpis({ runMeta }: { runMeta: StartupWorkspace }) {
 export function WorkspaceList() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: workspacesQueryKey(),
     queryFn: () => listWorkspaces({ limit: 50 }),
   });
@@ -122,9 +123,15 @@ export function WorkspaceList() {
 
   if (isError) {
     return (
-      <p className="font-sans text-body text-fail" role="alert">
-        Could not load ideas. Is the API running?
-      </p>
+      <ErrorState
+        title="Could not load ideas"
+        description="Check that the API is running, then try again."
+        action={
+          <Button type="button" variant="outline" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        }
+      />
     );
   }
 

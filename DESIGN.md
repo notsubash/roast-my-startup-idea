@@ -4,7 +4,7 @@ description: Precision Workbench — calm designed SaaS for founder idea validat
 colors:
   ink: "#0a0a0b"
   ink-muted: "#3f3f46"
-  ink-subtle: "#71717a"
+  ink-subtle: "#52525b"
   on-ink: "#ffffff"
   ink-hover: "#27272a"
   ink-pressed: "#000000"

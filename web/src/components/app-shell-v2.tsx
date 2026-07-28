@@ -12,6 +12,7 @@ import type { LucideIcon } from "lucide-react";
 
 import { GavelLogo } from "@/components/gavel-logo";
 import { HealthStatus } from "@/components/health-status";
+import { OfflineBanner } from "@/components/offline-banner";
 import { secondaryCtaClass } from "@/lib/cta-classes";
 import { cn } from "@/lib/utils";
 
@@ -234,6 +235,7 @@ export function AppShellV2({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-[calc(100dvh-0px)]">
       <AppSidebar className="hidden md:flex" />
       <div className="flex min-w-0 flex-1 flex-col">
+        <OfflineBanner />
         <div className="flex-1">{children}</div>
         <MobileBottomNav />
       </div>

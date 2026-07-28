@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/workspaces";
 import { Badge } from "@/ui/badge";
 import { Card } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
 import { Label } from "@/ui/label";
 import {
   Select,
@@ -114,7 +115,7 @@ function AssumptionCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-sans text-sm text-ink">{assumption.statement}</p>
         {showStatusBadge ? (
-          <Badge variant="default" className={cn("shrink-0", style.text)}>
+          <Badge variant="default" className="shrink-0">
             {ASSUMPTION_STATUS_LABEL[assumption.status]}
           </Badge>
         ) : null}
@@ -216,7 +217,11 @@ export function AssumptionBoard({
           ))}
         </ul>
         {assumptions.length === 0 ? (
-          <p className="mt-4 font-sans text-sm text-ink-muted">No assumptions yet.</p>
+          <EmptyState
+            className="mt-4"
+            title="No assumptions yet"
+            description="Add assumptions from the Case action bar to track what must be true."
+          />
         ) : null}
       </section>
     );
@@ -261,7 +266,9 @@ export function AssumptionBoard({
                   </li>
                 ))}
                 {byColumn[col].length === 0 && (
-                  <p className="font-sans text-xs text-ink-muted">Empty</p>
+                  <p className="font-sans text-xs text-ink-muted">
+                    No {ASSUMPTION_STATUS_LABEL[col].toLowerCase()} assumptions
+                  </p>
                 )}
               </ul>
             </div>

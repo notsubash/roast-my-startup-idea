@@ -52,8 +52,12 @@ export function loadAdvancedSettings(): AdvancedSettings {
 
 export function saveAdvancedSettings(partial: Partial<AdvancedSettings>): AdvancedSettings {
   const next = normalizeAdvancedSettings({ ...loadAdvancedSettings(), ...partial });
-  localStorage.setItem(ADVANCED_SETTINGS_STORAGE_KEY, JSON.stringify(next));
-  // Drop legacy fold key so old "Judges first" prefs can't resurrect.
-  localStorage.removeItem(LEGACY_FOLD_STORAGE_KEY);
+  try {
+    localStorage.setItem(ADVANCED_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    // Drop legacy fold key so old "Judges first" prefs can't resurrect.
+    localStorage.removeItem(LEGACY_FOLD_STORAGE_KEY);
+  } catch {
+    throw new Error("Could not save settings in this browser");
+  }
   return next;
 }

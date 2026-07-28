@@ -56,7 +56,7 @@ Legend: **Y** required and shipped 路 **P** partial 路 **N** missing / Phase 3鈥
 ### Badge (`badge.tsx`)
 
 - Variants: `default` | `pass` | `fail` | `conditional` | `heat` (accent tint).
-- Non-interactive. Always pair semantic color with readable text (A-06).
+- Non-interactive. Semantic variants use **ink text** on tinted fills (A-06 + AA on 12px type). Color lives in border/tint, not alone.
 
 ### Dialog (`dialog.tsx`)
 
@@ -73,6 +73,17 @@ Legend: **Y** required and shipped 路 **P** partial 路 **N** missing / Phase 3鈥
 ### EmptyState (`empty-state.tsx`)
 
 - Props: `title`, `description?`, `action?`. Copy must teach the next action in product vocabulary (Case / proof / review).
+
+### ErrorState (`error-state.tsx`)
+
+- Props: `title`, `description?`, `action?`. `role="alert"`. Use for full-region load/query failures with an explicit Retry (or equivalent recovery) action.
+- **Do:** Prefer ErrorState over bare `role="alert"` paragraphs on list/page shells.
+- **Don鈥檛:** Use for mutation toasts or field validation (those stay inline / Sonner).
+
+### OfflineBanner (`components/offline-banner.tsx`)
+
+- Shell-level `navigator.onLine` signal. Honest copy + Retry (reload) + Dismiss. No write queue in Phase 4.
+- Hook: `hooks/use-online-status.ts`.
 
 ### MoreMenu (`more-menu.tsx`)
 

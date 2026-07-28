@@ -19,6 +19,8 @@ import { useRunStream } from "@/lib/sse/use-run-stream";
 import type { LensUniquenessAssessment } from "@/lib/lens/lens-quality";
 import type { RunState, RunStatus, Verdict, AppealResult } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
+import { Button } from "@/ui/button";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 import { DebateConsequenceBlock } from "./debate-consequence-block";
@@ -644,17 +646,23 @@ export function RunSheet({
       statusQuery.error instanceof ApiError && statusQuery.error.status === 404;
     return (
       <EditorialContainer className="py-6 md:py-8">
-        <div className="text-center">
-          <h1 className="font-sans text-section font-semibold text-ink">
-            {notFound ? "Run not found" : "Could not load run"}
-          </h1>
-          <p className="mt-4 font-sans text-ink-muted">
-            {notFound ? RUN_PAGE_COPY.reviewNotFound : "Check your connection and try refreshing."}
-          </p>
-          <Link href="/workspaces/new" className={cn("mt-8 inline-flex", heatCtaClass)}>
-            {RUN_PAGE_COPY.submitIdea}
-          </Link>
-        </div>
+        <ErrorState
+          title={notFound ? "Run not found" : "Could not load run"}
+          description={
+            notFound ? RUN_PAGE_COPY.reviewNotFound : "Check your connection and try refreshing."
+          }
+          action={
+            notFound ? (
+              <Link href="/workspaces/new" className={cn("inline-flex", heatCtaClass)}>
+                {RUN_PAGE_COPY.submitIdea}
+              </Link>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => void statusQuery.refetch()}>
+                Retry
+              </Button>
+            )
+          }
+        />
       </EditorialContainer>
     );
   }

@@ -82,6 +82,7 @@ import {
   SelectValue,
 } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
+import { ErrorState } from "@/ui/error-state";
 import { Slider } from "@/ui/slider";
 import { Switch } from "@/ui/switch";
 import { Textarea } from "@/ui/textarea";
@@ -340,7 +341,14 @@ function DevGalleryContent() {
         <Badge variant="heat">Heat</Badge>
         <Badge variant="pass">Pass — 3 judges</Badge>
 
-        <Skeleton className="h-24 w-full max-w-sm" />
+        <Skeleton className="h-24 w-full max-w-sm" data-testid="dev-skeleton" />
+
+        <ErrorState
+          className="w-full max-w-sm"
+          title="Could not load"
+          description="Example ErrorState for the gallery."
+          action={<Button type="button" variant="outline">Retry</Button>}
+        />
 
         <Dialog>
           <DialogTrigger asChild>

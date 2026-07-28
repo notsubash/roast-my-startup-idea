@@ -21,6 +21,7 @@ import {
 import { WorkspaceActionBar } from "@/features/workspace/workspace-action-bar";
 import { useWorkspaceOverviewMutations } from "@/features/workspace/use-workspace-overview-mutations";
 import { Button } from "@/ui/button";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 import { AssumptionBoard } from "./assumption-board";
@@ -160,12 +161,15 @@ export function ValidationView({ workspaceId }: { workspaceId: string }) {
   if (isError || !data) {
     return (
       <ValidationPageChrome>
-        <p className="font-sans text-body text-fail" role="alert">
-          Could not load validation data.
-        </p>
-        <Button type="button" variant="outline" className="mt-3" onClick={() => void refetch()}>
-          Retry
-        </Button>
+        <ErrorState
+          title="Could not load Case data"
+          description="Check your connection and try again."
+          action={
+            <Button type="button" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          }
+        />
       </ValidationPageChrome>
     );
   }

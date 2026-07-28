@@ -11,6 +11,7 @@ import { EMPTY_COPY } from "@/features/run/run-page-copy";
 import type { Evidence } from "@/lib/api/workspaces";
 import { Badge } from "@/ui/badge";
 import { Card } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
 
 export function EvidenceLog({ evidence }: { evidence: Evidence[] }) {
   return (
@@ -18,6 +19,13 @@ export function EvidenceLog({ evidence }: { evidence: Evidence[] }) {
       <h2 id="evidence-heading" className="font-sans text-section font-semibold text-ink">
         Evidence log
       </h2>
+      {evidence.length === 0 ? (
+        <EmptyState
+          className="mt-3"
+          title="No evidence yet"
+          description={EMPTY_COPY.evidence}
+        />
+      ) : (
       <ul className="mt-3 space-y-2">
         {evidence.map((item) => {
           const parsedCompetitor = isCompetitorEvidenceType(item.type)
@@ -53,10 +61,8 @@ export function EvidenceLog({ evidence }: { evidence: Evidence[] }) {
             </li>
           );
         })}
-        {evidence.length === 0 && (
-          <p className="font-sans text-body text-ink-muted">{EMPTY_COPY.evidence}</p>
-        )}
       </ul>
+      )}
     </section>
   );
 }

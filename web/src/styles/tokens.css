@@ -9,7 +9,7 @@
   --card: #ffffff;
   --ink: #0a0a0b;
   --ink-muted: #3f3f46;
-  --ink-subtle: #71717a;
+  --ink-subtle: #52525b;
   --on-ink: #ffffff; /* label/icon on ink primary fills */
   /* Button-only hover/press — do not reuse ink-muted (too close to ink for affordance) */
   --ink-hover: #27272a;

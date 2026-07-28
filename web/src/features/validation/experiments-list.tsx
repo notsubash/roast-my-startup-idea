@@ -8,6 +8,7 @@ import { EMPTY_COPY } from "@/features/run/run-page-copy";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
 import { Label } from "@/ui/label";
 import {
   Select,
@@ -149,6 +150,13 @@ export function ExperimentsList({
           </div>
         </Card>
       )}
+      {experiments.length === 0 ? (
+        <EmptyState
+          className="mt-3"
+          title="No experiments yet"
+          description={EMPTY_COPY.experiments}
+        />
+      ) : (
       <ul className="mt-3 space-y-3">
         {experiments.map((experiment) => (
           <li key={experiment.id} id={`experiment-${experiment.id}`} className="scroll-mt-6">
@@ -230,10 +238,8 @@ export function ExperimentsList({
             </Card>
           </li>
         ))}
-        {experiments.length === 0 && (
-          <p className="font-sans text-body text-ink-muted">{EMPTY_COPY.experiments}</p>
-        )}
       </ul>
+      )}
     </section>
   );
 }

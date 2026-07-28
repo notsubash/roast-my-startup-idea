@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import { SETTINGS_COPY } from "@/features/run/run-page-copy";
 import {
@@ -74,8 +75,12 @@ export function AdvancedSettingsPanel() {
   );
 
   const patch = (partial: Partial<AdvancedSettings>) => {
-    snapshot = saveAdvancedSettings(partial);
-    window.dispatchEvent(new Event(SETTINGS_CHANGED));
+    try {
+      snapshot = saveAdvancedSettings(partial);
+      window.dispatchEvent(new Event(SETTINGS_CHANGED));
+    } catch {
+      toast.error("Could not save settings in this browser");
+    }
   };
 
   return (

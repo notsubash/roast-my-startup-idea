@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui/dialog";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 const LEVEL_LABEL: Record<string, string> = {
@@ -87,12 +88,15 @@ export function ReadinessGateModal({
             <Skeleton className="h-4 w-2/3" />
           </div>
         ) : readinessError ? (
-          <div className="space-y-3" role="alert">
-            <p className="font-sans text-sm text-fail">Could not load readiness checks.</p>
-            <Button type="button" variant="outline" size="sm" onClick={onRetryReadiness}>
-              Try again
-            </Button>
-          </div>
+          <ErrorState
+            title="Could not load readiness checks"
+            description="Check your connection and try again."
+            action={
+              <Button type="button" variant="outline" onClick={onRetryReadiness}>
+                Retry
+              </Button>
+            }
+          />
         ) : readiness ? (
           <div className="space-y-4">
             <p className="font-sans text-sm font-semibold text-ink">

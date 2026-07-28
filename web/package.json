@@ -35,9 +35,12 @@
     "test:ux-polish": "node scripts/test-ux-polish.mjs",
     "test:token-lint": "node scripts/test-token-lint.mjs",
     "test:copy-lint": "node scripts/test-copy-lint.mjs",
-    "test:unit": "npm run test:reducer && npm run test:coaching && npm run test:synthesis && npm run test:structured && npm run test:format && npm run test:fold && npm run test:settings && npm run test:judge-proof && npm run test:lens && npm run test:lineage && npm run test:derive-primary && npm run test:verdict-next && npm run test:confidence && npm run test:experiment && npm run test:debate-consequence && npm run test:version-diff && npm run test:latest-improvement && npm run test:contribution-graph && npm run test:create-workbench && npm run test:idea-run-index && npm run test:ux-polish && npm run test:token-lint && npm run test:copy-lint",
+    "test:state-lint": "node scripts/test-state-lint.mjs",
+    "test:unit": "npm run test:reducer && npm run test:coaching && npm run test:synthesis && npm run test:structured && npm run test:format && npm run test:fold && npm run test:settings && npm run test:judge-proof && npm run test:lens && npm run test:lineage && npm run test:derive-primary && npm run test:verdict-next && npm run test:confidence && npm run test:experiment && npm run test:debate-consequence && npm run test:version-diff && npm run test:latest-improvement && npm run test:contribution-graph && npm run test:create-workbench && npm run test:idea-run-index && npm run test:ux-polish && npm run test:token-lint && npm run test:copy-lint && npm run test:state-lint",
     "test:e2e": "playwright install chromium && playwright test",
     "test:e2e:core": "playwright install chromium && playwright test --grep @core",
+    "test:visual": "playwright install chromium && playwright test --grep @visual",
+    "test:a11y": "playwright install chromium && playwright test --grep @a11y",
     "test:e2e:ui": "playwright install chromium && playwright test --ui",
     "test:e2e:headed": "playwright install chromium && playwright test --headed",
     "test:e2e:real-llm": "node e2e/run-real-llm.mjs"
@@ -66,6 +69,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",

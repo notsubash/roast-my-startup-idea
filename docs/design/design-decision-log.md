@@ -77,3 +77,22 @@ Locked decisions for the Gavel UI/UX program. Append-only; supersede with a new 
 - **Decision:** Phase 3 closed (2026-07-28). Surface CTA hierarchy, Case-local allowlist, Create/Pitch Save labels, Reviews handoff demotion, History empty CTA, and `/dev` Layer 2 gaps (WorkspaceNav, WorkspaceActionBar, ValidationActionBar, VersionComparison) are landed.
 - **Report:** `docs/design/phase-3-copy-consistency-report.md`
 - **Next:** Phase 4 resilience, accessibility, and verification hardening (`docs/ui-ux-master-plan.md`).
+
+## 2026-07-28 — Phase 4 resilience and verification
+
+### D-014 Offline = banner + retry
+- **Decision:** Shell `OfflineBanner` uses `navigator.onLine` with honest copy, Reload retry, and Dismiss. No write queue / service worker in Phase 4.
+- **Why:** Founders need clear unavailability, not sync architecture. SSE reconnect remains the run-stream recovery path.
+
+### D-015 ErrorState shell
+- **Decision:** Full-region load/query failures use `ErrorState` (`role="alert"` + Retry). Mutation failures stay on Sonner; field validation stays inline.
+- **Gate:** `npm run test:state-lint` fails ad-hoc full-page fail alerts that bypass ErrorState.
+
+### D-016 Visual + a11y CI lane
+- **Decision:** Playwright `toHaveScreenshot` on `/dev` state panels (`@visual`); axe WCAG tags on Ideas/Case/Run (`@a11y`); named `@core` product-loop spec. PR grep includes `@(core|a11y|visual)`.
+- **Why:** Catch regressions before merge without Chromatic/Percy SaaS.
+
+### D-017 Phase 4 exit
+- **Decision:** Phase 4 closed (2026-07-28).
+- **Reports:** `docs/design/phase-4-resilience-report.md`, `docs/design/accessibility-compliance-pass.md`, `docs/design/accessibility-and-inclusion-matrix.md`
+- **Next:** Phase 5 governance and handoff freeze.

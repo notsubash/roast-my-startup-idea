@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { ErrorState } from "@/ui/error-state";
 import { Label } from "@/ui/label";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -331,9 +332,22 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
 
   if (workspaceQuery.isError || !currentVersion) {
     return (
-      <p className="font-sans text-body text-fail" role="alert">
-        Worksheet unavailable.
-      </p>
+      <ErrorState
+        title="Worksheet unavailable"
+        description="Could not load this pitch. Check your connection and try again."
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void workspaceQuery.refetch();
+              void versionsQuery.refetch();
+            }}
+          >
+            Retry
+          </Button>
+        }
+      />
     );
   }
 

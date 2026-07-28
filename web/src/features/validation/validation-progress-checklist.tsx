@@ -2,7 +2,9 @@
 
 import type { ValidationOverview } from "@/lib/api/workspaces";
 import { Badge } from "@/ui/badge";
+import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 export function ValidationProgressChecklist({
@@ -33,18 +35,16 @@ export function ValidationProgressChecklist({
         <h2 id="checklist-heading" className="font-sans text-section font-semibold text-ink">
           Validation progress
         </h2>
-        <Card className="mt-3 p-5">
-          <p className="font-sans text-body text-fail" role="alert">
-            Could not load validation progress.
-          </p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-3 font-sans text-sm font-semibold text-cta hover:underline"
-          >
-            Retry
-          </button>
-        </Card>
+        <ErrorState
+          className="mt-3"
+          title="Could not load validation progress"
+          description="Check your connection and try again."
+          action={
+            <Button type="button" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
+          }
+        />
       </section>
     );
   }

@@ -12,6 +12,7 @@ import { deriveStartupWorkspace } from "@/lib/lineage/workspace";
 import { HISTORY_COPY, EMPTY_COPY } from "@/features/run/run-page-copy";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 import { WorkspaceHistoryRow } from "./workspace-history-row";
@@ -55,17 +56,19 @@ export function RunHistoryList() {
         {query.isLoading && <HistorySkeleton />}
 
         {query.isError && (
-          <div className="surface-flat space-y-3 p-6" role="alert">
-            <p className="font-sans text-body font-semibold text-ink">Could not load workspaces</p>
-            <p className="font-sans text-meta text-ink-muted">
-              {query.error instanceof ApiError
+          <ErrorState
+            title="Could not load workspaces"
+            description={
+              query.error instanceof ApiError
                 ? "The API returned an error. Try refreshing."
-                : "Check your connection and try again."}
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
-              Try again
-            </Button>
-          </div>
+                : "Check your connection and try again."
+            }
+            action={
+              <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+                Retry
+              </Button>
+            }
+          />
         )}
 
         {query.isSuccess && query.data.runs.length === 0 && (
