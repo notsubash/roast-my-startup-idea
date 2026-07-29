@@ -175,7 +175,7 @@ def run_debate_in_container(
         elif isinstance(event, DebateSynthesisPublished):
             thinking_placeholder.empty()
 
-        elif isinstance(event, (RevoteStarted, RevoteJudgeCompleted)):
+        elif isinstance(event, RevoteStarted | RevoteJudgeCompleted):
             thinking_placeholder.empty()
             if status is not None:
                 _write_revote_progress(status, event)
@@ -291,7 +291,7 @@ def run_deterministic_pipeline_in_ui(
             thinking_placeholder.empty()
             continue
 
-        if isinstance(event, (RevoteStarted, RevoteJudgeCompleted)):
+        if isinstance(event, RevoteStarted | RevoteJudgeCompleted):
             thinking_placeholder.empty()
             _write_revote_progress(status, event)
             continue

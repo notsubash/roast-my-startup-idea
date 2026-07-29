@@ -71,7 +71,7 @@ def _verdict_summary_from_panel(panel: dict) -> VerdictSummary | None:
         if label in counts:
             counts[label] += 1
         score = item.get("score")
-        if isinstance(score, (int, float)):
+        if isinstance(score, int | float):
             scores.append(float(score))
     if not any(counts.values()):
         return None

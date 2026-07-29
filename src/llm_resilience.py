@@ -26,7 +26,7 @@ T = TypeVar("T")
 
 
 def is_transient_llm_error(exc: BaseException) -> bool:
-    if isinstance(exc, (ConnectionError, TimeoutError)):
+    if isinstance(exc, ConnectionError | TimeoutError):
         return True
     seen: set[int] = set()
     current: BaseException | None = exc

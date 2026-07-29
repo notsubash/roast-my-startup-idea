@@ -132,7 +132,7 @@ class RecommendedExperiment(BaseModel):
     def coerce_effort(cls, value):
         if isinstance(value, bool):
             return value
-        if isinstance(value, (int, float)):
+        if isinstance(value, int | float):
             return max(15, min(2880, int(round(value))))
         if isinstance(value, str) and value.strip().isdigit():
             return max(15, min(2880, int(value.strip())))
