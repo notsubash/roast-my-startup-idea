@@ -13,17 +13,17 @@ const STAMP_CONFIG: Record<
 > = {
   PASS: {
     Icon: CheckCircle,
-    className: "border-rule-soft bg-paper-2 text-pass",
+    className: "border-pass/40 bg-paper-2 text-ink",
     label: "PASS",
   },
   FAIL: {
     Icon: AlertTriangle,
-    className: "border-rule-soft bg-paper-2 text-fail",
+    className: "border-fail/40 bg-paper-2 text-ink",
     label: "FAIL",
   },
   CONDITIONAL: {
     Icon: HelpCircle,
-    className: "border-rule-soft bg-paper-2 text-conditional",
+    className: "border-conditional/40 bg-paper-2 text-ink",
     label: "CONDITIONAL",
   },
 };

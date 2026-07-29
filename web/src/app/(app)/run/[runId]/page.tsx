@@ -6,28 +6,40 @@ import { Skeleton } from "@/ui/skeleton";
 
 type RunPageProps = {
   params: Promise<{ runId: string }>;
-  searchParams: Promise<{ fold?: string }>;
 };
 
 function RunSheetFallback() {
   return (
-    <EditorialContainer className={"py-6 md:py-8"}>
+    <EditorialContainer className="py-6 md:py-8">
       <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-12 w-full max-w-xl" />
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-10 w-full max-w-xl" />
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-9 w-24" />
+          <Skeleton className="h-9 w-24" />
+          <Skeleton className="h-9 w-28" />
+        </div>
+        <Skeleton className="h-28 w-full" />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full" />
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </div>
       </div>
     </EditorialContainer>
   );
 }
 
-export default async function RunPage({ params, searchParams }: RunPageProps) {
+export default async function RunPage({ params }: RunPageProps) {
   const { runId } = await params;
-  const { fold } = await searchParams;
 
   return (
     <Suspense fallback={<RunSheetFallback />}>
-      <RunSheet runId={runId} initialFold={fold} />
+      <RunSheet runId={runId} />
     </Suspense>
   );
 }

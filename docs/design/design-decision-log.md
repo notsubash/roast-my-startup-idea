@@ -122,3 +122,9 @@ Locked decisions for the Gavel UI/UX program. Append-only; supersede with a new 
 ### D-023 Phase 5a scope vs 5b
 - **Decision:** Phase 5a = this IA + craft pass. Phase 5b = governance / handoff freeze from the master plan.
 - **Next:** Phase 5b after 5a lands.
+
+### D-024 Review decision dashboard
+- **Decision:** `/run/[runId]` uses one canonical decision-dashboard hierarchy across all run states.
+- **Why:** Founders need decision, reason, consensus, blocker, and next proof step before detailed judge reasoning.
+- **Retired:** `panel-first` / `iterate-first` fold variants and `?fold=` maintainer override.
+- **Preserved:** Case owns unfinished proof; one primary CTA; progressive judge and transcript disclosure.

@@ -24,7 +24,7 @@ test.describe("product loop", { tag: "@core" }, () => {
 
     await waitForRunTerminalState(page, "completed");
 
-    const continueBtn = page.getByRole("button", { name: "Continue on Case" });
+    const continueBtn = page.getByRole("button", { name: "Open on Case" });
     await expect(continueBtn).toBeVisible({ timeout: 30_000 });
     await continueBtn.click();
 

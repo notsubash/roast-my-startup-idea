@@ -1,6 +1,5 @@
 /// <reference types="node" />
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 import {
@@ -14,7 +13,8 @@ import {
   resolvePython,
 } from "./e2e/env";
 
-const webDir = path.dirname(fileURLToPath(import.meta.url));
+// Playwright loads this config as CJS on Windows; prefer __dirname over import.meta.
+const webDir = path.resolve(__dirname);
 const python = resolvePython();
 const isCi = !!process.env.CI;
 
@@ -28,7 +28,11 @@ export default defineConfig({
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
   timeout: E2E_REAL_LLM ? 300_000 : 60_000,
-  grep: E2E_REAL_LLM ? /@real-llm/ : E2E_CI_TIER === "pr" ? /@(core|a11y|visual)/ : undefined,
+  grep: E2E_REAL_LLM
+    ? /@real-llm/
+    : E2E_CI_TIER === "pr"
+      ? /@(core|a11y|visual)/
+      : undefined,
   grepInvert: E2E_REAL_LLM ? undefined : /@real-llm/,
   reporter: isCi
     ? [

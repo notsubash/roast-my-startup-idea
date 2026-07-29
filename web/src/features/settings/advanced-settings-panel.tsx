@@ -183,9 +183,7 @@ export function AdvancedSettingsPanel() {
       </SettingsSection>
 
       <p className="font-sans text-xs text-ink-subtle">
-        Run layout is workflow-first. Maintainer overrides:{" "}
-        <span className="font-mono">?fold=a</span> (judges first) or{" "}
-        <span className="font-mono">?fold=b</span> (workflow first) on a run URL;{" "}
+        Run layout uses one decision-dashboard hierarchy. Maintainer override:{" "}
         <span className="font-mono">?debug=1</span> for the lens-quality badge.
       </p>
     </div>

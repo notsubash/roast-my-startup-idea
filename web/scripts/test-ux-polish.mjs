@@ -195,6 +195,17 @@ assert.ok(
   verdictCard.indexOf("highest_priority") < verdictCard.indexOf("top_risks[0]"),
   "shortWhy should prefer highest_priority over top_risks",
 );
+assert.doesNotMatch(verdictCard, /RECOMMENDATION_SURFACE/);
+assert.match(verdictCard, /RecommendationStamp/);
+assert.match(verdictCard, /border-l-\[6px\] bg-card/);
+
+const workflowBrief = read("src/features/run/workflow-brief.tsx");
+assert.match(workflowBrief, /blockerPanelCopy/);
+assert.doesNotMatch(
+  workflowBrief,
+  /falsifiable concern the panel will not move past/,
+  "generic why-it-matters filler should not restate the hero",
+);
 
 // One primary label set — screens reuse these strings, not roast/refine duals.
 for (const label of PRIMARY_CTA_LABELS) {

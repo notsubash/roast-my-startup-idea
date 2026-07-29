@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { Button } from "@/ui/button";
@@ -13,9 +13,12 @@ export function OfflineBanner() {
   const online = useOnlineStatus();
   const [dismissed, setDismissed] = useState(false);
 
-  useEffect(() => {
+  // Reset dismiss when connectivity returns (adjust during render, not in an effect).
+  const [seenOnline, setSeenOnline] = useState(online);
+  if (online !== seenOnline) {
+    setSeenOnline(online);
     if (online) setDismissed(false);
-  }, [online]);
+  }
 
   if (online || dismissed) return null;
 
@@ -25,7 +28,7 @@ export function OfflineBanner() {
       aria-live="polite"
       className="border-b border-rule-soft bg-paper-2 px-4 py-3"
     >
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
         <p className="font-sans text-sm text-ink">
           You are offline. Some actions will not work until the connection returns.
         </p>
@@ -38,7 +41,12 @@ export function OfflineBanner() {
           >
             Retry
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setDismissed(true)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setDismissed(true)}
+          >
             Dismiss
           </Button>
         </div>

@@ -219,7 +219,8 @@ export function AppContentPane({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-4xl px-4 md:px-8",
+        // Decision dashboard (5 scorecards + 2-col evidence) needs room past reading measure.
+        "mx-auto w-full max-w-7xl px-4 md:px-8",
         "pb-20 md:pb-0",
         className,
       )}

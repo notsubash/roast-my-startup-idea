@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Sparkles } from "lucide-react";
 
 import type { Verdict } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
@@ -13,18 +13,120 @@ import {
 import { assessVerdictOutputQuality } from "./verdict-quality";
 import { parseSynthesis } from "./synthesis-format";
 import { SynthesisBlock } from "./synthesis-block";
+import { RUN_PAGE_COPY } from "./run-page-copy";
 
-const RECOMMENDATION_LABEL: Record<StructuredSynthesis["overall_recommendation"], string> = {
+const RECOMMENDATION_LABEL: Record<
+  StructuredSynthesis["overall_recommendation"],
+  string
+> = {
   GO: "Go",
   ITERATE: "Iterate",
   "NO-GO": "No-go",
 };
 
-const RECOMMENDATION_CLASS: Record<StructuredSynthesis["overall_recommendation"], string> = {
+const RECOMMENDATION_CLASS: Record<
+  StructuredSynthesis["overall_recommendation"],
+  string
+> = {
   GO: "text-pass",
   ITERATE: "text-conditional",
   "NO-GO": "text-fail",
 };
+
+const RECOMMENDATION_BORDER: Record<
+  StructuredSynthesis["overall_recommendation"],
+  string
+> = {
+  GO: "border-l-pass",
+  ITERATE: "border-l-conditional",
+  "NO-GO": "border-l-fail",
+};
+
+const RECOMMENDATION_METER: Record<
+  StructuredSynthesis["overall_recommendation"],
+  string
+> = {
+  GO: "bg-pass",
+  ITERATE: "bg-conditional",
+  "NO-GO": "bg-fail",
+};
+
+const RECOMMENDATION_RING: Record<
+  StructuredSynthesis["overall_recommendation"],
+  string
+> = {
+  GO: "border-pass text-pass",
+  ITERATE: "border-conditional text-conditional",
+  "NO-GO": "border-fail text-fail",
+};
+
+const CONFIDENCE_FILL: Record<StructuredSynthesis["confidence"], number> = {
+  LOW: 33,
+  MEDIUM: 66,
+  HIGH: 90,
+};
+
+function RecommendationStamp({
+  recommendation,
+}: {
+  recommendation: StructuredSynthesis["overall_recommendation"];
+}) {
+  return (
+    <div
+      className={cn(
+        "flex size-14 shrink-0 items-center justify-center rounded-full border-2 bg-card md:size-16",
+        RECOMMENDATION_RING[recommendation],
+      )}
+      aria-hidden
+    >
+      {recommendation === "GO" ? (
+        <svg viewBox="0 0 32 32" className="size-7 md:size-8" fill="none">
+          <path
+            d="M8 16.5 13.2 21.5 24 10.5"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : recommendation === "ITERATE" ? (
+        <svg viewBox="0 0 32 32" className="size-7 md:size-8" fill="none">
+          <path
+            d="M9 11.5h9.5a5.5 5.5 0 0 1 0 11H14"
+            stroke="currentColor"
+            strokeWidth="2.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12.5 8.5 9 11.5l3.5 3"
+            stroke="currentColor"
+            strokeWidth="2.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M23 20.5H13.5a5.5 5.5 0 0 1 0-11H18"
+            stroke="currentColor"
+            strokeWidth="2.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity="0.45"
+          />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 32 32" className="size-7 md:size-8" fill="none">
+          <path
+            d="M10.5 10.5 21.5 21.5M21.5 10.5 10.5 21.5"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
 
 export function VerdictCard({
   synthesisProse,
@@ -60,88 +162,144 @@ export function VerdictCard({
       );
     }
     return (
-      <div className={cn("space-y-4", className)}>
+      <section className={cn("space-y-4", className)} aria-label="Review decision">
         {quality.lowConfidence && (
           <LowConfidenceBanner reasons={quality.reasons} proseFallback />
         )}
         <SynthesisBlock content={synthesisProse} variant="debate" />
-      </div>
+      </section>
     );
   }
 
-  const detailRisks = structured.top_risks.length > 0;
+  const hasStrengths = structured.top_strengths.length > 0;
+  const hasRisks = structured.top_risks.length > 0;
   const why = shortWhy(structured);
+  const showRationale = hasStrengths || hasRisks;
 
   return (
-    <article
-      className={cn(
-        "surface-flat overflow-hidden ring-1 ring-cta/15",
-        className,
-      )}
-      aria-labelledby="decision-verdict-heading"
+    <section
+      className={cn("surface-flat overflow-hidden", className)}
+      aria-label="Review decision"
     >
       {quality.lowConfidence && <LowConfidenceBanner reasons={quality.reasons} />}
 
-      <header className="border-b border-rule-soft border-l-[6px] border-l-cta bg-paper-2 px-5 py-5">
-        <p className="font-sans text-meta font-semibold uppercase tracking-widest text-ink-muted">
-          Recommendation
-        </p>
-        <h3
-          id="decision-verdict-heading"
-          className={cn(
-            "mt-2 font-sans text-section font-semibold md:text-3xl",
-            RECOMMENDATION_CLASS[structured.overall_recommendation],
+      <header
+        className={cn(
+          "grid gap-5 border-b border-rule-soft border-l-[6px] bg-card px-5 py-5 md:grid-cols-[0.85fr_1.15fr] md:px-6 md:py-6",
+          RECOMMENDATION_BORDER[structured.overall_recommendation],
+        )}
+      >
+        <div className="flex items-start gap-4">
+          <RecommendationStamp recommendation={structured.overall_recommendation} />
+          <div className="min-w-0">
+            <p className="font-sans text-meta font-semibold uppercase tracking-widest text-ink-muted">
+              Recommendation
+            </p>
+            <h3
+              id="decision-verdict-heading"
+              className={cn(
+                "mt-2 font-sans text-section font-semibold md:text-3xl",
+                RECOMMENDATION_CLASS[structured.overall_recommendation],
+              )}
+            >
+              {RECOMMENDATION_LABEL[structured.overall_recommendation]}
+            </h3>
+            <div className="mt-3">
+              <p className="font-sans text-meta font-semibold uppercase tracking-wide text-ink-muted">
+                {structured.confidence} confidence
+              </p>
+              <div
+                className="mt-1.5 h-1.5 w-full max-w-[10rem] overflow-hidden rounded-full bg-rule-soft"
+                role="meter"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={CONFIDENCE_FILL[structured.confidence]}
+                aria-label={`${structured.confidence} confidence`}
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    RECOMMENDATION_METER[structured.overall_recommendation],
+                  )}
+                  style={{ width: `${CONFIDENCE_FILL[structured.confidence]}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p className="font-sans text-meta font-semibold uppercase tracking-widest text-ink-muted">
+            {RUN_PAGE_COPY.coreReason}
+          </p>
+          {why ? (
+            <p className="mt-2 font-sans text-sm font-medium leading-relaxed text-ink md:text-base">
+              {why}
+            </p>
+          ) : (
+            <p className="mt-2 font-sans text-sm text-ink-muted">
+              Open strengths and risks for the panel&apos;s fuller read.
+            </p>
           )}
-        >
-          {RECOMMENDATION_LABEL[structured.overall_recommendation]}
-        </h3>
-        <p className="mt-2 font-sans text-meta text-ink-muted">
-          {structured.confidence} confidence
-        </p>
-        {/* Phase 5: short why above the fold; full rationale stays collapsed */}
-        {why ? (
-          <p className="mt-4 max-w-prose font-sans text-sm leading-relaxed text-ink">{why}</p>
-        ) : null}
+        </div>
       </header>
 
-      <details className="group px-5 py-4">
-        <summary className="cursor-pointer list-none font-sans text-sm font-semibold text-ink underline decoration-rule-soft underline-offset-4 marker:content-none group-open:mb-4">
-          Full rationale
-        </summary>
-        <div className="space-y-5 border-t border-rule-soft pt-3">
-          {structured.top_strengths.length > 0 && (
-            <section>
-              <h4 className="font-sans text-lg font-semibold text-ink">Strengths</h4>
-              <ul className="mt-2 space-y-2 border-l-2 border-rule-soft pl-4">
-                {structured.top_strengths.map((item, index) => (
-                  <li key={index} className="font-sans text-sm leading-relaxed text-ink-muted">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {detailRisks && (
-            <section>
-              <h4 className="font-sans text-lg font-semibold text-ink">Top risks</h4>
-              <ul className="mt-2 space-y-2 border-l-2 border-rule-soft pl-4">
-                {structured.top_risks.map((item, index) => (
-                  <li key={index} className="font-sans text-sm leading-relaxed text-ink-muted">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section>
-            <h4 className="font-sans text-lg font-semibold text-ink">Biggest disagreement</h4>
-            <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">
-              {structured.biggest_disagreement}
-            </p>
-          </section>
-        </div>
-      </details>
-    </article>
+      {showRationale ? (
+        <details className="group px-5 py-4">
+          <summary className="cursor-pointer list-none font-sans text-sm font-semibold text-ink underline decoration-rule-soft underline-offset-4 marker:content-none group-open:mb-4">
+            {RUN_PAGE_COPY.rationaleToggle}
+          </summary>
+          <div className="grid gap-3 border-t border-rule-soft pt-4 sm:grid-cols-2">
+            {hasStrengths ? (
+              <section
+                aria-label={RUN_PAGE_COPY.rationaleStrengths}
+                className="rounded-ui border border-judge-customer/30 bg-judge-customer/10 px-4 py-4"
+              >
+                <p className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-wide text-judge-customer">
+                  <Sparkles className="size-3.5" aria-hidden />
+                  {RUN_PAGE_COPY.rationaleStrengths}
+                </p>
+                <ul className="mt-3 space-y-2.5">
+                  {structured.top_strengths.map((item, index) => (
+                    <li
+                      key={index}
+                      className="font-sans text-sm leading-relaxed text-ink"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {hasRisks ? (
+              <section
+                aria-label={RUN_PAGE_COPY.rationaleRisks}
+                className="rounded-ui border border-conditional/40 bg-conditional/10 px-4 py-4"
+              >
+                <p className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-wide text-conditional">
+                  <AlertTriangle className="size-3.5" aria-hidden />
+                  {RUN_PAGE_COPY.rationaleRisks}
+                </p>
+                <ul className="mt-3 space-y-2.5">
+                  {structured.top_risks.map((item, index) => (
+                    <li
+                      key={index}
+                      className="font-sans text-sm leading-relaxed text-ink"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+          <p className="mt-3 font-sans text-xs text-ink-subtle">
+            Sharpest split after debate lives in{" "}
+            <span className="font-medium text-ink-muted">What the debate changed</span>{" "}
+            below.
+          </p>
+        </details>
+      ) : null}
+    </section>
   );
 }
 
@@ -167,7 +325,9 @@ function LowConfidenceBanner({
     <div className="flex items-start gap-3 border-b-2 border-conditional bg-paper-2 px-6 py-4">
       <AlertTriangle className="mt-0.5 size-5 shrink-0 text-conditional" aria-hidden />
       <div>
-        <p className="font-sans text-sm font-semibold text-ink">Low-confidence decision</p>
+        <p className="font-sans text-sm font-semibold text-ink">
+          Low-confidence decision
+        </p>
         <p className="mt-1 font-sans text-sm text-ink-muted">
           {proseFallback
             ? "Treat this synthesis as directional. "

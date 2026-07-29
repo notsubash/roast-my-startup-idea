@@ -9,14 +9,14 @@ import {
   revisePitchHref,
 } from "../src/features/run/resolve-verdict-next-action.ts";
 
-test("ITERATE + workspace → Continue on Case", () => {
+test("ITERATE + workspace → Open on Case", () => {
   const action = resolveVerdictNextAction({
     runId: "run-1",
     workspaceId: "ws-1",
     recommendation: "ITERATE",
   });
   assert.equal(action.kind, "open_case");
-  assert.equal(action.label, "Continue on Case");
+  assert.equal(action.label, "Open on Case");
   assert.equal(action.href, "/workspaces/ws-1/validation");
   assert.equal(action.useModal, undefined);
 });
@@ -32,16 +32,16 @@ test("ITERATE without workspace → Submit evidence modal fallback", () => {
   assert.equal(action.useModal, true);
 });
 
-test("GO / NO-GO → Revise pitch when workspace exists", () => {
+test("GO / NO-GO → Open on Case when workspace exists (revise is secondary)", () => {
   for (const recommendation of ["GO", "NO-GO"]) {
     const action = resolveVerdictNextAction({
       runId: "run-1",
       workspaceId: "ws-1",
       recommendation,
     });
-    assert.equal(action.kind, "revise_pitch");
-    assert.equal(action.label, "Revise pitch");
-    assert.equal(action.href, "/workspaces/ws-1/worksheet?revise=1");
+    assert.equal(action.kind, "open_case");
+    assert.equal(action.label, "Open on Case");
+    assert.equal(action.href, "/workspaces/ws-1/validation");
   }
 });
 
@@ -65,7 +65,7 @@ test("evidence submitted without workspace → View evidence result", () => {
   assert.equal(action.label, "View evidence result");
 });
 
-test("evidence submitted + ITERATE + workspace → still Continue on Case", () => {
+test("evidence submitted + ITERATE + workspace → still Open on Case", () => {
   const action = resolveVerdictNextAction({
     runId: "run-1",
     workspaceId: "ws-1",
@@ -73,7 +73,7 @@ test("evidence submitted + ITERATE + workspace → still Continue on Case", () =
     evidenceSubmitted: true,
   });
   assert.equal(action.kind, "open_case");
-  assert.equal(action.label, "Continue on Case");
+  assert.equal(action.label, "Open on Case");
   assert.equal(action.href, "/workspaces/ws-1/validation");
 });
 

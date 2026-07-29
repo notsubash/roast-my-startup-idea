@@ -67,21 +67,24 @@ export async function getRunStatus(
   return response.json() as Promise<RunStatusResponse>;
 }
 
-const TERMINAL_COPY: Record<RunStatus, RegExp> = {
-  completed: /Run complete/i,
-  failed: /Run failed/i,
-  cancelled: /Run cancelled/i,
-  created: /./,
-  running: /./,
+const TERMINAL_REGION: Record<
+  Extract<RunStatus, "completed" | "failed" | "cancelled">,
+  string
+> = {
+  completed: "Review decision",
+  failed: "Review failed",
+  cancelled: "Review cancelled",
 };
 
-/** Wait for a visible terminal banner on `/run/{runId}` (no arbitrary sleeps). */
+/** Wait for a visible terminal dashboard region on `/run/{runId}` (no arbitrary sleeps). */
 export async function waitForRunTerminalState(
   page: Page,
   expectedStatus: Extract<RunStatus, "completed" | "failed" | "cancelled">,
   timeoutMs = 60_000,
 ): Promise<void> {
-  await expect(page.getByText(TERMINAL_COPY[expectedStatus]).first()).toBeVisible({
+  await expect(
+    page.getByRole("region", { name: TERMINAL_REGION[expectedStatus] }),
+  ).toBeVisible({
     timeout: timeoutMs,
   });
 }
@@ -93,7 +96,9 @@ export async function waitForRunPhase(
   timeoutMs = 60_000,
 ): Promise<void> {
   const rail = page.getByRole("navigation", { name: "Run progress" });
-  await expect(rail.getByText(phaseLabel, { exact: true })).toBeVisible({ timeout: timeoutMs });
+  await expect(rail.getByText(phaseLabel, { exact: true })).toBeVisible({
+    timeout: timeoutMs,
+  });
 }
 
 /** Completed runs collapse judge cards into a closed <details> — open before asserting. */
@@ -101,7 +106,10 @@ export async function expandJudgeDetail(page: Page): Promise<void> {
   const judgeGroup = page.getByRole("group", { name: "Judge detail" });
   const vcArticle = page.getByRole("article", { name: /The VC/i });
   // After refresh, terminal status can paint before the judge fold mounts.
-  await judgeGroup.or(vcArticle).first().waitFor({ state: "attached", timeout: 30_000 });
+  await judgeGroup
+    .or(vcArticle)
+    .first()
+    .waitFor({ state: "attached", timeout: 30_000 });
   if ((await judgeGroup.count()) === 0) return;
   const summary = judgeGroup.locator(":scope > summary");
   if ((await summary.count()) === 0) return;
@@ -124,11 +132,15 @@ export async function expectStubJudgeVerdicts(
   timeoutMs = 30_000,
 ): Promise<void> {
   await expandJudgeDetail(page);
-  await expect(page.getByRole("article", { name: /The VC/i })).toBeVisible({ timeout: timeoutMs });
+  await expect(page.getByRole("article", { name: /The VC/i })).toBeVisible({
+    timeout: timeoutMs,
+  });
   await expect(page.getByRole("article", { name: /The Customer/i })).toBeVisible({
     timeout: timeoutMs,
   });
-  await expect(page.getByText(/CONDITIONAL/).first()).toBeVisible({ timeout: timeoutMs });
+  await expect(page.getByText(/CONDITIONAL/).first()).toBeVisible({
+    timeout: timeoutMs,
+  });
 }
 
 export type SseEvent = {
@@ -147,7 +159,9 @@ export async function fetchRunEvents(
     options.afterSequence != null && options.afterSequence >= 0
       ? { "Last-Event-ID": String(options.afterSequence) }
       : undefined;
-  const response = await request.get(`${E2E_API_URL}/api/runs/${runId}/events`, { headers });
+  const response = await request.get(`${E2E_API_URL}/api/runs/${runId}/events`, {
+    headers,
+  });
   expect(response.ok(), await response.text()).toBeTruthy();
   const body = await response.text();
   const events: SseEvent[] = [];

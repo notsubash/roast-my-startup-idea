@@ -27,8 +27,8 @@ colors:
   judge-vc: "#b45309"
   judge-engineer: "#0369a1"
   judge-pm: "#6d28d9"
-  judge-customer: "#15803d"
-  judge-competitor: "#b91c1c"
+  judge-customer: "#0f766e"
+  judge-competitor: "#9f1239"
   judge-moderator: "#0a0a0b"
 typography:
   body:
@@ -139,7 +139,7 @@ Cool zinc neutrals with ink-forward actions. Accent is a deep sky steel used spa
 
 ### Semantic
 - **Pass / Supported** (#15803d), **Fail / Contradicted** (#b91c1c), **Conditional** (#a16207), **Info / Testing** (#0369a1): Verdict and assumption lifecycle only.
-- **Judge lenses:** VC amber, Engineer blue, PM violet, Customer green, Competitor red, Moderator ink — identity chips only, never full-bleed backgrounds.
+- **Judge lenses:** VC amber, Engineer blue, PM violet, Customer teal, Competitor rose, Moderator ink — identity chips only, never full-bleed backgrounds. Competitor rose is deliberately distinct from fail crimson.
 
 ### Neutral
 - **Paper** (#f4f4f5): App ground (cool zinc-100).

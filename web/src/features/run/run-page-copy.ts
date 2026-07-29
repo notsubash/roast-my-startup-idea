@@ -5,7 +5,7 @@
  *   Idea → Case → Review → Verdict
  * Loop contract (docs/loop-contract.md): Case owns unfinished proof; Run routes there;
  * appeal is optional re-score. Primary buttons:
- *   Start review · Continue on Case · Revise pitch · Save · Cancel · Submit
+ *   Start review · Open on Case · Continue on Case · Revise pitch · Save · Cancel · Submit
  *   (+ Submit evidence only when no workspace, or as appeal modal / secondary)
  *
  * Prefer these tokens over ad-hoc strings. Deprecated roast/refine aliases stay
@@ -39,6 +39,18 @@ export const DIALOG_COPY = {
 export const RUN_PAGE_COPY = {
   reviewEyebrow: "Review",
   overallDecision: "Overall decision",
+  coreReason: "Core reason",
+  biggestBlocker: "Biggest blocker",
+  whyItMatters: "Why it matters",
+  whatWouldProveWrong: "What would prove it wrong",
+  nextProofStep: "Next proof step",
+  debateTimeline: "Debate timeline",
+  debateTimelineEmpty: "The debate timeline begins when the judges start arguing.",
+  debateTimelineSpeaking: "Speaking…",
+  restoringReview: "Restoring saved review",
+  reviewInProgress: "Review in progress",
+  reviewFailed: "Review failed",
+  judgeScores: "Judge scores",
   topProblems: "Top problems",
   highestPriority: "Highest priority",
   recommendedExperiment: "Recommended experiment",
@@ -46,12 +58,16 @@ export const RUN_PAGE_COPY = {
   experimentEffort: "Estimated effort",
   experimentQuestions: "Questions to answer",
   experimentHypothesis: "What you're testing",
+  experimentOutcome: "Outcome",
   todaysGoal: "Today's goal",
   continueOnCase: "Continue on Case",
+  /** Primary CTA on the Review next-proof card when a Case workspace exists. */
+  openOnCase: "Open on Case",
   continueOnCaseLead:
     "Do this week's proof on Case Validation. Asking judges to re-score is optional.",
   presentEvidence: "Present evidence",
-  presentEvidenceLead: "Completed your experiment? Share results to update this review.",
+  presentEvidenceLead:
+    "Completed your experiment? Share results to update this review.",
   /** Secondary: optional appeal re-score (not the experiment workbench). */
   presentEvidenceToJudges: "Present evidence to judges",
   /** @deprecated Prefer continueOnCase when workspace exists; submitEvidence only as no-workspace fallback */
@@ -60,9 +76,17 @@ export const RUN_PAGE_COPY = {
   evidenceStatusLoading: "Checking evidence status…",
   viewEvidenceResult: "View evidence result",
   judgePanel: "Judges",
+  judgePanelPostDebate: "Judges · post-debate verdicts",
+  judgeKeyTakeaway: "Key takeaway",
+  judgeProofToChange: "Proof needed to change score",
+  judgeReadReasoning: "Read full reasoning →",
   debateConsequence: "What the debate changed",
   debateConsequenceLead:
     "The sharpest split, score shifts after argument, and what still blocks a clear go.",
+  debateSharpestSplit: "Sharpest split",
+  debateAverageChange: "Average score change",
+  debateMostCommonShift: "Most common shift",
+  debateSeeScoreChanges: "See score changes →",
   debateDisagreement: "Point of disagreement",
   debateWhatMoved: "What moved",
   debateNoMovement: "No judge changed their score after hearing the full debate.",
@@ -72,8 +96,15 @@ export const RUN_PAGE_COPY = {
   judgeProofNeeded: "Proof needed",
   judgeRecommendedFix: "Fix",
   debateTranscript: "Debate transcript",
-  /** Completed-run secondary layer: quieter debate detail under the judge grid. */
+  viewFullTranscript: "View full transcript →",
+  /** Collapsed footer: transcript + related context (not a separate route). */
+  deepDive: "Deep dive",
+  deepDiveLead: "Full transcript, related reviews, sources, metrics",
+  /** @deprecated Prefer the always-visible debate stats strip */
   inspectDebate: "What the debate changed",
+  rationaleStrengths: "Strengths",
+  rationaleRisks: "Top risks",
+  rationaleToggle: "Strengths & risks",
   backToCase: "Back to Case",
   reviewComplete: "Review complete",
   reviewNotFound: "This review does not exist or the link is wrong.",
@@ -87,8 +118,10 @@ export const RUN_PAGE_COPY = {
   shareExportMenu: "Export…",
   phaseReviewing: "The panel is reviewing your idea",
   reviewCancelled: "You stopped this review before it finished.",
+  reviewCancelledRegion: "Review cancelled",
   stopReviewTitle: "Stop this review?",
-  stopReviewDescription: "The judges will halt between turns. You can always submit a new idea.",
+  stopReviewDescription:
+    "The judges will halt between turns. You can always submit a new idea.",
   contextSummary: "Related reviews, sources, metrics",
   latestImprovement: "Since last review",
   sseReconnecting: "Connection interrupted — reconnecting to the live review…",
@@ -98,7 +131,8 @@ export const RUN_PAGE_COPY = {
 
 export const HOME_COPY = {
   eyebrow: "Startup iteration review",
-  headline: "Five AI judges review your startup idea, debate it, and recommend your next step.",
+  headline:
+    "Five AI judges review your startup idea, debate it, and recommend your next step.",
   lead: "Submit your pitch. Watch five distinct critics score, challenge, and argue in real time.",
 } as const;
 
@@ -118,7 +152,8 @@ export const HISTORY_COPY = {
   description:
     "Each row is one idea in Gavel — versions, score, movement, and your open next action.",
   emptyTitle: "No reviews yet",
-  emptyDescription: "Start your first idea in Gavel — it shows up here when a review finishes.",
+  emptyDescription:
+    "Start your first idea in Gavel — it shows up here when a review finishes.",
   versionCount: (count: number) => `${count} ${count === 1 ? "version" : "versions"}`,
   currentScore: "Score",
   latestDelta: "Delta",
@@ -126,8 +161,7 @@ export const HISTORY_COPY = {
   nextActionOpenReview: "Open review",
   nextActionViewFailed: "View failed review",
   nextActionViewCancelled: "View cancelled review",
-  olderVersions: (count: number) =>
-    `${count} older version${count === 1 ? "" : "s"}`,
+  olderVersions: (count: number) => `${count} older version${count === 1 ? "" : "s"}`,
 } as const;
 
 export const VERSION_COPY = {
@@ -164,7 +198,8 @@ export const EVIDENCE_COPY = {
   autoTargetJudges: "Auto-selected judges",
   evidenceAsk: "Needs to hear:",
   attachmentsLabel: "Supporting notes",
-  attachmentsPlaceholder: "File uploads coming soon — paste links or summaries in the text field for now.",
+  attachmentsPlaceholder:
+    "File uploads coming soon — paste links or summaries in the text field for now.",
   evidenceLabel: "What happened?",
   evidencePlaceholder:
     "We completed two validation studies, signed LOIs with pilot customers, and filed a provisional patent…",
@@ -188,7 +223,8 @@ export const EMPTY_COPY = {
   ideasTitle: "No ideas yet",
   ideasDescription: "Start with a short pitch or explore a full example loop.",
   ideasCta: "Create your first idea",
-  interviews: "No interviews logged yet. Use “Log interview” or suggest questions to get started.",
+  interviews:
+    "No interviews logged yet. Use “Log interview” or suggest questions to get started.",
   evidence: "No evidence logged yet.",
   experiments: "No experiments yet.",
   reviews: "No reviews yet for this idea.",

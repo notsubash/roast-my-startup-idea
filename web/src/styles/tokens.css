@@ -44,12 +44,13 @@
   --status-contradicted: #b91c1c;
   --status-retired: #a1a1aa;
 
-  /* Judge accents — five distinct lenses (AA on paper) */
+  /* Judge accents — five distinct lenses (AA on paper).
+     Competitor uses rose (not fail crimson) so identity ≠ verdict red. */
   --judge-vc: #b45309;
   --judge-engineer: #0369a1;
   --judge-pm: #6d28d9;
-  --judge-customer: #15803d;
-  --judge-competitor: #b91c1c;
+  --judge-customer: #0f766e;
+  --judge-competitor: #9f1239;
   --judge-moderator: #0a0a0b;
 
   /* Radii */

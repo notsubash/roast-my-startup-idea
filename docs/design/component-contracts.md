@@ -134,15 +134,41 @@ Legend: **Y** required and shipped · **P** partial · **N** missing / Phase 3�
 
 ### VerdictCard (`features/run/verdict-card.tsx`)
 
-- **Job:** Decision-first fold of a completed review.
+- **Job:** Decision region for a completed review (`aria-label="Review decision"`).
 - **States:** empty / unstructured prose / structured GO|ITERATE|NO-GO / low-confidence banner.
-- **Do:** Decision before debate chrome. **Don’t:** Lead with roast theater styling.
+- **Composition:** Split recommendation + core reason header; Full rationale disclosure for strengths, risks, disagreement.
+- **Do:** Decision before debate chrome. Semantic color on the recommendation word only. **Don’t:** Lead with roast theater styling.
+
+### RunStatePanel (`features/run/run-state-panel.tsx`)
+
+- **Job:** Focal status for non-completed runs (running / failed / cancelled / restoring).
+- **States:** in progress (phase lead) / failed (+ recoverable CTA) / cancelled (+ Back to Case) / null when completed.
+- **Do:** Named regions (`Review in progress`, `Review failed`, `Review cancelled`). **Don’t:** Invent a recommendation or fake scores.
+
+### JudgeScoreStrip (`features/run/judge-score-strip.tsx`)
+
+- **Job:** Compact five-judge consensus strip (`aria-label="Judge scores"`).
+- **States:** waiting / reading / revealed (score + stance) / unavailable; optional re-vote delta.
+- **Do:** Em dash for missing scores. Color only on the identity dot and stance text. **Don’t:** Substitute zero for unknown.
+
+### DebateTimeline (`features/run/debate-timeline.tsx`)
+
+- **Job:** Ordered debate turns beside or below judge detail (`aria-label="Debate timeline"`).
+- **States:** empty running message / streaming “Speaking…” / completed turns; omit when completed and empty (`allowEmpty={false}`).
+- **Do:** Two-line excerpts. **Don’t:** Duplicate the full transcript.
 
 ### WorkflowBrief (`features/run/workflow-brief.tsx`)
 
-- **Job:** Problems & experiment + single next action (`#next-action`).
-- **Contract:** When workspace exists, primary = Continue on Case (before evidence-replay gates). Secondary = Present evidence to judges.
-- **Do:** Seed Case experiment via `ensureCaseExperiment`. **Don’t:** Host a parallel experiment workbench on Run.
+- **Job:** Biggest blocker + next proof step pair (`#next-action`).
+- **Contract:** When workspace exists, primary = Continue on Case (before evidence-replay gates). Secondary = Present evidence to judges in More.
+- **Do:** Seed Case experiment via `ensureCaseExperiment`. Keep one primary CTA. **Don’t:** Host a parallel experiment workbench on Run.
+
+### Run dashboard (`features/run/run-sheet.tsx`)
+
+- **Job:** Canonical `/run/[runId]` composition across created / running / completed / failed / cancelled.
+- **Order:** PhaseRail → RunStatePanel → VerdictCard → JudgeScoreStrip → compact DebateConsequence → WorkflowBrief → lineage/appeal → judges + DebateTimeline → disclosures → context.
+- **Retired:** `panel-first` / `iterate-first` fold variants and `?fold=` override (legacy localStorage key still cleared).
+- **Do:** Progressive disclosure for debate/transcript. Missing values stay absent or “unavailable”. **Don’t:** Alternate query layouts.
 
 ### Decision panel family
 
@@ -151,9 +177,11 @@ Legend: **Y** required and shipped · **P** partial · **N** missing / Phase 3�
 | JudgeColumn | `features/run/judge-column.tsx` | Per-lens score + concern/fix/proof | idle / thinking / revealed / failed (+ delta) |
 | ConfidenceBars | `features/iteration/confidence-bars.tsx` | Trust in evidence vs worksheet | default / why-open / compact |
 | VersionComparison | `features/iteration/version-comparison.tsx` | Lineage vs prior | v1 / parent / embedded |
+| DebateConsequenceBlock | `features/run/debate-consequence-block.tsx` | What the debate changed | compact summary / full detail |
 
 - **Do:** Progressive disclosure for debate/transcript. Reduced-motion safe fills.
 - **Don’t:** Color-only confidence. VersionComparison covered in `/dev` (Phase 3).
+- **Gallery:** `/dev` ships completed / running / failed / cancelled / long-content dashboard compositions (`data-testid="dev-review-dashboard-*"`).
 
 ---
 

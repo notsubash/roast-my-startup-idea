@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import type { RunPhase } from "@/lib/sse/types";
+import type { RunPhase, RunStatus } from "@/lib/sse/types";
 
 const STEPS: { id: RunPhase; label: string }[] = [
   { id: "roast", label: "Review" },
@@ -18,18 +18,23 @@ function stepIndex(phase: RunPhase): number {
 
 export function PhaseRail({
   phase,
+  status,
   className,
 }: {
   phase: RunPhase;
+  status?: RunStatus;
   className?: string;
 }) {
   const active = stepIndex(phase);
+  const allDone = status === "completed";
+  const interrupted = status === "failed" || status === "cancelled";
 
   return (
     <nav aria-label="Run progress" className={cn("flex flex-wrap gap-2", className)}>
       {STEPS.map((step, idx) => {
-        const isActive = idx === active;
-        const isDone = active > idx;
+        const isDone = allDone || active > idx;
+        const isActive = !allDone && !interrupted && idx === active;
+        const isInterrupted = interrupted && idx === Math.max(active, 0);
         return (
           <div
             key={step.id}
@@ -37,7 +42,11 @@ export function PhaseRail({
               "flex items-center gap-2 rounded-ui border px-3 py-1.5 font-sans text-xs font-semibold uppercase tracking-wide transition-colors duration-200 motion-reduce:transition-none",
               isActive && "border-cta bg-cta text-cta-fg",
               isDone && "border-rule-soft bg-card text-ink",
-              !isActive && !isDone && "border-rule-soft bg-paper-2 text-ink-subtle",
+              isInterrupted && "border-conditional/50 bg-conditional/5 text-ink",
+              !isActive &&
+                !isDone &&
+                !isInterrupted &&
+                "border-rule-soft bg-paper-2 text-ink-subtle",
             )}
             aria-current={isActive ? "step" : undefined}
           >
@@ -50,6 +59,7 @@ export function PhaseRail({
             )}
             <span>{step.label}</span>
             {isDone && <span className="sr-only">completed</span>}
+            {isInterrupted && <span className="sr-only">interrupted</span>}
           </div>
         );
       })}

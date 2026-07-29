@@ -39,4 +39,20 @@ test.describe("visual regression — /dev states", { tag: ["@core", "@visual"] }
       maxDiffPixelRatio: 0.02,
     });
   });
+
+  for (const id of [
+    "dev-review-dashboard-completed",
+    "dev-review-dashboard-running",
+    "dev-review-dashboard-failed",
+    "dev-review-dashboard-cancelled",
+    "dev-review-dashboard-long-content",
+  ] as const) {
+    test(`Review dashboard ${id}`, async ({ page }) => {
+      const panel = page.getByTestId(id);
+      await panel.scrollIntoViewIfNeeded();
+      await expect(panel).toHaveScreenshot(`${id}.png`, {
+        maxDiffPixelRatio: 0.02,
+      });
+    });
+  }
 });
