@@ -49,7 +49,7 @@ export function ValidationProgressSection({
               title={item.label}
               className={cn(
                 "inline-flex min-h-8 items-center rounded-ui px-2 py-1 font-sans text-xs",
-                item.completed ? "bg-pass/15 text-pass" : "bg-paper-2 text-ink-muted",
+                item.completed ? "bg-pass/15 text-ink" : "bg-paper-2 text-ink-muted",
               )}
             >
               {item.stage.replace(/_/g, " ")}

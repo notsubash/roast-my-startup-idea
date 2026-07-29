@@ -101,23 +101,20 @@ export async function waitForRunPhase(
   });
 }
 
-/** Completed runs collapse judge cards into a closed <details> — open before asserting. */
+/** Completed runs show scores in the strip; open the Judges tab panel if present. */
 export async function expandJudgeDetail(page: Page): Promise<void> {
-  const judgeGroup = page.getByRole("group", { name: "Judge detail" });
-  const vcArticle = page.getByRole("article", { name: /The VC/i });
-  // After refresh, terminal status can paint before the judge fold mounts.
-  await judgeGroup
-    .or(vcArticle)
-    .first()
-    .waitFor({ state: "attached", timeout: 30_000 });
-  if ((await judgeGroup.count()) === 0) return;
-  const summary = judgeGroup.locator(":scope > summary");
-  if ((await summary.count()) === 0) return;
-  const isOpen = await judgeGroup.evaluate((el) => (el as HTMLDetailsElement).open);
-  if (!isOpen) await summary.click();
+  const scores = page.getByRole("list", { name: "Judge scores" });
+  if ((await scores.count()) > 0) {
+    await scores.waitFor({ state: "visible", timeout: 30_000 });
+    return;
+  }
+  const judgesHeading = page.getByRole("heading", { name: "Judges", level: 2 });
+  if ((await judgesHeading.count()) > 0) {
+    await judgesHeading.scrollIntoViewIfNeeded();
+  }
 }
 
-/** Context (related roasts / metrics) is a closed <details> — open before asserting. */
+/** Context (related reviews / metrics) is a closed <details> — open before asserting. */
 export async function expandContextDetail(page: Page): Promise<void> {
   const contextGroup = page.getByRole("group", { name: "Context" });
   if ((await contextGroup.count()) === 0) return;
@@ -127,20 +124,17 @@ export async function expandContextDetail(page: Page): Promise<void> {
   if (!isOpen) await summary.click();
 }
 
+/** Assert stub panel scores landed — decision dashboard uses the score strip, not per-judge articles. */
 export async function expectStubJudgeVerdicts(
   page: Page,
   timeoutMs = 30_000,
 ): Promise<void> {
   await expandJudgeDetail(page);
-  await expect(page.getByRole("article", { name: /The VC/i })).toBeVisible({
-    timeout: timeoutMs,
-  });
-  await expect(page.getByRole("article", { name: /The Customer/i })).toBeVisible({
-    timeout: timeoutMs,
-  });
-  await expect(page.getByText(/CONDITIONAL/).first()).toBeVisible({
-    timeout: timeoutMs,
-  });
+  const scores = page.getByRole("list", { name: "Judge scores" });
+  await expect(scores).toBeVisible({ timeout: timeoutMs });
+  await expect(scores.getByText("VC", { exact: true })).toBeVisible();
+  await expect(scores.getByText("Customer", { exact: true })).toBeVisible();
+  await expect(scores.getByText("CONDITIONAL").first()).toBeVisible();
 }
 
 export type SseEvent = {

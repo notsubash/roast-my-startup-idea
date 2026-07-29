@@ -36,12 +36,16 @@ test.describe.serial("readiness gate and judges launch", { tag: "@core" }, () =>
     expect(readiness.level).toBe("too_vague");
 
     await openReadinessGate(page, incompleteWorkspaceId);
-    await expect(page.getByText(/Status: Too vague/i)).toBeVisible();
+    await expect(page.getByText("Too vague", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("listitem", { name: /Failed:.*pricing hypothesis/i }),
     ).toBeVisible();
     await expect(page.getByLabel(/override readiness gate/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start review" })).toBeDisabled();
+    await expect(
+      page.getByRole("dialog", { name: "Readiness gate" }).getByRole("button", {
+        name: "Start review",
+      }),
+    ).toBeDisabled();
   });
 
   test("launches with readiness override when checks fail", async ({ page }) => {
@@ -56,7 +60,9 @@ test.describe.serial("readiness gate and judges launch", { tag: "@core" }, () =>
     expect(readiness.can_run_judges).toBe(true);
 
     await openReadinessGate(page, readyWorkspaceId);
-    await expect(page.getByText(/Status: Ready for judges|Status: Speculative/i)).toBeVisible();
+    await expect(
+      page.getByText(/Ready for judges|Speculative/i).first(),
+    ).toBeVisible();
     await expect(page.getByLabel(/override readiness gate/i)).not.toBeVisible();
     const runId = await launchFromGate(page);
     await expect(page).toHaveURL(new RegExp(`/run/${runId}$`));

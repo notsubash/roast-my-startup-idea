@@ -54,8 +54,7 @@ _MARKDOWN_FIELD_BOUNDARY = (
 
 def _extract_markdown_field(content: str, label: str) -> str | None:
     pattern = (
-        rf"(?is){re.escape(label)}\s*:\s*(.+?)"
-        rf"(?=\n\s*(?:{_MARKDOWN_FIELD_BOUNDARY})\s*:|\Z)"
+        rf"(?is){re.escape(label)}\s*:\s*(.+?)" rf"(?=\n\s*(?:{_MARKDOWN_FIELD_BOUNDARY})\s*:|\Z)"
     )
     match = re.search(pattern, content)
     if not match:

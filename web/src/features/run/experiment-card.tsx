@@ -34,7 +34,7 @@ import { RUN_PAGE_COPY } from "./run-page-copy";
 const STATUS_CLASS: Record<Experiment["status"], string> = {
   suggested: "bg-paper-2 text-ink-muted",
   in_progress: "bg-ai/10 text-ai",
-  submitted: "bg-conditional/10 text-conditional",
+  submitted: "bg-conditional/10 text-ink",
   reviewed: "bg-pass/10 text-pass",
 };
 

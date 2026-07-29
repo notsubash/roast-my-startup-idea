@@ -91,9 +91,9 @@ export function JudgeScoreStrip({
               <span
                 className={cn(
                   "rounded-sm px-1.5 py-0.5 font-sans text-[0.65rem] font-semibold uppercase tracking-wide",
-                  stance === "PASS" && "bg-pass/15 text-pass",
-                  stance === "FAIL" && "bg-fail/15 text-fail",
-                  stance === "CONDITIONAL" && "bg-conditional/15 text-conditional",
+                  stance === "PASS" && "bg-pass/15 text-ink",
+                  stance === "FAIL" && "bg-fail/15 text-ink",
+                  stance === "CONDITIONAL" && "bg-conditional/15 text-ink",
                   !stance && "text-ink-subtle",
                 )}
               >

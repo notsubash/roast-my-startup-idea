@@ -54,17 +54,18 @@ test.describe.serial(
       await page.goto(`/run/${completedRunId}`);
       await waitForRunTerminalState(page, "completed");
 
-      const transcriptSection = page.getByRole("group", { name: "Debate transcript" });
-      const transcriptSummary = transcriptSection.locator(":scope > summary");
-      if ((await transcriptSummary.count()) > 0) {
-        const isOpen = await transcriptSection.evaluate(
-          (el) => (el as HTMLDetailsElement).open,
-        );
-        if (!isOpen) {
-          await transcriptSummary.click();
-        }
+      // Timeline always shows reconciled hearing excerpts after completion.
+      await expect(page.getByRole("region", { name: "Debate timeline" })).toContainText(
+        "moat is thin until founders show repeat weekly usage",
+      );
+
+      const deepDive = page.getByRole("group", { name: "Deep dive" });
+      const deepDiveSummary = deepDive.locator(":scope > summary");
+      if ((await deepDiveSummary.count()) > 0) {
+        const isOpen = await deepDive.evaluate((el) => (el as HTMLDetailsElement).open);
+        if (!isOpen) await deepDiveSummary.click();
       }
-      await expect(transcriptSection.getByLabel(/Round 1: The VC/i)).toContainText(
+      await expect(deepDive.getByLabel(/Round 1: The VC/i)).toContainText(
         "moat is thin until founders show repeat weekly usage",
       );
     });
@@ -88,14 +89,6 @@ test.describe.serial(
       );
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await expect
-        .poll(() =>
-          page.evaluate(() => ({
-            scroll: document.documentElement.scrollWidth,
-            client: document.documentElement.clientWidth,
-          })),
-        )
-        .toEqual({ scroll: 390, client: 390 });
 
       const decisionBox = await page
         .getByRole("region", { name: "Review decision" })

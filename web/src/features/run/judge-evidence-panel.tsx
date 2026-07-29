@@ -21,9 +21,9 @@ import { RUN_PAGE_COPY } from "./run-page-copy";
 import { judgeLensNextCopy, proofChecklist, sameCopy } from "./same-copy";
 
 const STANCE_PILL: Record<VerdictLabel, string> = {
-  PASS: "bg-pass/15 text-pass",
-  FAIL: "bg-fail/15 text-fail",
-  CONDITIONAL: "bg-conditional/15 text-conditional",
+  PASS: "bg-pass/15 text-ink",
+  FAIL: "bg-fail/15 text-ink",
+  CONDITIONAL: "bg-conditional/15 text-ink",
 };
 
 export function JudgeEvidencePanel({

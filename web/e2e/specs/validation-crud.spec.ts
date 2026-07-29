@@ -83,7 +83,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
   });
 
   test("blocks invalid interview submissions in the dialog", async ({ page }) => {
-    await page.goto(`/workspaces/${workspaceId}/validation`);
+    await page.goto(`/workspaces/${workspaceId}/validation/interviews`);
     await clickValidationAction(page, "Log interview");
 
     const dialog = page.getByRole("dialog", { name: "Interview note" });
@@ -130,7 +130,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     await expect(page.getByText(title)).toBeVisible();
     await expect(page.getByText("Planned")).toBeVisible();
 
-    await page.getByRole("button", { name: "Start" }).click();
+    await page.getByRole("button", { name: "Start", exact: true }).click();
     await expect(page.getByText("Active")).toBeVisible();
   });
 

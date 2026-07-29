@@ -58,7 +58,8 @@ jobs:
   web-e2e:
     runs-on: ubuntu-latest
     env:
-      E2E_CI_TIER: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
+      # Always full: PR tier used to skip @extended, so main-only failures slipped through.
+      E2E_CI_TIER: full
       E2E_WEB_MODE: start
       E2E_SKIP_BUILD: "true"
       CI: "true"

@@ -143,13 +143,7 @@ export async function getWorksheetVersionDiff(
   return response.json();
 }
 
-/** Phase 5a: primary may be the only visible action; others live under Add… menu. */
+/** Click a Case CTA (action bar or checklist). Waits for hydrate — isVisible() does not. */
 export async function clickValidationAction(page: Page, name: string | RegExp) {
-  const button = page.getByRole("button", { name });
-  if (await button.isVisible()) {
-    await button.click();
-    return;
-  }
-  await page.getByRole("button", { name: "Add validation items" }).click();
-  await page.getByRole("menuitem", { name }).click();
+  await page.getByRole("button", { name }).first().click();
 }

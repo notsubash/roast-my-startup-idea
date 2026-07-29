@@ -237,8 +237,8 @@ export function WorkflowBrief({
           aria-label={RUN_PAGE_COPY.biggestBlocker}
           className="rounded-ui border border-conditional/40 bg-conditional/10 px-5 py-5"
         >
-          <p className="inline-flex items-center gap-2 font-sans text-meta font-semibold uppercase tracking-widest text-conditional">
-            <ShieldAlert className="size-3.5" aria-hidden />
+          <p className="inline-flex items-center gap-2 font-sans text-meta font-semibold uppercase tracking-widest text-ink">
+            <ShieldAlert className="size-3.5 text-conditional" aria-hidden />
             {RUN_PAGE_COPY.biggestBlocker}
           </p>
           {shortBlocker ? (
@@ -262,7 +262,7 @@ export function WorkflowBrief({
                 shortBlocker || !blocker ? "mt-4" : "mt-2",
               )}
             >
-              <p className="font-sans text-xs font-semibold uppercase tracking-wide text-conditional">
+              <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {RUN_PAGE_COPY.whyItMatters}
               </p>
               <p className="mt-1.5 font-sans text-sm leading-relaxed text-ink">
@@ -277,7 +277,7 @@ export function WorkflowBrief({
                 shortBlocker || whyItMatters || !blocker ? "mt-4" : "mt-2",
               )}
             >
-              <p className="font-sans text-xs font-semibold uppercase tracking-wide text-conditional">
+              <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {RUN_PAGE_COPY.whatWouldProveWrong}
               </p>
               <ul className="mt-2 space-y-2">

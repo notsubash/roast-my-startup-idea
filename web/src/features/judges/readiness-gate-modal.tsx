@@ -147,7 +147,7 @@ export function ReadinessGateModal({
                   <span
                     className={cn(
                       "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm",
-                      check.passed ? "bg-pass/15 text-pass" : "bg-fail/15 text-fail",
+                      check.passed ? "bg-pass/15 text-ink" : "bg-fail/15 text-ink",
                     )}
                     aria-hidden
                   >

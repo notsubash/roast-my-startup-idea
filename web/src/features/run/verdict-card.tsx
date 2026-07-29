@@ -260,8 +260,8 @@ export function VerdictCard({
                 aria-label={RUN_PAGE_COPY.rationaleStrengths}
                 className="rounded-ui border border-judge-customer/30 bg-judge-customer/10 px-4 py-4"
               >
-                <p className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-wide text-judge-customer">
-                  <Sparkles className="size-3.5" aria-hidden />
+                <p className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-wide text-ink">
+                  <Sparkles className="size-3.5 text-judge-customer" aria-hidden />
                   {RUN_PAGE_COPY.rationaleStrengths}
                 </p>
                 <ul className="mt-3 list-disc space-y-2.5 pl-5 marker:text-judge-customer">
@@ -281,8 +281,8 @@ export function VerdictCard({
                 aria-label={RUN_PAGE_COPY.rationaleRisks}
                 className="rounded-ui border border-conditional/40 bg-conditional/10 px-4 py-4"
               >
-                <p className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-wide text-conditional">
-                  <AlertTriangle className="size-3.5" aria-hidden />
+                <p className="inline-flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-wide text-ink">
+                  <AlertTriangle className="size-3.5 text-conditional" aria-hidden />
                   {RUN_PAGE_COPY.rationaleRisks}
                 </p>
                 <ul className="mt-3 list-disc space-y-2.5 pl-5 marker:text-conditional">

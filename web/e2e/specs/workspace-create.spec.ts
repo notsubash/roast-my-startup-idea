@@ -22,20 +22,21 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
         res.request().method() === "POST" &&
         /\/api\/workspaces\/?$/.test(new URL(res.url()).pathname),
     );
-    await page.getByRole("button", { name: "Save workspace" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     expect((await createResponse).status()).toBe(201);
 
     await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+\/validation$/, {
       timeout: 15_000,
     });
     await expect(page.getByRole("dialog", { name: /interview/i })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Log interview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByText("Validation progress")).toBeVisible();
     await expectWorkspaceTab(page, "Case");
   });
 
   test("shows validation errors when required worksheet fields are empty", async ({ page }) => {
     await page.goto("/workspaces/new");
-    await page.getByRole("button", { name: "Save workspace" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
 
     await expect(page.getByLabel("Working name")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByText("Required")).toBeVisible();
@@ -97,11 +98,14 @@ test.describe("workspace creation and navigation", { tag: "@core" }, () => {
 
     await page.goto(`/workspaces/${workspaceId}/validation`);
     await page.reload();
-    await expect(page.getByRole("heading", { name: /Top risks|Assumption board/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Case ledger" })).toBeVisible();
   });
 
   test("unknown workspace shows a user-visible API error", async ({ page }) => {
     await page.goto("/workspaces/00000000-0000-4000-8000-000000000001");
-    await expect(page.getByText(/Could not load validation data|not found|unavailable/i)).toBeVisible();
+    await expect(
+      page.getByText(/Could not load Case data|Could not load validation data|not found|unavailable/i),
+    ).toBeVisible();
   });
 });
