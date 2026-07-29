@@ -47,6 +47,7 @@ const copy = read("src/features/run/run-page-copy.ts");
 assert.match(copy, /export const GLOSSARY/);
 assert.match(copy, /export const DIALOG_COPY/);
 assert.match(copy, /continueOnCase:\s*"Continue on Case"/);
+assert.match(copy, /openOnCase:\s*"Open on Case"/);
 assert.match(copy, /startReview:\s*"Start review"/);
 assert.match(copy, /revisePitch:\s*"Revise pitch"/);
 assert.doesNotMatch(copy, /refine an idea/);
@@ -54,6 +55,7 @@ assert.doesNotMatch(copy, /refine an idea/);
 const PRIMARY_CTA_LABELS = [
   "Start free",
   "Start review",
+  "Open on Case",
   "Continue on Case",
   "Submit evidence",
   "Revise pitch",

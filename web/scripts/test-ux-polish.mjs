@@ -32,6 +32,7 @@ assert.equal(FIRST_TIME_STEPS.length, 6, "happy path stays ≤6 user-facing step
 const PRIMARY_CTA_LABELS = [
   "Start free",
   "Start review",
+  "Open on Case",
   "Continue on Case",
   "Submit evidence",
   "Revise pitch",
@@ -56,6 +57,7 @@ assert.match(copy, /cancel:\s*"Cancel"/);
 assert.match(copy, /save:\s*"Save"/);
 assert.match(copy, /submit:\s*"Submit"/);
 assert.match(copy, /continueOnCase:\s*"Continue on Case"/);
+assert.match(copy, /openOnCase:\s*"Open on Case"/);
 assert.match(copy, /submitEvidence:\s*"Submit evidence"/);
 assert.match(copy, /revisePitch:\s*"Revise pitch"/);
 assert.match(copy, /startReview:\s*"Start review"/);
