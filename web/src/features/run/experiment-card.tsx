@@ -1,19 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { Clock, FlaskConical, Loader2, Users } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Clock, FlaskConical, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api/client";
 import { parseApiDetail } from "@/lib/api/types-helpers";
 import {
+  listExperiments,
   validationDataQueryKey,
   validationOverviewQueryKey,
 } from "@/lib/api/workspaces";
 import {
   ensureCaseExperiment,
+  normalizeExperimentTitle,
   seedFromRunExperiment,
 } from "@/lib/experiment/ensure-case-experiment";
 import {
@@ -49,8 +52,22 @@ export function ExperimentCard({
   const [pending, setPending] = useState(false);
   const { headline, detail } = experimentDisplayCopy(experiment.title, experiment.hypothesis);
 
+  const caseQuery = useQuery({
+    queryKey: ["run-experiment-on-case", workspaceId, normalizeExperimentTitle(experiment.title)],
+    queryFn: () => listExperiments(workspaceId!),
+    enabled: Boolean(workspaceId),
+    staleTime: 30_000,
+  });
+
+  const onCaseId =
+    caseQuery.data?.find(
+      (row) =>
+        (row.status === "planned" || row.status === "active" || row.status === "completed") &&
+        normalizeExperimentTitle(row.title) === normalizeExperimentTitle(experiment.title),
+    )?.id ?? null;
+
   const addToCase = async () => {
-    if (!workspaceId || pending) return;
+    if (!workspaceId || pending || onCaseId) return;
     setPending(true);
     try {
       const { experiment: caseExp } = await ensureCaseExperiment(
@@ -60,6 +77,7 @@ export function ExperimentCard({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: validationDataQueryKey(workspaceId) }),
         queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) }),
+        queryClient.invalidateQueries({ queryKey: ["run-experiment-on-case", workspaceId] }),
       ]);
       toast.success("Added to Case experiments");
       router.push(caseValidationHref(workspaceId, caseExp.id));
@@ -92,10 +110,10 @@ export function ExperimentCard({
         <span
           className={cn(
             "rounded-full px-2.5 py-0.5 font-sans text-xs font-semibold",
-            STATUS_CLASS[experiment.status],
+            onCaseId ? "bg-pass/10 text-pass" : STATUS_CLASS[experiment.status],
           )}
         >
-          {EXPERIMENT_STATUS_LABELS[experiment.status]}
+          {onCaseId ? "On Case" : EXPERIMENT_STATUS_LABELS[experiment.status]}
         </span>
       </header>
 
@@ -154,17 +172,26 @@ export function ExperimentCard({
         )}
 
         {workspaceId ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={pending}
-            aria-busy={pending || undefined}
-            onClick={() => void addToCase()}
-          >
-            {pending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
-            Add to experiments
-          </Button>
+          onCaseId ? (
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link href={caseValidationHref(workspaceId, onCaseId)}>
+                <Check className="mr-2 size-4 text-pass" aria-hidden />
+                Open on Case
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending || caseQuery.isLoading}
+              aria-busy={pending || undefined}
+              onClick={() => void addToCase()}
+            >
+              {pending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
+              Add to experiments
+            </Button>
+          )
         ) : null}
       </div>
     </section>

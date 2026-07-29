@@ -93,6 +93,22 @@ class RecommendedExperiment(BaseModel):
     questions: list[str] = Field(min_length=3, max_length=5)
     effort_minutes: int = Field(ge=15, le=2880)
 
+    @field_validator("title", "audience", "hypothesis", mode="before")
+    @classmethod
+    def coerce_experiment_text(cls, value, info):
+        if not isinstance(value, str):
+            return value
+        text = " ".join(value.split())
+        limits = {
+            "title": EXPERIMENT_TITLE_MAX_LENGTH,
+            "audience": EXPERIMENT_AUDIENCE_MAX_LENGTH,
+            "hypothesis": EXPERIMENT_HYPOTHESIS_MAX_LENGTH,
+        }
+        limit = limits.get(info.field_name, EXPERIMENT_HYPOTHESIS_MAX_LENGTH)
+        if len(text) > limit:
+            text = text[: limit - 3].rstrip() + "..."
+        return text
+
     @field_validator("questions", mode="before")
     @classmethod
     def trim_questions(cls, value):
@@ -110,6 +126,17 @@ class RecommendedExperiment(BaseModel):
                 text = text[: SYNTHESIS_ITEM_MAX_LENGTH - 3].rstrip() + "..."
             cleaned.append(text)
         return cleaned
+
+    @field_validator("effort_minutes", mode="before")
+    @classmethod
+    def coerce_effort(cls, value):
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return max(15, min(2880, int(round(value))))
+        if isinstance(value, str) and value.strip().isdigit():
+            return max(15, min(2880, int(value.strip())))
+        return value
 
 
 def experiment_has_threshold_language(experiment: RecommendedExperiment) -> bool:

@@ -358,6 +358,7 @@ function RunSheetContent({
                 topProblems={workflowBrief.problems}
                 className="mt-6"
               />
+              {/* Live only — after completion, dimension gauges live on Case Overview. */}
               <ConfidenceBars
                 verdicts={revealedVerdicts}
                 structuredSynthesis={stream.structuredSynthesis}
@@ -396,10 +397,6 @@ function RunSheetContent({
                   revoteBaseline={stream.revoteBaseline}
                   revoteChangeReasons={stream.revoteChangeReasons}
                   topProblems={workflowBrief.problems}
-                />
-                <ConfidenceBars
-                  verdicts={revealedVerdicts}
-                  structuredSynthesis={stream.structuredSynthesis}
                 />
               </div>
             </details>

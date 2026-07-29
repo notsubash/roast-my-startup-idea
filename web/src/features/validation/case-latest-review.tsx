@@ -14,6 +14,8 @@ import { Skeleton } from "@/ui/skeleton";
 
 import { parseStructuredSynthesis } from "@/features/run/structured-synthesis";
 import { RUN_PAGE_COPY } from "@/features/run/run-page-copy";
+import { ConfidenceBars } from "@/features/iteration/confidence-bars";
+import { parseConfidenceSnapshot } from "@/lib/confidence/confidence";
 
 function orderedVerdicts(raw: unknown[]): Verdict[] {
   const byJudge = new Map<JudgeId, Verdict>();
@@ -56,11 +58,14 @@ export function CaseLatestReview({ workspaceId }: { workspaceId: string }) {
 
   const structured = parseStructuredSynthesis(panelQuery.data.structured_synthesis);
   const verdicts = orderedVerdicts(panelQuery.data.verdicts);
+  const confidenceSnapshot = parseConfidenceSnapshot(panelQuery.data.confidence_snapshot);
   const problems = structured?.top_problems?.slice(0, 3) ?? [];
   const priority = structured?.highest_priority?.trim() || null;
   const runHref = `/run/${latestCompleted.run_id}`;
 
-  if (!priority && problems.length === 0 && verdicts.length === 0) return null;
+  if (!priority && problems.length === 0 && verdicts.length === 0 && !confidenceSnapshot) {
+    return null;
+  }
 
   return (
     <section aria-labelledby="latest-review-heading" className="space-y-4">
@@ -90,6 +95,14 @@ export function CaseLatestReview({ workspaceId }: { workspaceId: string }) {
           <p className="mt-1.5 font-sans text-sm font-medium leading-relaxed text-ink">{priority}</p>
         </div>
       ) : null}
+
+      <ConfidenceBars
+        snapshot={confidenceSnapshot}
+        structuredSynthesis={panelQuery.data.structured_synthesis}
+        verdicts={verdicts}
+        className="rounded-ui border border-rule-soft bg-card px-4 py-4"
+        defaultWhyOpen
+      />
 
       {problems.length > 0 ? (
         <div className="rounded-ui border border-rule-soft bg-card px-4 py-3">

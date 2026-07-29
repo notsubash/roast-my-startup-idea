@@ -244,6 +244,7 @@ export function CaseShell({
   }, []);
 
   const openLogInterview = useCallback(() => setInterviewOpen(true), []);
+  // Don't clear here — Escape must not lose Map competitors drafts; Cancel/Save reset.
   const openAddEvidence = useCallback(() => setEvidenceOpen(true), []);
   const openAddAssumption = useCallback(() => setAssumptionOpen(true), []);
 
@@ -351,8 +352,10 @@ export function CaseShell({
           hasSuggestedQuestions={questions.length > 0}
           onQuestionsReady={(nextQuestions) => {
             persistQuestions(nextQuestions);
-            setInterviewOpen(true);
-            toast.success("Interview questions ready — reuse them across people until you dismiss");
+            // Questions load for Log interview — do not open the panel yet.
+            toast.success(
+              "Questions added — open Log interview when you are ready to capture notes",
+            );
           }}
           onCompetitorScanSuccess={(res) => {
             setCompetitorScanResult(res.suggested_evidence);

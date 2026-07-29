@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Check, Loader2, Sparkles, X } from "lucide-react";
 
 import type { ReadinessResponse } from "@/lib/api/workspaces";
+import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import {
   Dialog,
@@ -15,11 +16,24 @@ import {
 } from "@/ui/dialog";
 import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 const LEVEL_LABEL: Record<string, string> = {
   too_vague: "Too vague",
   speculative: "Speculative",
   ready: "Ready for judges",
+};
+
+const LEVEL_VARIANT: Record<string, "pass" | "conditional" | "fail"> = {
+  too_vague: "fail",
+  speculative: "conditional",
+  ready: "pass",
+};
+
+const LEVEL_HINT: Record<string, string> = {
+  too_vague: "Pitch fields are too thin for a useful panel.",
+  speculative: "Checks can pass while evidence is still thin — override only if you accept a noisy review.",
+  ready: "Worksheet and evidence checks cleared. Start the panel when you are ready.",
 };
 
 type Props = {
@@ -58,6 +72,9 @@ export function ReadinessGateModal({
 
   const blocked = readiness != null && !readiness.can_run_judges;
   const needsOverride = blocked || readinessError;
+  const level = readiness?.level ?? null;
+  const passedCount = readiness?.checks.filter((c) => c.passed).length ?? 0;
+  const totalChecks = readiness?.checks.length ?? 0;
 
   return (
     <Dialog
@@ -71,8 +88,8 @@ export function ReadinessGateModal({
         <DialogHeader>
           <DialogTitle>Readiness gate</DialogTitle>
           <DialogDescription>
-            Judges review the evidence-backed worksheet. The verdict below is rule-based; AI only
-            explains it.
+            Rule-based checks decide whether the pitch is specific enough. AI only explains the
+            result — it does not override the gate.
           </DialogDescription>
         </DialogHeader>
 
@@ -82,7 +99,7 @@ export function ReadinessGateModal({
             aria-busy="true"
             aria-label="Loading readiness checks"
           >
-            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-16 w-full" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-5/6" />
             <Skeleton className="h-4 w-2/3" />
@@ -97,16 +114,53 @@ export function ReadinessGateModal({
               </Button>
             }
           />
-        ) : readiness ? (
+        ) : readiness && level ? (
           <div className="space-y-4">
-            <p className="font-sans text-sm font-semibold text-ink">
-              Status: {LEVEL_LABEL[readiness.level] ?? readiness.level}
-            </p>
-            <ul className="space-y-1 font-sans text-sm text-ink-muted">
+            <div
+              className={cn(
+                "rounded-ui border px-4 py-3",
+                level === "ready" && "border-pass/40 bg-pass/5",
+                level === "speculative" && "border-conditional/40 bg-conditional/5",
+                level === "too_vague" && "border-fail/40 bg-fail/5",
+              )}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge variant={LEVEL_VARIANT[level] ?? "default"}>
+                  {LEVEL_LABEL[level] ?? level}
+                </Badge>
+                <span className="font-mono text-xs tabular-nums text-ink-muted">
+                  {passedCount}/{totalChecks} checks
+                </span>
+              </div>
+              <p className="mt-2 font-sans text-sm leading-relaxed text-ink">
+                {LEVEL_HINT[level] ?? "Review the checks below before launching judges."}
+              </p>
+            </div>
+
+            <ul className="divide-y divide-rule-soft border border-rule-soft">
               {readiness.checks.map((check) => (
-                <li key={check.name} aria-label={checkAriaLabel(check)}>
-                  <span aria-hidden>{check.passed ? "✓" : "✗"}</span>{" "}
-                  {check.detail ?? check.name}
+                <li
+                  key={check.name}
+                  aria-label={checkAriaLabel(check)}
+                  className="flex items-start gap-3 px-3 py-2.5"
+                >
+                  <span
+                    className={cn(
+                      "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm",
+                      check.passed ? "bg-pass/15 text-pass" : "bg-fail/15 text-fail",
+                    )}
+                    aria-hidden
+                  >
+                    {check.passed ? <Check className="size-3.5" strokeWidth={2.5} /> : <X className="size-3.5" strokeWidth={2.5} />}
+                  </span>
+                  <span
+                    className={cn(
+                      "font-sans text-sm leading-snug",
+                      check.passed ? "text-ink-muted" : "font-medium text-ink",
+                    )}
+                  >
+                    {check.detail ?? check.name}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -114,7 +168,12 @@ export function ReadinessGateModal({
         ) : null}
 
         {briefing ? (
-          <p className="font-sans text-sm leading-relaxed text-ink-muted">{briefing}</p>
+          <div className="rounded-ui border border-rule-soft bg-paper-2/60 px-4 py-3">
+            <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+              Why this status
+            </p>
+            <p className="mt-1.5 font-sans text-sm leading-relaxed text-ink">{briefing}</p>
+          </div>
         ) : (
           <Button type="button" variant="secondary" disabled={briefingLoading} onClick={onFetchBriefing}>
             {briefingLoading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}

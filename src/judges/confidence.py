@@ -43,11 +43,25 @@ class ConfidenceDimensionScore(BaseModel):
     driver: str = Field(min_length=5, max_length=300)
     next_action: str = Field(min_length=5, max_length=300)
 
+    @field_validator("value", mode="before")
+    @classmethod
+    def coerce_value(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, float):
+            return max(0, min(100, int(round(value))))
+        if isinstance(value, str) and value.strip().isdigit():
+            return max(0, min(100, int(value.strip())))
+        return value
+
     @field_validator("driver", "next_action", mode="before")
     @classmethod
     def normalize_text(cls, value: Any) -> Any:
         if isinstance(value, str):
-            return " ".join(value.split())
+            text = " ".join(value.split())
+            if len(text) > 300:
+                text = text[:297].rstrip() + "..."
+            return text
         return value
 
 

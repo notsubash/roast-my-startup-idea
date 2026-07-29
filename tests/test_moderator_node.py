@@ -15,10 +15,14 @@ class FakeResponse:
 class StructuredFailModel:
     def __init__(self):
         self.prose_prompts: list[str] = []
+        self.structured_attempts = 0
 
     def with_structured_output(self, _schema):
+        parent = self
+
         class Structured:
             def invoke(self, _messages, **_kwargs):
+                parent.structured_attempts += 1
                 raise ValueError("structured output unavailable")
 
         return Structured()
@@ -68,6 +72,7 @@ class ModeratorNodeTest(unittest.TestCase):
 
         self.assertIsNone(result["structured_synthesis"])
         self.assertIn("**1. Overall verdict:** FAIL", result["final_synthesis"])
+        self.assertEqual(model.structured_attempts, 3)
         self.assertEqual(len(model.prose_prompts), 1)
         self.assertIn("Produce a final synthesis of the debate", model.prose_prompts[0])
         self.assertNotIn("overall_recommendation:", model.prose_prompts[0])
