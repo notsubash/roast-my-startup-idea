@@ -78,8 +78,12 @@ export const RUN_PAGE_COPY = {
   judgePanel: "Judges",
   judgePanelPostDebate: "Judges · post-debate verdicts",
   judgeKeyTakeaway: "Key takeaway",
-  judgeProofToChange: "Proof needed to change score",
-  judgeReadReasoning: "Read full reasoning →",
+  /** Primary role-local next step (fix, or proof ask when no fix). */
+  judgeNextForLens: "Next for this lens",
+  /** Secondary proof ask when it differs from the next step. */
+  judgeProofToChange: "What would change their mind",
+  judgeWhyMoved: "Why it moved",
+  judgeReadReasoning: "Read full reasoning",
   debateConsequence: "What the debate changed",
   debateConsequenceLead:
     "The sharpest split, score shifts after argument, and what still blocks a clear go.",

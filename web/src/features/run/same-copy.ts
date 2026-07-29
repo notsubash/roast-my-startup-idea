@@ -57,3 +57,69 @@ export function blockerPanelCopy(opts: {
 
   return { headline, whyItMatters };
 }
+
+/**
+ * One role-local next step. Prefer the recommended fix; fall back to the
+ * evidence ask. Hide change-reason / extra proof when they restate that line.
+ */
+export function judgeLensNextCopy(opts: {
+  recommendedFix: string | null | undefined;
+  evidenceAsk: string | null | undefined;
+  changeReason: string | null | undefined;
+}): {
+  nextAction: string | null;
+  proofExtra: string | null;
+  changeReason: string | null;
+} {
+  const fix = opts.recommendedFix?.trim() || null;
+  const evidence = opts.evidenceAsk?.trim() || null;
+  const reason = opts.changeReason?.trim() || null;
+
+  const nextAction = fix || evidence;
+  const proofExtra =
+    evidence && nextAction && !sameCopy(evidence, nextAction) ? evidence : null;
+  const changeReason =
+    reason &&
+    !(nextAction && sameCopy(reason, nextAction)) &&
+    !(proofExtra && sameCopy(reason, proofExtra)) &&
+    !(evidence && sameCopy(reason, evidence))
+      ? reason
+      : null;
+
+  return { nextAction, proofExtra, changeReason };
+}
+
+/**
+ * Split proof asks into checklist items.
+ * Newlines / bullet glyphs only — never mid-sentence dashes (—, –, -).
+ */
+export function proofChecklist(ask: string): string[] {
+  const trimmed = ask.trim();
+  if (!trimmed) return [];
+
+  const strip = (part: string) =>
+    part
+      .replace(/^[•□☐]\s*/, "")
+      .replace(/^[-–—]\s+/, "")
+      .replace(/^\d+[.)]\s*/, "")
+      .trim();
+
+  const lines = trimmed
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length >= 2) {
+    return lines.map(strip).filter(Boolean).slice(0, 5);
+  }
+
+  if (/[•□☐]/.test(trimmed)) {
+    return trimmed
+      .split(/\s*[•□☐]\s+/)
+      .map(strip)
+      .filter(Boolean)
+      .slice(0, 5);
+  }
+
+  return [trimmed];
+}

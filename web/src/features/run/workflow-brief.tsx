@@ -316,13 +316,13 @@ export function WorkflowBrief({
                   {detail}
                 </p>
               ) : null}
-              <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              <dl className="mt-4 space-y-3">
                 {experiment.audience ? (
                   <div className="min-w-0">
                     <dt className="font-sans text-xs font-semibold uppercase tracking-wide text-cta">
                       {RUN_PAGE_COPY.experimentAudience}
                     </dt>
-                    <dd className="mt-1 break-words font-sans text-sm leading-snug text-ink">
+                    <dd className="mt-1 whitespace-normal break-words font-sans text-sm leading-snug text-ink">
                       {experiment.audience}
                     </dd>
                   </div>

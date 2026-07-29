@@ -4,6 +4,7 @@ import { AlertTriangle, Sparkles } from "lucide-react";
 
 import type { Verdict } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
+import { DisclosureChevron } from "@/ui/disclosure-chevron";
 
 import {
   parseDecisionVerdictProse,
@@ -51,13 +52,14 @@ const RECOMMENDATION_METER: Record<
   "NO-GO": "bg-fail",
 };
 
-const RECOMMENDATION_RING: Record<
+const RECOMMENDATION_STAMP: Record<
   StructuredSynthesis["overall_recommendation"],
   string
 > = {
-  GO: "border-pass text-pass",
-  ITERATE: "border-conditional text-conditional",
-  "NO-GO": "border-fail text-fail",
+  GO: "bg-pass text-on-ink shadow-[inset_0_0_0_2px_rgba(255,255,255,0.25)]",
+  ITERATE:
+    "bg-conditional text-on-ink shadow-[inset_0_0_0_2px_rgba(255,255,255,0.25)]",
+  "NO-GO": "bg-fail text-on-ink shadow-[inset_0_0_0_2px_rgba(255,255,255,0.25)]",
 };
 
 const CONFIDENCE_FILL: Record<StructuredSynthesis["confidence"], number> = {
@@ -74,52 +76,47 @@ function RecommendationStamp({
   return (
     <div
       className={cn(
-        "flex size-14 shrink-0 items-center justify-center rounded-full border-2 bg-card md:size-16",
-        RECOMMENDATION_RING[recommendation],
+        "flex size-14 shrink-0 items-center justify-center rounded-full md:size-[4.25rem]",
+        recommendation === "NO-GO" && "-rotate-6",
+        recommendation === "ITERATE" && "rotate-3",
+        RECOMMENDATION_STAMP[recommendation],
       )}
       aria-hidden
     >
       {recommendation === "GO" ? (
-        <svg viewBox="0 0 32 32" className="size-7 md:size-8" fill="none">
+        <svg viewBox="0 0 32 32" className="size-8 md:size-9" fill="none">
           <path
-            d="M8 16.5 13.2 21.5 24 10.5"
+            d="M7.5 16.2 12.8 21.4 24.5 9.8"
             stroke="currentColor"
-            strokeWidth="2.5"
+            strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </svg>
       ) : recommendation === "ITERATE" ? (
-        <svg viewBox="0 0 32 32" className="size-7 md:size-8" fill="none">
+        <svg viewBox="0 0 32 32" className="size-8 md:size-9" fill="none">
           <path
-            d="M9 11.5h9.5a5.5 5.5 0 0 1 0 11H14"
+            d="M8 12h10a6 6 0 0 1 0 12h-5"
             stroke="currentColor"
-            strokeWidth="2.25"
+            strokeWidth="2.75"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <path
-            d="M12.5 8.5 9 11.5l3.5 3"
+            d="M12 8.5 8 12l4 3.5"
             stroke="currentColor"
-            strokeWidth="2.25"
+            strokeWidth="2.75"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <path
-            d="M23 20.5H13.5a5.5 5.5 0 0 1 0-11H18"
-            stroke="currentColor"
-            strokeWidth="2.25"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0.45"
-          />
+          <circle cx="22.5" cy="12" r="1.6" fill="currentColor" opacity="0.7" />
         </svg>
       ) : (
-        <svg viewBox="0 0 32 32" className="size-7 md:size-8" fill="none">
+        <svg viewBox="0 0 32 32" className="size-8 md:size-9" fill="none">
           <path
-            d="M10.5 10.5 21.5 21.5M21.5 10.5 10.5 21.5"
+            d="M10 10 22 22M22 10 10 22"
             stroke="currentColor"
-            strokeWidth="2.5"
+            strokeWidth="3"
             strokeLinecap="round"
           />
         </svg>
@@ -185,7 +182,7 @@ export function VerdictCard({
 
       <header
         className={cn(
-          "grid gap-5 border-b border-rule-soft border-l-[6px] bg-card px-5 py-5 md:grid-cols-[0.85fr_1.15fr] md:px-6 md:py-6",
+          "grid gap-5 border-b border-rule-soft border-l-[6px] bg-paper px-5 py-5 md:grid-cols-[0.85fr_1.15fr] md:px-6 md:py-6",
           RECOMMENDATION_BORDER[structured.overall_recommendation],
         )}
       >
@@ -245,10 +242,19 @@ export function VerdictCard({
 
       {showRationale ? (
         <details className="group px-5 py-4">
-          <summary className="cursor-pointer list-none font-sans text-sm font-semibold text-ink underline decoration-rule-soft underline-offset-4 marker:content-none group-open:mb-4">
-            {RUN_PAGE_COPY.rationaleToggle}
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-sans text-sm font-semibold text-ink marker:content-none">
+            <DisclosureChevron />
+            <span className="underline decoration-rule-soft underline-offset-4">
+              {RUN_PAGE_COPY.rationaleToggle}
+            </span>
+            <span className="font-sans text-xs font-medium text-ink-subtle group-open:hidden">
+              Show
+            </span>
+            <span className="hidden font-sans text-xs font-medium text-ink-subtle group-open:inline">
+              Hide
+            </span>
           </summary>
-          <div className="grid gap-3 border-t border-rule-soft pt-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 border-t border-rule-soft pt-4 sm:grid-cols-2">
             {hasStrengths ? (
               <section
                 aria-label={RUN_PAGE_COPY.rationaleStrengths}
@@ -258,7 +264,7 @@ export function VerdictCard({
                   <Sparkles className="size-3.5" aria-hidden />
                   {RUN_PAGE_COPY.rationaleStrengths}
                 </p>
-                <ul className="mt-3 space-y-2.5">
+                <ul className="mt-3 list-disc space-y-2.5 pl-5 marker:text-judge-customer">
                   {structured.top_strengths.map((item, index) => (
                     <li
                       key={index}
@@ -279,7 +285,7 @@ export function VerdictCard({
                   <AlertTriangle className="size-3.5" aria-hidden />
                   {RUN_PAGE_COPY.rationaleRisks}
                 </p>
-                <ul className="mt-3 space-y-2.5">
+                <ul className="mt-3 list-disc space-y-2.5 pl-5 marker:text-conditional">
                   {structured.top_risks.map((item, index) => (
                     <li
                       key={index}

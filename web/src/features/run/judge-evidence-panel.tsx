@@ -12,37 +12,19 @@ import {
   type VerdictLabel,
 } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
+import { DisclosureChevron } from "@/ui/disclosure-chevron";
 
 import { ScoreDeltaBadge } from "../appeal/score-delta-badge";
 
 import { JUDGE_ICON, JUDGE_SOFT } from "./judge-visual";
 import { RUN_PAGE_COPY } from "./run-page-copy";
+import { judgeLensNextCopy, proofChecklist, sameCopy } from "./same-copy";
 
 const STANCE_PILL: Record<VerdictLabel, string> = {
   PASS: "bg-pass/15 text-pass",
   FAIL: "bg-fail/15 text-fail",
   CONDITIONAL: "bg-conditional/15 text-conditional",
 };
-
-/** ponytail: split proof asks on bullets/newlines; ceiling is one paragraph → one item. */
-function proofChecklist(ask: string): string[] {
-  const trimmed = ask.trim();
-  if (!trimmed) return [];
-  const parts = trimmed
-    .split(/\n+|(?:\s*[•\-–—□☐]\s+)/)
-    .map((part) => part.replace(/^\d+[.)]\s*/, "").trim())
-    .filter(Boolean);
-  if (parts.length >= 2) return parts.slice(0, 5);
-  return [trimmed];
-}
-
-function takeawayLine(verdict: Verdict): string {
-  const fix = verdict.recommended_fix?.trim();
-  if (fix) return fix;
-  const concern = verdict.key_concern.trim();
-  const sentence = concern.match(/^(.+?[.!?])(?:\s|$)/);
-  return (sentence?.[1] ?? concern).trim();
-}
 
 export function JudgeEvidencePanel({
   judges,
@@ -80,11 +62,23 @@ export function JudgeEvidencePanel({
   const baseline = revoteBaseline[activeId];
   const scoreDelta =
     baseline && verdict ? verdict.score - baseline.score : null;
-  const proofItems = verdict?.evidence_to_change_verdict
-    ? proofChecklist(verdict.evidence_to_change_verdict)
-    : [];
   const quote = verdict?.key_concern?.trim() || "";
-  const takeaway = verdict ? takeawayLine(verdict) : "";
+  const lensNext = verdict
+    ? judgeLensNextCopy({
+        recommendedFix: verdict.recommended_fix,
+        evidenceAsk: verdict.evidence_to_change_verdict,
+        changeReason: revoteChangeReasons[activeId],
+      })
+    : { nextAction: null, proofExtra: null, changeReason: null };
+  const extraProofItems = lensNext.proofExtra
+    ? proofChecklist(lensNext.proofExtra)
+    : [];
+  const roast = verdict?.roast?.trim() || "";
+  const showBeforeDebate =
+    Boolean(baseline) && scoreDelta != null && scoreDelta !== 0;
+  const showChangeReason =
+    Boolean(lensNext.changeReason) && scoreDelta != null && scoreDelta !== 0;
+  const hasReasoningBody = Boolean(roast || showBeforeDebate || showChangeReason);
   const panelId = `${baseId}-panel`;
   const tablistId = `${baseId}-tabs`;
 
@@ -212,24 +206,29 @@ export function JudgeEvidencePanel({
               </blockquote>
             ) : null}
 
-            {takeaway && takeaway !== quote ? (
+            {lensNext.nextAction &&
+            !(quote && sameCopy(lensNext.nextAction, quote)) ? (
               <div>
                 <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                  {RUN_PAGE_COPY.judgeKeyTakeaway}
+                  {RUN_PAGE_COPY.judgeNextForLens}
+                  <span className="font-medium normal-case tracking-normal text-ink-subtle">
+                    {" "}
+                    · {meta.lensTag}
+                  </span>
                 </p>
                 <p className="mt-1.5 font-sans text-sm leading-relaxed text-ink">
-                  {takeaway}
+                  {lensNext.nextAction}
                 </p>
               </div>
             ) : null}
 
-            {proofItems.length > 0 ? (
+            {extraProofItems.length > 0 ? (
               <div>
                 <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   {RUN_PAGE_COPY.judgeProofToChange}
                 </p>
                 <ul className="mt-2 space-y-2">
-                  {proofItems.map((item) => (
+                  {extraProofItems.map((item) => (
                     <li
                       key={item}
                       className="flex gap-2 font-sans text-sm leading-snug text-ink"
@@ -249,26 +248,31 @@ export function JudgeEvidencePanel({
                   </p>
                 ) : null}
               </div>
+            ) : duplicateEvidenceJudges.has(activeId) && lensNext.nextAction ? (
+              <p className="font-sans text-xs text-ink-subtle" role="status">
+                Same bar as another judge — use lens-specific proof when presenting
+                evidence.
+              </p>
             ) : null}
 
-            {(verdict.roast?.trim() ||
-              (scoreDelta != null &&
-                scoreDelta !== 0 &&
-                revoteChangeReasons[activeId]?.trim())) && (
+            {hasReasoningBody ? (
               <details className="group border-t border-rule-soft pt-3">
-                <summary className="cursor-pointer list-none font-sans text-sm font-semibold text-ink-muted underline decoration-rule-soft underline-offset-4 marker:content-none hover:text-ink">
-                  {RUN_PAGE_COPY.judgeReadReasoning}
+                <summary className="flex cursor-pointer list-none items-center gap-2 font-sans text-sm font-semibold text-ink-muted marker:content-none hover:text-ink">
+                  <DisclosureChevron />
+                  <span className="underline decoration-rule-soft underline-offset-4">
+                    {RUN_PAGE_COPY.judgeReadReasoning}
+                  </span>
                 </summary>
                 <div className="mt-3 space-y-3">
-                  {revoteChangeReasons[activeId]?.trim() &&
-                  scoreDelta != null &&
-                  scoreDelta !== 0 ? (
+                  {showChangeReason ? (
                     <p className="font-sans text-sm text-ink-muted">
-                      <span className="font-semibold text-ink">Why it moved:</span>{" "}
-                      {revoteChangeReasons[activeId]}
+                      <span className="font-semibold text-ink">
+                        {RUN_PAGE_COPY.judgeWhyMoved}:
+                      </span>{" "}
+                      {lensNext.changeReason}
                     </p>
                   ) : null}
-                  {baseline && scoreDelta != null && scoreDelta !== 0 ? (
+                  {showBeforeDebate && baseline ? (
                     <p className="font-sans text-sm text-ink-muted">
                       <span className="font-semibold text-ink">
                         {RUN_PAGE_COPY.judgeBeforeDebate}:
@@ -278,14 +282,14 @@ export function JudgeEvidencePanel({
                       {baseline.key_concern}
                     </p>
                   ) : null}
-                  {verdict.roast?.trim() ? (
+                  {roast ? (
                     <p className="font-sans text-sm italic leading-relaxed text-ink-muted">
-                      {verdict.roast}
+                      {roast}
                     </p>
                   ) : null}
                 </div>
               </details>
-            )}
+            ) : null}
           </div>
         )}
       </div>

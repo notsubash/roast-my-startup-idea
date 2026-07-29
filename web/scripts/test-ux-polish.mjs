@@ -197,7 +197,7 @@ assert.ok(
 );
 assert.doesNotMatch(verdictCard, /RECOMMENDATION_SURFACE/);
 assert.match(verdictCard, /RecommendationStamp/);
-assert.match(verdictCard, /border-l-\[6px\] bg-card/);
+assert.match(verdictCard, /border-l-\[6px\] bg-paper/);
 
 const workflowBrief = read("src/features/run/workflow-brief.tsx");
 assert.match(workflowBrief, /blockerPanelCopy/);

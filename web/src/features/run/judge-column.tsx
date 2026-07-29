@@ -11,6 +11,7 @@ import { ScoreDeltaBadge } from "../appeal/score-delta-badge";
 
 import { JudgeProfileChip } from "./judge-profile-chip";
 import { RUN_PAGE_COPY } from "./run-page-copy";
+import { judgeLensNextCopy } from "./same-copy";
 import { VerdictStamp } from "./verdict-stamp";
 
 function JudgeLensTag({ meta }: { meta: (typeof JUDGE_META)[JudgeId] }) {
@@ -75,13 +76,13 @@ function CompactJudgeColumnBody({
   evidenceAsk: string | undefined;
 }) {
   const scoreChanged = scoreDelta != null && scoreDelta !== 0 && baseline;
-  const scoreChangeReasonTrimmed = scoreChangeReason?.trim();
-  const showScoreChangeReason =
-    scoreChangeReasonTrimmed &&
-    scoreChanged &&
-    scoreChangeReasonTrimmed !== evidenceAsk;
+  const lensNext = judgeLensNextCopy({
+    recommendedFix: verdict.recommended_fix,
+    evidenceAsk: evidenceAsk,
+    changeReason: scoreChangeReason,
+  });
   const hasDetails =
-    Boolean(verdict.recommended_fix?.trim()) ||
+    Boolean(lensNext.changeReason) ||
     Boolean(verdict.roast?.trim()) ||
     Boolean(scoreChanged);
 
@@ -102,10 +103,10 @@ function CompactJudgeColumnBody({
         {verdict.key_concern}
       </p>
 
-      {evidenceAsk ? (
+      {lensNext.nextAction ? (
         <p className="mt-3 font-sans text-sm leading-relaxed text-ink-muted">
-          <span className="font-semibold text-ink">{RUN_PAGE_COPY.judgeProofNeeded}:</span>{" "}
-          {evidenceAsk}
+          <span className="font-semibold text-ink">{RUN_PAGE_COPY.judgeNextForLens}:</span>{" "}
+          {lensNext.nextAction}
         </p>
       ) : null}
       {evidenceAskCollides ? (
@@ -120,16 +121,18 @@ function CompactJudgeColumnBody({
             {RUN_PAGE_COPY.judgeFullRead}
           </summary>
           <div className="mt-3 space-y-3 border-t border-rule-soft pt-3">
-            {verdict.recommended_fix?.trim() ? (
+            {lensNext.proofExtra ? (
               <p className="font-sans text-sm text-ink-muted">
-                <span className="font-semibold text-ink">{RUN_PAGE_COPY.judgeRecommendedFix}:</span>{" "}
-                {verdict.recommended_fix.trim()}
+                <span className="font-semibold text-ink">
+                  {RUN_PAGE_COPY.judgeProofToChange}:
+                </span>{" "}
+                {lensNext.proofExtra}
               </p>
             ) : null}
-            {showScoreChangeReason ? (
+            {lensNext.changeReason && scoreChanged ? (
               <p className="font-sans text-sm text-ink-muted">
-                <span className="font-semibold text-ink">Why it moved:</span>{" "}
-                {scoreChangeReasonTrimmed}
+                <span className="font-semibold text-ink">{RUN_PAGE_COPY.judgeWhyMoved}:</span>{" "}
+                {lensNext.changeReason}
               </p>
             ) : null}
             {scoreChanged && baseline ? (

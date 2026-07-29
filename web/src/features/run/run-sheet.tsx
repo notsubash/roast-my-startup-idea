@@ -484,18 +484,20 @@ function RunSheetContent({
 
           {status === "completed" && !showJudgeSkeletons ? (
             <div className="space-y-5">
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
                 <JudgeEvidencePanel
                   judges={stream.judges}
                   revoteBaseline={stream.revoteBaseline}
                   revoteChangeReasons={stream.revoteChangeReasons}
                   duplicateEvidenceJudges={duplicateEvidenceJudges}
+                  className="self-start"
                 />
                 <DebateTimeline
                   turns={stream.debateTurns}
                   currentRound={stream.currentRound ?? 0}
                   allowEmpty={false}
                   transcriptHref="#deep-dive-heading"
+                  className="self-start"
                 />
               </div>
               <JudgePanelFootnotes
