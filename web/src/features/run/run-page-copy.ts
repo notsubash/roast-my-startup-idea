@@ -213,7 +213,7 @@ export const EVIDENCE_COPY = {
   submitFailedDetail: "Could not submit evidence.",
   resultTitle: "Evidence result",
   resultLead:
-    "Updated verdicts after your evidence. Outcome badges show whether each judge changed or stayed unchanged.",
+    "Updated verdicts after your evidence. Outcome badges show whether each judge's proof ask matched your artifact — not whether a score moved.",
   progressTitle: "Progress update",
   panelScore: "Panel score",
   confidence: "Panel agreement",

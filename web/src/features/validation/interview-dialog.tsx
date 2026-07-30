@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { DIALOG_COPY } from "@/features/run/run-page-copy";
 import {
+  createEvidence,
   createInterview,
   updateAssumption,
   type Assumption,
@@ -292,8 +293,40 @@ export function InterviewDialog({
                 {
                   onSuccess: async () => {
                     const directed = acceptedLinks.filter(
-                      (link) => link.direction !== "unclear",
+                      (link) =>
+                        link.direction === "supports" ||
+                        link.direction === "contradicts",
                     );
+                    // ponytail: quote evidence carries assumption_links → server emits BeliefUpdates.
+                    if (acceptedLinks.length > 0) {
+                      const quoteBody =
+                        extractedQuotes[0]?.trim() ||
+                        aiSummary?.trim() ||
+                        interviewNotes.trim().slice(0, 2000);
+                      try {
+                        await createEvidence(workspaceId, {
+                          type: "interview_quote",
+                          content: quoteBody,
+                          strength: "moderate",
+                          source: personLabel,
+                          occurred_at: null,
+                          assumption_ids: acceptedLinks.map((l) => l.assumption_id),
+                          assumption_links: acceptedLinks.map((link) => ({
+                            assumption_id: link.assumption_id,
+                            direction: link.direction,
+                            rationale: link.rationale ?? null,
+                          })),
+                          experiment_id: null,
+                          ai_provenance: confirmProvenance({
+                            assist_type: "summarize_interview",
+                          }),
+                        });
+                      } catch {
+                        toast.error(
+                          "Interview saved, but belief-linked evidence could not be created",
+                        );
+                      }
+                    }
                     const priorStatuses = new Map(
                       directed.map((link) => {
                         const match = assumptions.find((a) => a.id === link.assumption_id);

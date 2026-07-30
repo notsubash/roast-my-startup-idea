@@ -255,6 +255,11 @@ def run_appeal(
         revised_structured_synthesis=revised_structured,
         target_judges=resolved_targets,
         evidence_outcomes=tuple(
-            appeal_judge_outcomes(roast_panel, revised_panel, resolved_targets)
+            appeal_judge_outcomes(
+                roast_panel,
+                revised_panel,
+                resolved_targets,
+                experiment_context=experiment_context,
+            )
         ),
     )

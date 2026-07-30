@@ -57,6 +57,7 @@ export type Evidence = {
   content: string;
   occurred_at: string | null;
   assumption_ids: string[];
+  assumption_links?: AssumptionLinkProposal[];
   experiment_id: string | null;
   worksheet_version_id: string | null;
   ai_provenance?: AiProvenance | null;
@@ -152,7 +153,48 @@ export type InterviewQuestion = {
 
 export type AssumptionLinkProposal = {
   assumption_id: string;
-  direction: "supports" | "contradicts" | "unclear";
+  direction: "supports" | "contradicts" | "mixed" | "irrelevant" | "unclear";
+  rationale?: string | null;
+};
+
+export type BeliefKind = "strengthened" | "weakened" | "unchanged" | "reframed";
+
+export type BeliefUpdate = {
+  id: string;
+  workspace_id: string;
+  assumption_id: string;
+  kind: BeliefKind;
+  rationale: string;
+  evidence_ids: string[];
+  experiment_id: string | null;
+  worksheet_version_id: string | null;
+  run_id: string | null;
+  ai_provenance?: AiProvenance | null;
+  created_at: string;
+};
+
+export type RankedAssumption = {
+  assumption_id: string;
+  consequence: "high" | "medium" | "low";
+  uncertainty: "high" | "medium" | "low";
+  testability: "high" | "medium" | "low";
+  rationale: string;
+};
+
+export type FalsificationPlan = {
+  ranked: RankedAssumption[];
+  experiment: Omit<
+    Experiment,
+    "id" | "workspace_id" | "result" | "decision" | "worksheet_version_id"
+  >;
+};
+
+export type ReviewEligibility = {
+  meaningful_new_evidence: boolean;
+  completed_experiment: boolean;
+  worksheet_version_changed: boolean;
+  eligible: boolean;
+  reasons: string[];
 };
 
 export type AssistActionProposal = {
@@ -402,6 +444,37 @@ export async function createEvidence(
   });
 }
 
+export async function listBeliefUpdates(workspaceId: string): Promise<BeliefUpdate[]> {
+  return apiClient<BeliefUpdate[]>(`/api/workspaces/${workspaceId}/belief-updates`);
+}
+
+export async function createBeliefUpdate(
+  workspaceId: string,
+  body: {
+    assumption_id: string;
+    kind: BeliefKind;
+    rationale: string;
+    evidence_ids?: string[];
+    experiment_id?: string | null;
+    worksheet_version_id?: string | null;
+    run_id?: string | null;
+    ai_provenance?: AiProvenance | null;
+  },
+): Promise<BeliefUpdate> {
+  return apiClient<BeliefUpdate>(`/api/workspaces/${workspaceId}/belief-updates`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getReviewEligibility(
+  workspaceId: string,
+): Promise<ReviewEligibility> {
+  return apiClient<ReviewEligibility>(
+    `/api/workspaces/${workspaceId}/review-eligibility`,
+  );
+}
+
 export async function deleteEvidence(
   workspaceId: string,
   evidenceId: string,
@@ -457,6 +530,16 @@ export async function suggestExperiment(
   >;
 }> {
   return apiClient(`/api/workspaces/${workspaceId}/assist/suggest-experiment`, {
+    method: "POST",
+    body: JSON.stringify(body ?? {}),
+  });
+}
+
+export async function planFalsification(
+  workspaceId: string,
+  body?: { checklist_stage?: ValidationStage },
+): Promise<FalsificationPlan> {
+  return apiClient(`/api/workspaces/${workspaceId}/assist/falsification-plan`, {
     method: "POST",
     body: JSON.stringify(body ?? {}),
   });

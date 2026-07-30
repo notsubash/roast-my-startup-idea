@@ -127,7 +127,10 @@ function VersionComparisonContent({
     diff.removed.length > 0 ||
     diff.added.length > 0 ||
     diff.changed.length > 0 ||
-    diff.evidenceAdded.length > 0;
+    diff.evidenceAdded.length > 0 ||
+    diff.resolved.length > 0 ||
+    diff.unchangedBlockers.length > 0 ||
+    diff.decisionChanged;
 
   return (
     <>
@@ -137,7 +140,7 @@ function VersionComparisonContent({
 
       <div className="mt-6 rounded-md border border-rule-soft bg-paper-2 px-5 py-4">
         <p className="font-sans text-sm text-ink">
-          <span className="font-semibold text-ink">{VERSION_COPY.scoreDeltaReason}:</span>{" "}
+          <span className="font-semibold text-ink">What changed:</span>{" "}
           {diff.reasonSummary}
         </p>
         <details className="mt-3">
@@ -176,6 +179,12 @@ function VersionComparisonContent({
 
       {hasDiffItems ? (
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
+          <DiffList title="Resolved risks" items={diff.resolved} variant="removed" />
+          <DiffList
+            title="Unchanged blockers"
+            items={diff.unchangedBlockers}
+            variant="evidence"
+          />
           <DiffList title={VERSION_COPY.removed} items={diff.removed} variant="removed" />
           <DiffList title={VERSION_COPY.added} items={diff.added} variant="added" />
           {diff.changed.length > 0 && (
@@ -207,10 +216,19 @@ function VersionComparisonContent({
             items={diff.evidenceAdded}
             variant="evidence"
           />
+          {diff.decisionChanged ? (
+            <p className="lg:col-span-2 font-sans text-sm text-ink">
+              Decision changed
+              {diff.decisionBefore && diff.decisionAfter
+                ? `: ${diff.decisionBefore} → ${diff.decisionAfter}`
+                : "."}
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="mt-6 font-sans text-sm text-ink-muted">
-          Judge concerns are unchanged between versions — only scores moved.
+          Concern wording looks unchanged between versions. Relationship is
+          unknown if concerns were reframed without new evidence.
         </p>
       )}
 

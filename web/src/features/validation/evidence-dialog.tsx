@@ -241,6 +241,11 @@ export function EvidenceDialog({
                   occurred_at:
                     competitorIntel.length > 0 ? new Date().toISOString() : null,
                   assumption_ids: acceptedLinks.map((link) => link.assumption_id),
+                  assumption_links: acceptedLinks.map((link) => ({
+                    assumption_id: link.assumption_id,
+                    direction: link.direction,
+                    rationale: link.rationale ?? null,
+                  })),
                   experiment_id: null,
                   ai_provenance:
                     competitorIntel.length > 0
@@ -252,7 +257,9 @@ export function EvidenceDialog({
                 {
                   onSuccess: async () => {
                     const directed = acceptedLinks.filter(
-                      (link) => link.direction !== "unclear",
+                      (link) =>
+                        link.direction === "supports" ||
+                        link.direction === "contradicts",
                     );
                     const priorStatuses = new Map(
                       directed.map((link) => {

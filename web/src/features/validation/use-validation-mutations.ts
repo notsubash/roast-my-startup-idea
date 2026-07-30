@@ -16,6 +16,7 @@ import {
   mapEvidence,
   persistAssumptions,
   suggestExperiment,
+  planFalsification,
   suggestInterviewQuestions,
   summarizeInterview,
   updateAssumption,
@@ -39,6 +40,7 @@ export function useValidationMutations(workspaceId: string) {
       queryKey: validationOverviewQueryKey(workspaceId),
     });
     void queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) });
+    void queryClient.invalidateQueries({ queryKey: ["belief-updates", workspaceId] });
   };
 
   const mutationError = (fallback: string) => (err: unknown) => {
@@ -85,6 +87,11 @@ export function useValidationMutations(workspaceId: string) {
   const suggestExperimentMutation = useMutation({
     mutationFn: () => suggestExperiment(workspaceId),
     onError: mutationError("Suggest failed"),
+  });
+
+  const planFalsificationMutation = useMutation({
+    mutationFn: () => planFalsification(workspaceId),
+    onError: mutationError("Could not plan falsification test"),
   });
 
   const competitorScanMutation = useMutation({
@@ -175,6 +182,7 @@ export function useValidationMutations(workspaceId: string) {
     mapEvidenceMutation,
     saveEvidenceMutation,
     suggestExperimentMutation,
+    planFalsificationMutation,
     competitorScanMutation,
     extractAssumptionsMutation,
     persistAssumptionsMutation,

@@ -54,22 +54,28 @@ export function AssumptionLinkReview({
               >
                 <option value="supports">Supports</option>
                 <option value="contradicts">Contradicts</option>
+                <option value="mixed">Mixed</option>
+                <option value="irrelevant">Irrelevant</option>
                 <option value="unclear">Unclear</option>
               </select>
+              {link.rationale ? (
+                <p className="w-full font-sans text-xs text-ink-3">{link.rationale}</p>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
                 variant={link.accepted ? "outline" : "default"}
-                disabled={link.accepted}
                 onClick={() =>
                   onChange(
                     links.map((current, linkIndex) =>
-                      linkIndex === index ? { ...current, accepted: true } : current,
+                      linkIndex === index
+                        ? { ...current, accepted: !current.accepted }
+                        : current,
                     ),
                   )
                 }
               >
-                {link.accepted ? "Accepted" : "Accept"}
+                {link.accepted ? "Accepted · click to undo" : "Accept"}
               </Button>
               <Button
                 type="button"

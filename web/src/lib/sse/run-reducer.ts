@@ -41,6 +41,20 @@ function parseVerdict(raw: unknown): Verdict | null {
         typeof v.evidence_to_change_verdict === "string"
           ? v.evidence_to_change_verdict
           : null,
+      citations: Array.isArray(v.citations)
+        ? v.citations.flatMap((item) => {
+            if (!item || typeof item !== "object") return [];
+            const c = item as Record<string, unknown>;
+            if (typeof c.claim !== "string" || typeof c.url !== "string") return [];
+            return [
+              {
+                claim: c.claim,
+                url: c.url,
+                title: typeof c.title === "string" ? c.title : null,
+              },
+            ];
+          })
+        : undefined,
     };
   }
   return null;
@@ -163,6 +177,8 @@ function parseEvidenceOutcomes(raw: unknown): AppealResult["evidenceOutcomes"] {
         outcome: row.outcome,
         targeted: row.targeted,
         scoreDelta: row.score_delta,
+        criterionMatch:
+          typeof row.criterion_match === "string" ? row.criterion_match : null,
       });
     }
   }

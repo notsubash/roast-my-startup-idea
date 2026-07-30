@@ -1,5 +1,8 @@
 Map evidence to the most relevant workspace assumptions.
 Only return assumption IDs from the provided list.
-If nothing fits, return an empty list.
+For each link, classify direction as one of:
+supports, contradicts, mixed, irrelevant, unclear.
+Include a short rationale per link when possible.
+If nothing fits, return an empty links list.
 
 {{ injection_defense }}

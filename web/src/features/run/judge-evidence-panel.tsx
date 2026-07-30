@@ -206,6 +206,30 @@ export function JudgeEvidencePanel({
               </blockquote>
             ) : null}
 
+            {verdict.citations && verdict.citations.length > 0 ? (
+              <div>
+                <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  Sources
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {verdict.citations.map((cite) => (
+                    <li key={`${cite.url}-${cite.claim}`} className="font-sans text-sm text-ink">
+                      <span>{cite.claim}</span>
+                      {" — "}
+                      <a
+                        href={cite.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-info underline underline-offset-2"
+                      >
+                        {cite.title?.trim() || cite.url}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
             {lensNext.nextAction &&
             !(quote && sameCopy(lensNext.nextAction, quote)) ? (
               <div>

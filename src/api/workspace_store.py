@@ -9,6 +9,7 @@ import threading
 from uuid import uuid4
 
 from config import PROJECT_ROOT
+from validation.belief import belief_drafts_from_links, merge_assumption_ids, require_cited_state
 from validation.compose import compose_generated_document
 from validation.lifecycle import compute_lifecycle
 from validation.provenance import finalize_writeback_provenance
@@ -16,7 +17,10 @@ from validation.readiness import evaluate_readiness
 from validation.schemas import (
     AiProvenance,
     Assumption,
+    AssumptionLinkProposal,
+    BeliefUpdate,
     CreateAssumptionRequest,
+    CreateBeliefUpdateRequest,
     CreateEvidenceRequest,
     CreateExperimentRequest,
     CreateInterviewRequest,
@@ -162,6 +166,22 @@ CREATE TABLE IF NOT EXISTS assist_events (
 );
 CREATE INDEX IF NOT EXISTS idx_assist_events_workspace
     ON assist_events (workspace_id, assist_type);
+
+CREATE TABLE IF NOT EXISTS belief_updates (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    assumption_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    evidence_ids_json TEXT NOT NULL DEFAULT '[]',
+    experiment_id TEXT,
+    worksheet_version_id TEXT,
+    run_id TEXT,
+    ai_provenance_json TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_belief_updates_workspace
+    ON belief_updates (workspace_id, created_at DESC);
 """
 
 
@@ -181,6 +201,7 @@ class WorkspaceStore:
         self._migrate_experiments_version_column()
         self._migrate_created_at_columns()
         self._migrate_phase2_columns()
+        self._migrate_phase3_columns()
         self._conn.commit()
 
     def _migrate_experiments_version_column(self) -> None:
@@ -207,6 +228,12 @@ class WorkspaceStore:
         except sqlite3.OperationalError:
             pass
 
+    def _migrate_phase3_columns(self) -> None:
+        try:
+            self._conn.execute("ALTER TABLE evidence ADD COLUMN assumption_links_json TEXT")
+        except sqlite3.OperationalError:
+            pass
+
     @staticmethod
     def _dump_provenance(value: AiProvenance | None) -> str | None:
         return value.model_dump_json() if value is not None else None
@@ -216,6 +243,19 @@ class WorkspaceStore:
         if not raw:
             return None
         return AiProvenance.model_validate_json(raw)
+
+    @staticmethod
+    def _dump_assumption_links(links: list[AssumptionLinkProposal]) -> str:
+        return json.dumps([link.model_dump(mode="json") for link in links])
+
+    @staticmethod
+    def _load_assumption_links(raw: str | None) -> list[AssumptionLinkProposal]:
+        if not raw:
+            return []
+        data = json.loads(raw)
+        if not isinstance(data, list):
+            return []
+        return [AssumptionLinkProposal.model_validate(item) for item in data]
 
     @staticmethod
     def _dump_planned_questions(questions: list[InterviewQuestion]) -> str:
@@ -1097,7 +1137,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
                        assumption_ids_json, experiment_id, worksheet_version_id,
-                       ai_provenance_json
+                       ai_provenance_json, assumption_links_json
                 FROM evidence WHERE workspace_id = ?
                 ORDER BY occurred_at DESC, rowid DESC
                 """,
@@ -1111,7 +1151,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
                        assumption_ids_json, experiment_id, worksheet_version_id,
-                       ai_provenance_json
+                       ai_provenance_json, assumption_links_json
                 FROM evidence WHERE id = ? AND workspace_id = ?
                 """,
                 (evidence_id, workspace_id),
@@ -1119,7 +1159,12 @@ class WorkspaceStore:
         return self._row_to_evidence(row) if row else None
 
     def create_evidence(self, workspace_id: str, body: CreateEvidenceRequest) -> Evidence:
-        assumption_ids = self._require_assumption_ids(workspace_id, body.assumption_ids)
+        links = list(body.assumption_links or [])
+        assumption_ids = self._require_assumption_ids(
+            workspace_id, merge_assumption_ids(body.assumption_ids, links)
+        )
+        # Drop links whose assumption was rejected by FK check.
+        links = [link for link in links if link.assumption_id in assumption_ids]
         evidence_id = str(uuid4())
         version = self.get_current_version(workspace_id)
         version_id = body.worksheet_version_id or (version.id if version else None)
@@ -1132,8 +1177,8 @@ class WorkspaceStore:
                 INSERT INTO evidence
                     (id, workspace_id, type, strength, source, content, occurred_at,
                      assumption_ids_json, experiment_id, worksheet_version_id, created_at,
-                     ai_provenance_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     ai_provenance_json, assumption_links_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     evidence_id,
@@ -1148,6 +1193,7 @@ class WorkspaceStore:
                     version_id,
                     now,
                     self._dump_provenance(provenance),
+                    self._dump_assumption_links(links),
                 ),
             )
             self._conn.commit()
@@ -1161,7 +1207,7 @@ class WorkspaceStore:
                 object_type="evidence",
                 object_id=evidence_id,
             )
-        return Evidence(
+        evidence = Evidence(
             id=evidence_id,
             workspace_id=workspace_id,
             type=body.type,
@@ -1170,10 +1216,25 @@ class WorkspaceStore:
             content=body.content,
             occurred_at=body.occurred_at,
             assumption_ids=assumption_ids,
+            assumption_links=links,
             experiment_id=body.experiment_id,
             worksheet_version_id=version_id,
             ai_provenance=provenance,
         )
+        # Founder already confirmed links by saving evidence → emit belief events.
+        for draft in belief_drafts_from_links(
+            links,
+            evidence_id=evidence_id,
+            worksheet_version_id=version_id,
+            experiment_id=body.experiment_id,
+        ):
+            if provenance is not None:
+                draft = draft.model_copy(update={"ai_provenance": provenance})
+            try:
+                self.create_belief_update(workspace_id, draft)
+            except ValueError as exc:
+                raise ValueError(f"Could not record belief update: {exc}") from exc
+        return evidence
 
     def update_evidence(
         self, workspace_id: str, evidence_id: str, body: UpdateEvidenceRequest
@@ -1182,7 +1243,17 @@ class WorkspaceStore:
         if current is None:
             return None
         patch = body.model_dump(exclude_unset=True)
-        if "assumption_ids" in patch:
+        if "assumption_links" in patch:
+            links = [
+                AssumptionLinkProposal.model_validate(item) if isinstance(item, dict) else item
+                for item in (patch["assumption_links"] or [])
+            ]
+            patch["assumption_links"] = links
+            ids = patch.get("assumption_ids", current.assumption_ids)
+            patch["assumption_ids"] = self._require_assumption_ids(
+                workspace_id, merge_assumption_ids(ids or [], links)
+            )
+        elif "assumption_ids" in patch:
             patch["assumption_ids"] = self._require_assumption_ids(
                 workspace_id, patch["assumption_ids"]
             )
@@ -1195,7 +1266,8 @@ class WorkspaceStore:
                 """
                 UPDATE evidence
                 SET type = ?, strength = ?, source = ?, content = ?, occurred_at = ?,
-                    assumption_ids_json = ?, experiment_id = ?, ai_provenance_json = ?
+                    assumption_ids_json = ?, experiment_id = ?, ai_provenance_json = ?,
+                    assumption_links_json = ?
                 WHERE id = ? AND workspace_id = ?
                 """,
                 (
@@ -1207,6 +1279,7 @@ class WorkspaceStore:
                     json.dumps(updated.assumption_ids),
                     updated.experiment_id,
                     self._dump_provenance(updated.ai_provenance),
+                    self._dump_assumption_links(updated.assumption_links),
                     evidence_id,
                     workspace_id,
                 ),
@@ -1214,7 +1287,108 @@ class WorkspaceStore:
             self._conn.commit()
         self.touch_workspace(workspace_id)
         self.sync_lifecycle(workspace_id)
+        if "assumption_links" in patch:
+            prior_keys = {(link.assumption_id, link.direction) for link in current.assumption_links}
+            new_links = [
+                link
+                for link in updated.assumption_links
+                if (link.assumption_id, link.direction) not in prior_keys
+            ]
+            for draft in belief_drafts_from_links(
+                new_links,
+                evidence_id=evidence_id,
+                worksheet_version_id=updated.worksheet_version_id,
+                experiment_id=updated.experiment_id,
+            ):
+                if updated.ai_provenance is not None:
+                    draft = draft.model_copy(update={"ai_provenance": updated.ai_provenance})
+                try:
+                    self.create_belief_update(workspace_id, draft)
+                except ValueError as exc:
+                    # ponytail: surface link→belief failures; do not silently drop founder intent.
+                    raise ValueError(f"Could not record belief update: {exc}") from exc
         return updated
+
+    def list_belief_updates(self, workspace_id: str) -> list[BeliefUpdate]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT id, workspace_id, assumption_id, kind, rationale, evidence_ids_json,
+                       experiment_id, worksheet_version_id, run_id, ai_provenance_json, created_at
+                FROM belief_updates
+                WHERE workspace_id = ?
+                ORDER BY created_at DESC, rowid DESC
+                """,
+                (workspace_id,),
+            ).fetchall()
+        return [self._row_to_belief_update(r) for r in rows]
+
+    def create_belief_update(
+        self, workspace_id: str, body: CreateBeliefUpdateRequest
+    ) -> BeliefUpdate:
+        require_cited_state(body)
+        if self.get_assumption(workspace_id, body.assumption_id) is None:
+            raise ValueError(f"Unknown assumption_id: {body.assumption_id}")
+        evidence_ids = self._require_evidence_ids(workspace_id, body.evidence_ids)
+        if body.experiment_id and self.get_experiment(workspace_id, body.experiment_id) is None:
+            raise ValueError(f"Unknown experiment_id: {body.experiment_id}")
+        update_id = str(uuid4())
+        now = datetime.now(UTC)
+        provenance = finalize_writeback_provenance(body.ai_provenance)
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO belief_updates
+                    (id, workspace_id, assumption_id, kind, rationale, evidence_ids_json,
+                     experiment_id, worksheet_version_id, run_id, ai_provenance_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    update_id,
+                    workspace_id,
+                    body.assumption_id,
+                    body.kind,
+                    body.rationale,
+                    json.dumps(evidence_ids),
+                    body.experiment_id,
+                    body.worksheet_version_id,
+                    body.run_id,
+                    self._dump_provenance(provenance),
+                    now.isoformat(),
+                ),
+            )
+            self._conn.commit()
+        self.touch_workspace(workspace_id)
+        if provenance is not None:
+            self.record_assist_event(
+                workspace_id,
+                assist_type=provenance.assist_type,
+                outcome="accepted",
+                object_type="belief_update",
+                object_id=update_id,
+            )
+        return BeliefUpdate(
+            id=update_id,
+            workspace_id=workspace_id,
+            assumption_id=body.assumption_id,
+            kind=body.kind,
+            rationale=body.rationale,
+            evidence_ids=evidence_ids,
+            experiment_id=body.experiment_id,
+            worksheet_version_id=body.worksheet_version_id,
+            run_id=body.run_id,
+            ai_provenance=provenance,
+            created_at=now,
+        )
+
+    def _require_evidence_ids(self, workspace_id: str, evidence_ids: list[str]) -> list[str]:
+        if not evidence_ids:
+            return []
+        known = {item.id for item in self.list_evidence(workspace_id)}
+        missing = [eid for eid in evidence_ids if eid not in known]
+        if missing:
+            raise ValueError(f"Unknown evidence_ids: {missing}")
+        return list(evidence_ids)
 
     def delete_evidence(self, workspace_id: str, evidence_id: str) -> bool:
         with self._lock:
@@ -1461,6 +1635,10 @@ class WorkspaceStore:
     @staticmethod
     def _row_to_evidence(row: tuple) -> Evidence:
         occurred = datetime.fromisoformat(row[6]) if row[6] else None
+        links = WorkspaceStore._load_assumption_links(row[11] if len(row) > 11 else None)
+        assumption_ids = json.loads(row[7] or "[]")
+        if not assumption_ids and links:
+            assumption_ids = [link.assumption_id for link in links]
         return Evidence(
             id=row[0],
             workspace_id=row[1],
@@ -1469,10 +1647,27 @@ class WorkspaceStore:
             source=row[4],
             content=row[5],
             occurred_at=occurred,
-            assumption_ids=json.loads(row[7] or "[]"),
+            assumption_ids=assumption_ids,
             experiment_id=row[8],
             worksheet_version_id=row[9],
             ai_provenance=WorkspaceStore._load_provenance(row[10] if len(row) > 10 else None),
+            assumption_links=links,
+        )
+
+    @staticmethod
+    def _row_to_belief_update(row: tuple) -> BeliefUpdate:
+        return BeliefUpdate(
+            id=row[0],
+            workspace_id=row[1],
+            assumption_id=row[2],
+            kind=row[3],
+            rationale=row[4],
+            evidence_ids=json.loads(row[5] or "[]"),
+            experiment_id=row[6],
+            worksheet_version_id=row[7],
+            run_id=row[8],
+            ai_provenance=WorkspaceStore._load_provenance(row[9]),
+            created_at=datetime.fromisoformat(row[10]),
         )
 
     @staticmethod

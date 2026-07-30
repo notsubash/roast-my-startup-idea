@@ -1,4 +1,4 @@
-"""LLM: map evidence to assumptions."""
+"""LLM: map evidence to assumptions with support-direction proposals."""
 
 from __future__ import annotations
 
@@ -9,10 +9,18 @@ from idea_context import wrap_untrusted
 from llm_resilience import call_with_llm_retry
 from validation.llm import build_assist_model
 from validation.llm.prompts import render_validation_prompt
-from validation.schemas import Assumption, AssumptionLinkProposal, EvidenceType
+from validation.schemas import Assumption, AssumptionLinkProposal, EvidenceType, SupportDirection
+
+
+class _LinkDraft(BaseModel):
+    assumption_id: str
+    direction: SupportDirection = "unclear"
+    rationale: str | None = Field(default=None, max_length=500)
 
 
 class _MapResult(BaseModel):
+    links: list[_LinkDraft] = Field(default_factory=list, max_length=5)
+    # Legacy field — kept so older prompt/model shapes still parse.
     assumption_ids: list[str] = Field(default_factory=list, max_length=5)
     rationale: str | None = Field(default=None, max_length=500)
 
@@ -51,13 +59,31 @@ def map_evidence_to_assumptions(
 
     out = call_with_llm_retry(_invoke, label="map-evidence")
     valid_ids = {a.id for a in assumptions}
-    suggested = [aid for aid in out.assumption_ids if aid in valid_ids]
+    proposals: list[AssumptionLinkProposal] = []
+    seen: set[str] = set()
+    for link in out.links:
+        if link.assumption_id not in valid_ids or link.assumption_id in seen:
+            continue
+        seen.add(link.assumption_id)
+        proposals.append(
+            AssumptionLinkProposal(
+                assumption_id=link.assumption_id,
+                direction=link.direction,
+                rationale=link.rationale or out.rationale,
+            )
+        )
+    for aid in out.assumption_ids:
+        if aid in valid_ids and aid not in seen:
+            seen.add(aid)
+            proposals.append(
+                AssumptionLinkProposal(
+                    assumption_id=aid, direction="unclear", rationale=out.rationale
+                )
+            )
     if existing_ids:
         for aid in existing_ids:
-            if aid in valid_ids and aid not in suggested:
-                suggested.append(aid)
-    # ponytail: direction defaults to unclear; founder picks supports/contradicts on accept.
-    proposals = [
-        AssumptionLinkProposal(assumption_id=aid, direction="unclear") for aid in suggested
-    ]
+            if aid in valid_ids and aid not in seen:
+                seen.add(aid)
+                proposals.append(AssumptionLinkProposal(assumption_id=aid, direction="unclear"))
+    suggested = [p.assumption_id for p in proposals]
     return suggested, out.rationale, proposals

@@ -139,6 +139,7 @@ class AppealJudgeOutcomeResponse(BaseModel):
     outcome: str
     targeted: bool
     score_delta: int
+    criterion_match: str | None = None
 
 
 class AppealResponse(BaseModel):

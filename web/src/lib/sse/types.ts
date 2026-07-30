@@ -22,6 +22,7 @@ export interface Verdict {
   key_concern: string;
   recommended_fix?: string | null;
   evidence_to_change_verdict?: string | null;
+  citations?: { claim: string; url: string; title?: string | null }[];
 }
 
 export type RunPhase = "roast" | "debate" | "synthesis" | null;
@@ -84,6 +85,7 @@ export interface AppealJudgeOutcome {
   outcome: string;
   targeted: boolean;
   scoreDelta: number;
+  criterionMatch?: string | null;
 }
 
 export interface AppealResult {

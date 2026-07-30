@@ -247,8 +247,25 @@ export function normalizeTargetJudges(judges: JudgeId[] | undefined): JudgeId[] 
 export function appealEvidenceOutcome(
   original: Verdict,
   revised: Verdict,
+  options?: {
+    artifactLinks?: string[];
+    changedAssumption?: string | null;
+  },
 ): string {
-  // ponytail: Phase 1 — score movement ≠ evidence met; Phase 3 adds proof matching.
+  const links = options?.artifactLinks ?? [];
+  const changed = options?.changedAssumption ?? null;
+  if (links.length > 0 || (changed && changed.trim())) {
+    const ask = appealCoachingHint(original);
+    const corpus = [...links, ...(changed?.trim() ? [changed.trim()] : [])];
+    let best = 0;
+    for (const item of corpus) {
+      best = Math.max(best, sentenceSimilarity(ask, item));
+    }
+    // ponytail: mirrors Python thresholds in appeal/coaching.py.
+    if (best >= 0.35) return "Ask matched";
+    if (best >= 0.15) return "Ask partially matched";
+    return "Ask unmatched";
+  }
   const delta = revised.score - original.score;
   if (delta !== 0) return "Judge changed";
   if (original.verdict === "PASS") return "Already passing";
@@ -261,6 +278,7 @@ export interface AppealJudgeOutcome {
   outcome: string;
   targeted: boolean;
   scoreDelta: number;
+  criterionMatch?: string | null;
 }
 
 export function appealJudgeOutcomes(
@@ -342,9 +360,21 @@ export function deriveTargetJudgesForEvidence(
 
 export function summarizeEvidenceOutcomes(outcomes: AppealJudgeOutcome[]): string {
   const targeted = outcomes.filter((item) => item.targeted);
+  const matched = targeted.filter((item) => item.outcome === "Ask matched");
+  const partial = targeted.filter((item) => item.outcome === "Ask partially matched");
+  const unmatched = targeted.filter((item) => item.outcome === "Ask unmatched");
   const changed = targeted.filter((item) => item.outcome === "Judge changed");
   const anyChanged = outcomes.filter((item) => item.outcome === "Judge changed");
 
+  if (matched.length > 0) {
+    return `${matched.length} targeted ask${matched.length === 1 ? "" : "s"} matched your artifact.`;
+  }
+  if (partial.length > 0) {
+    return `${partial.length} targeted ask${partial.length === 1 ? "" : "s"} partially matched.`;
+  }
+  if (unmatched.length > 0) {
+    return `${unmatched.length} targeted ask${unmatched.length === 1 ? "" : "s"} did not match the submitted artifact.`;
+  }
   if (changed.length > 0) {
     return `${changed.length} targeted judge${changed.length === 1 ? "" : "s"} changed after your evidence.`;
   }

@@ -42,6 +42,16 @@ class judgeLabel(StrEnum):
     COMPETITOR = "competitor"
 
 
+class ClaimCitation(BaseModel):
+    """Claim-level research citation for research-backed judge claims."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    claim: str = Field(min_length=5, max_length=400)
+    url: str = Field(min_length=8, max_length=2000)
+    title: str | None = Field(default=None, max_length=300)
+
+
 class Verdict(BaseModel):
     # Field order steers structured output: concern → fix → proof before critique.
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -83,6 +93,14 @@ class Verdict(BaseModel):
         description=(
             "Brief rationale (1-2 sentences) explaining the score. Optional color only — "
             "not the primary deliverable. Plain prose; no dunking without a testable claim."
+        ),
+    )
+    citations: list[ClaimCitation] = Field(
+        default_factory=list,
+        max_length=5,
+        description=(
+            "Optional claim-level citations when research findings support a factual claim. "
+            "Each entry pairs a short claim with a source URL."
         ),
     )
 

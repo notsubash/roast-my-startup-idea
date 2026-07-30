@@ -47,6 +47,9 @@ ConfidenceLabel = Literal[
     "claimed",
     "evidence_backed",
 ]
+# Phase 3: durable evidence↔assumption edge + belief events.
+SupportDirection = Literal["supports", "contradicts", "mixed", "irrelevant", "unclear"]
+BeliefKind = Literal["strengthened", "weakened", "unchanged", "reframed"]
 
 
 class IdeaWorksheet(BaseModel):
@@ -210,6 +213,16 @@ class Experiment(BaseModel):
     ai_provenance: AiProvenance | None = None
 
 
+class AssumptionLinkProposal(BaseModel):
+    """Founder-reviewed link from evidence/interview → assumption (Phase 2/3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assumption_id: str
+    direction: SupportDirection = "unclear"
+    rationale: str | None = Field(default=None, max_length=500)
+
+
 class Evidence(BaseModel):
     id: str
     workspace_id: str
@@ -219,6 +232,7 @@ class Evidence(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
     occurred_at: datetime | None = None
     assumption_ids: list[str] = Field(default_factory=list)
+    assumption_links: list[AssumptionLinkProposal] = Field(default_factory=list)
     experiment_id: str | None = None
     worksheet_version_id: str | None = None
     ai_provenance: AiProvenance | None = None
@@ -353,6 +367,7 @@ class CreateEvidenceRequest(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
     occurred_at: datetime | None = None
     assumption_ids: list[str] = Field(default_factory=list)
+    assumption_links: list[AssumptionLinkProposal] = Field(default_factory=list)
     experiment_id: str | None = None
     worksheet_version_id: str | None = None
     ai_provenance: AiProvenance | None = None
@@ -367,6 +382,7 @@ class UpdateEvidenceRequest(BaseModel):
     content: str | None = Field(default=None, min_length=1, max_length=8000)
     occurred_at: datetime | None = None
     assumption_ids: list[str] | None = None
+    assumption_links: list[AssumptionLinkProposal] | None = None
     experiment_id: str | None = None
     ai_provenance: AiProvenance | None = None
 
@@ -439,15 +455,6 @@ class SummarizeInterviewRequest(BaseModel):
     notes: str = Field(min_length=20, max_length=12000)
     person_label: str | None = None
     segment: str | None = None
-
-
-class AssumptionLinkProposal(BaseModel):
-    """Founder-reviewed link from evidence/interview → assumption (Phase 2)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    assumption_id: str
-    direction: Literal["supports", "contradicts", "unclear"] = "unclear"
 
 
 class SummarizeInterviewResponse(BaseModel):
@@ -598,3 +605,65 @@ class CompetitorScanResponse(BaseModel):
     intel: list[CompetitorIntelItem] = Field(default_factory=list)
     suggested_evidence: str = Field(min_length=1, max_length=8000)
     available: bool = True
+
+
+class BeliefUpdate(BaseModel):
+    """Immutable belief-change event. Latest state is derived by listing newest-first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    workspace_id: str
+    assumption_id: str
+    kind: BeliefKind
+    rationale: str = Field(min_length=10, max_length=1000)
+    evidence_ids: list[str] = Field(default_factory=list)
+    experiment_id: str | None = None
+    worksheet_version_id: str | None = None
+    run_id: str | None = None
+    ai_provenance: AiProvenance | None = None
+    created_at: datetime
+
+
+class CreateBeliefUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assumption_id: str
+    kind: BeliefKind
+    rationale: str = Field(min_length=10, max_length=1000)
+    evidence_ids: list[str] = Field(default_factory=list)
+    experiment_id: str | None = None
+    worksheet_version_id: str | None = None
+    run_id: str | None = None
+    ai_provenance: AiProvenance | None = None
+
+
+class RankedAssumption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assumption_id: str
+    consequence: Literal["high", "medium", "low"] = "medium"
+    uncertainty: Literal["high", "medium", "low"] = "medium"
+    testability: Literal["high", "medium", "low"] = "medium"
+    rationale: str = Field(min_length=10, max_length=500)
+
+
+class FalsificationPlanResponse(BaseModel):
+    """Rank assumptions, then propose one thresholded experiment on the top risk."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ranked: list[RankedAssumption] = Field(default_factory=list, max_length=10)
+    experiment: CreateExperimentRequest
+
+
+class ReviewEligibility(BaseModel):
+    """Deterministic Phase 4 trigger guards (thresholds calibrated later)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    meaningful_new_evidence: bool = False
+    completed_experiment: bool = False
+    worksheet_version_changed: bool = False
+    eligible: bool = False
+    reasons: list[str] = Field(default_factory=list)
