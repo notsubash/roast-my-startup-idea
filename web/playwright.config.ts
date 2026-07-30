@@ -20,7 +20,8 @@ const isCi = !!process.env.CI;
 
 const backendCommand = `node e2e/reset-data.mjs && ${python} -m uvicorn api.app:app --app-dir ../src --host 127.0.0.1 --port ${E2E_API_PORT}`;
 
-/** Snapshot path without OS suffix — update baselines on linux/CI when fonts drift. */
+/** Snapshot path without OS suffix. Baselines are Linux/CI Chromium — refresh via
+ *  Actions workflow "Update visual snapshots", not `--update-snapshots` on Windows. */
 export default defineConfig({
   testDir: "./e2e/specs",
   fullyParallel: false,

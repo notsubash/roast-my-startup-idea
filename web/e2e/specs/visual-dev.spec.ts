@@ -2,6 +2,12 @@ import { test, expect } from "../fixtures/test";
 
 test.describe("visual regression — /dev states", { tag: ["@core", "@visual"] }, () => {
   test.beforeEach(async ({ page }) => {
+    // Baselines are Linux Chromium (CI). Windows font AA drifts on tall panels and
+    // `--update-snapshots` here is what broke long-content on ubuntu.
+    test.skip(
+      process.platform === "win32" && !process.env.ALLOW_WIN_VISUAL,
+      'Visual baselines are Linux Chromium. Use CI or Actions "Update visual snapshots". Set ALLOW_WIN_VISUAL=1 to force.',
+    );
     await page.goto("/dev");
     await expect(page.getByRole("heading", { name: "Component gallery" })).toBeVisible({
       timeout: 30_000,
@@ -50,6 +56,8 @@ test.describe("visual regression — /dev states", { tag: ["@core", "@visual"] }
     test(`Review dashboard ${id}`, async ({ page }) => {
       const panel = page.getByTestId(id);
       await panel.scrollIntoViewIfNeeded();
+      // Baselines are Linux Chromium. Refresh via Actions "Update visual snapshots"
+      // — do not `--update-snapshots` on Windows (font AA drifts on tall panels).
       await expect(panel).toHaveScreenshot(`${id}.png`, {
         maxDiffPixelRatio: 0.02,
       });
