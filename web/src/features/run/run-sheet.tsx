@@ -1,46 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 
 import { EditorialContainer } from "@/components/app-shell";
 import { resolveExportIdea } from "@/lib/format/run-idea";
-import { appealBaselineVerdicts, deriveTargetJudgesForEvidence, findDuplicateEvidenceJudges } from "@/lib/appeal/coaching";
+import {
+  appealBaselineVerdicts,
+  deriveTargetJudgesForEvidence,
+  findDuplicateEvidenceJudges,
+} from "@/lib/appeal/coaching";
 import { ApiError } from "@/lib/api/client";
 import { getRunStatus } from "@/lib/api/runs";
 import { heatCtaClass } from "@/lib/cta-classes";
 import { parseConfidenceFromStructuredSynthesis } from "@/lib/confidence/confidence";
-import { deriveExperiment, resolveExperimentStatus, type ExperimentStatus } from "@/lib/experiment/experiment";
+import {
+  deriveExperiment,
+  resolveExperimentStatus,
+  type ExperimentStatus,
+} from "@/lib/experiment/experiment";
 import { JUDGE_ORDER } from "@/lib/sse/types";
 import { useRunStream } from "@/lib/sse/use-run-stream";
 import type { LensUniquenessAssessment } from "@/lib/lens/lens-quality";
-import type { RunState, RunStatus, Verdict, AppealResult } from "@/lib/sse/types";
+import type { RunStatus, Verdict, AppealResult } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
+import { Button } from "@/ui/button";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
+import { DisclosureChevron } from "@/ui/disclosure-chevron";
 
 import { DebateConsequenceBlock } from "./debate-consequence-block";
+import { DebateTimeline } from "./debate-timeline";
 import { DebateTranscript } from "./debate-transcript";
 import { AppealSection, responseToAppeal } from "../appeal/appeal-section";
 import { CompleteExperimentModal } from "../appeal/complete-experiment-modal";
 import { VersionBadge, VersionComparison } from "../iteration/version-comparison";
 import { ConfidenceBars } from "../iteration/confidence-bars";
 import { JudgeColumn, JudgeColumnSkeleton } from "./judge-column";
+import { JudgeEvidencePanel } from "./judge-evidence-panel";
+import { JudgeScoreStrip } from "./judge-score-strip";
 import { PhaseRail } from "./phase-rail";
 import { RunControls } from "./run-controls";
-import { collapsibleSummaryClass, RunContextGroup } from "./run-context-group";
+import { collapsibleSummaryClass, RunContextBody, RunContextGroup } from "./run-context-group";
+import { RunStatePanel } from "./run-state-panel";
 import { SseReconnectBanner } from "./sse-reconnect-banner";
-import { DisclosureChevron } from "@/ui/disclosure-chevron";
 import { LatestImprovement } from "./latest-improvement";
 import { PanelQualityDebugBadge } from "./panel-quality-debug";
 import { RUN_PAGE_COPY, VERSION_COPY } from "./run-page-copy";
-import { deriveWorkflowBrief, parseDecisionVerdictProse, parseStructuredSynthesis } from "./structured-synthesis";
+import {
+  deriveWorkflowBrief,
+  parseDecisionVerdictProse,
+  parseStructuredSynthesis,
+} from "./structured-synthesis";
 import { VerdictCard } from "./verdict-card";
 import { WorkflowBrief } from "./workflow-brief";
-import { RUN_FOLD_ORDERS, type RunFoldSection } from "./run-fold-layout";
-import { useRunFoldVariant } from "./use-run-fold-variant";
 import { assessRevoteOutputQuality, type RevoteOutputQuality } from "./verdict-quality";
 
 function isTerminalStatus(status: RunStatus): boolean {
@@ -50,68 +65,33 @@ function isTerminalStatus(status: RunStatus): boolean {
 /** Prefer stream status; fall back to REST when SSE missed a terminal event. */
 function effectiveStatus(streamStatus: RunStatus, restStatus: RunStatus): RunStatus {
   if (streamStatus === "connecting") return restStatus;
-  if (isTerminalStatus(restStatus) && !isTerminalStatus(streamStatus)) return restStatus;
+  if (isTerminalStatus(restStatus) && !isTerminalStatus(streamStatus))
+    return restStatus;
   return streamStatus;
 }
-function headlineForStatus(status: RunStatus, phase: RunState["phase"]): string {
-  if (status === "completed") return RUN_PAGE_COPY.reviewComplete;
-  if (status === "failed") return "Run failed";
-  if (status === "cancelled") return "Run cancelled";
-  if (phase === "debate") return "The judges are debating";
-  if (phase === "synthesis") return "The moderator is summing up";
-  if (phase === "roast") return RUN_PAGE_COPY.phaseReviewing;
-  return "The judges are convening";
-}
 
-function TerminalBanner({ state }: { state: RunState }) {
-  if (state.status === "completed") {
-    return (
-      <div className="flex items-start gap-3 border border-pass/40 bg-card p-4">
-        <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-pass" aria-hidden />
-        <div>
-          <p className="font-sans text-sm font-semibold text-ink">Run complete</p>
-          <p className="mt-1 font-sans text-sm text-ink-muted">
-            Five judges, a full debate, and a final synthesis — saved at this URL.
-          </p>
-        </div>
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-10 w-full max-w-xl" />
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-9 w-24" />
+        <Skeleton className="h-9 w-24" />
+        <Skeleton className="h-9 w-28" />
       </div>
-    );
-  }
-
-  if (state.status === "failed") {
-    return (
-      <div className="flex items-start gap-3 border border-fail/40 bg-card p-4">
-        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-fail" aria-hidden />
-        <div>
-          <p className="font-sans text-sm font-semibold text-ink">Run failed</p>
-          <p className="mt-1 font-sans text-sm text-ink-muted">
-            {state.error?.message ?? "Something went wrong during the run."}
-          </p>
-          {state.error?.recoverable && (
-            <Link href="/workspaces/new" className={`mt-4 inline-flex ${heatCtaClass}`}>
-              Try again
-            </Link>
-          )}
-        </div>
+      <Skeleton className="h-28 w-full" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} className="h-24 w-full" />
+        ))}
       </div>
-    );
-  }
-
-  if (state.status === "cancelled") {
-    return (
-      <div className="flex items-start gap-3 border border-conditional/40 bg-card p-4">
-        <XCircle className="mt-0.5 size-5 shrink-0 text-conditional" aria-hidden />
-        <div>
-          <p className="font-sans text-sm font-semibold text-ink">Run cancelled</p>
-          <p className="mt-1 font-sans text-sm text-ink-muted">
-            {state.cancelMessage ?? RUN_PAGE_COPY.reviewCancelled}
-          </p>
-        </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-40 w-full" />
       </div>
-    );
-  }
-
-  return null;
+    </div>
+  );
 }
 
 function RunSheetContent({
@@ -124,7 +104,6 @@ function RunSheetContent({
   parentRunId,
   workspaceId,
   workingName,
-  initialFold,
 }: {
   runId: string;
   ideaPreview: string;
@@ -135,9 +114,7 @@ function RunSheetContent({
   parentRunId?: string | null;
   workspaceId?: string | null;
   workingName?: string | null;
-  initialFold?: string | null;
 }) {
-  const { variant } = useRunFoldVariant(initialFold);
   const searchParams = useSearchParams();
   const showQualityDebug = searchParams.get("debug") === "1";
   const stream = useRunStream(runId, {
@@ -149,10 +126,11 @@ function RunSheetContent({
         : "connecting",
   });
 
-  const streamStatus =
-    stream.status === "connecting" ? restStatus : stream.status;
+  const streamStatus = stream.status === "connecting" ? restStatus : stream.status;
   const status = effectiveStatus(streamStatus, restStatus);
-  const hasAnyVerdict = JUDGE_ORDER.some((id) => stream.judges[id].status === "revealed");
+  const hasAnyVerdict = JUDGE_ORDER.some(
+    (id) => stream.judges[id].status === "revealed",
+  );
   const awaitingReplay =
     restStatus === "completed" && !hasAnyVerdict && !stream.roastPanelComplete;
   const initialLoad = !stream.connected && !isTerminalStatus(restStatus);
@@ -162,18 +140,14 @@ function RunSheetContent({
   );
   const hasRevote = Object.keys(stream.revoteBaseline).length > 0;
   const revoteQuality = hasRevote
-    ? assessRevoteOutputQuality(
-        stream.revoteBaseline,
-        revealedVerdicts,
-      )
+    ? assessRevoteOutputQuality(stream.revoteBaseline, revealedVerdicts)
     : null;
   const showDecisionCard = Boolean(stream.synthesis || stream.structuredSynthesis);
   const liveDebate = status === "running" && stream.phase === "debate";
   const [localAppeal, setLocalAppeal] = useState<AppealResult | null>(null);
   const [experimentModalOpen, setExperimentModalOpen] = useState(false);
-  const [storedExperimentStatus, setStoredExperimentStatus] = useState<ExperimentStatus | null>(
-    null,
-  );
+  const [storedExperimentStatus, setStoredExperimentStatus] =
+    useState<ExperimentStatus | null>(null);
   const [settledAtSeq, setSettledAtSeq] = useState<number | null>(null);
   const scrollToAppealOnSubmit = useRef(false);
 
@@ -196,8 +170,12 @@ function RunSheetContent({
     scrollToAppealOnSubmit.current = false;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        document.getElementById("evidence-progress-heading")?.focus({ preventScroll: true });
-        document.getElementById("appeal-result-heading")?.scrollIntoView({ behavior: "smooth" });
+        document
+          .getElementById("evidence-progress-heading")
+          ?.focus({ preventScroll: true });
+        document
+          .getElementById("appeal-result-heading")
+          ?.scrollIntoView({ behavior: "smooth" });
       });
     });
   }, [appeal]);
@@ -263,12 +241,18 @@ function RunSheetContent({
   const canSubmitEvidence =
     appealBaseline.length > 0 && !appeal && postRunReplaySettled;
   const evidenceReplayPending =
-    status === "completed" && appealBaseline.length > 0 && !appeal && !postRunReplaySettled;
+    status === "completed" &&
+    appealBaseline.length > 0 &&
+    !appeal &&
+    !postRunReplaySettled;
 
   const evidenceLink = useMemo(() => {
     if (status !== "completed") return null;
     if (appeal) {
-      return { href: "#appeal-result-heading", label: RUN_PAGE_COPY.viewEvidenceResult };
+      return {
+        href: "#appeal-result-heading",
+        label: RUN_PAGE_COPY.viewEvidenceResult,
+      };
     }
     if (appealBaseline.length > 0) {
       return {
@@ -280,17 +264,17 @@ function RunSheetContent({
     return null;
   }, [status, appeal, appealBaseline.length]);
 
-  const collapseJudgeDetail = status === "completed" && !showJudgeSkeletons;
-  const shellV2 = true;
-  const sectionHeadingClass = shellV2
-    ? "font-sans text-section font-semibold text-ink"
-    : "font-sans text-2xl font-semibold text-ink";
-  const pageTitleClass = shellV2
-    ? "mt-2 font-sans text-section font-semibold text-ink"
-    : "mt-2 font-sans text-title font-semibold text-ink md:text-display-md";
+  const recoveryHref =
+    workspaceId != null
+      ? `/workspaces/${workspaceId}/validation`
+      : status === "failed"
+        ? "/workspaces/new"
+        : undefined;
+
+  const pageTitle = workingName?.trim() || ideaPreview;
 
   const judgeGrid = (
-    <div className="mt-6 grid min-h-[14rem] gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid min-h-[14rem] gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {showJudgeSkeletons
         ? JUDGE_ORDER.map((id) => <JudgeColumnSkeleton key={id} judgeId={id} />)
         : JUDGE_ORDER.map((id) => {
@@ -314,188 +298,29 @@ function RunSheetContent({
     </div>
   );
 
-  const foldSections: Record<RunFoldSection, ReactNode> = {
-    decision: showDecisionCard ? (
-      <section className="mt-8" aria-labelledby="decision-heading">
-        <h2 id="decision-heading" className={sectionHeadingClass}>
-          {RUN_PAGE_COPY.overallDecision}
-        </h2>
-        <div className="mt-5">
-          <VerdictCard
-            synthesisProse={stream.synthesis}
-            structuredSynthesis={stream.structuredSynthesis}
-            verdicts={revealedVerdicts}
-          />
-          <WorkflowBrief
-            synthesisProse={stream.synthesis}
-            structuredSynthesis={stream.structuredSynthesis}
-            verdicts={revealedVerdicts}
-            experiment={experiment}
-            completed={status === "completed"}
-            evidenceLink={evidenceLink}
-            evidenceReplayPending={evidenceReplayPending}
-            onCompleteExperiment={
-              canSubmitEvidence
-                ? () => {
-                    setStoredExperimentStatus("in_progress");
-                    setExperimentModalOpen(true);
-                  }
-                : undefined
-            }
-            runId={runId}
-            workspaceId={workspaceId}
-          />
-          {/* Phase 5: debate + confidence available but not competing with CTA */}
-          {status === "completed" ? (
-            <details className="group mt-6 border-t border-rule-soft pt-4">
-              <summary className={collapsibleSummaryClass}>
-                <DisclosureChevron />
-                <span>Debate &amp; confidence</span>
-              </summary>
-              <div className="mt-4 space-y-6">
-                <DebateConsequenceBlock
-                  structuredSynthesis={stream.structuredSynthesis}
-                  synthesisProse={stream.synthesis}
-                  verdicts={revealedVerdicts}
-                  revoteBaseline={stream.revoteBaseline}
-                  revoteChangeReasons={stream.revoteChangeReasons}
-                  topProblems={workflowBrief.problems}
-                />
-                <ConfidenceBars
-                  verdicts={revealedVerdicts}
-                  structuredSynthesis={stream.structuredSynthesis}
-                />
-              </div>
-            </details>
-          ) : (
-            <>
-              <DebateConsequenceBlock
-                structuredSynthesis={stream.structuredSynthesis}
-                synthesisProse={stream.synthesis}
-                verdicts={revealedVerdicts}
-                revoteBaseline={stream.revoteBaseline}
-                revoteChangeReasons={stream.revoteChangeReasons}
-                topProblems={workflowBrief.problems}
-                className="mt-6"
-              />
-              <ConfidenceBars
-                verdicts={revealedVerdicts}
-                structuredSynthesis={stream.structuredSynthesis}
-                className="mt-6"
-              />
-            </>
-          )}
-        </div>
-      </section>
-    ) : null,
-    judges: collapseJudgeDetail ? (
-      <details
-        className="group mt-8 border-t border-rule-soft pt-8"
-        role="group"
-        aria-label={RUN_PAGE_COPY.judgePanel}
-      >
-        <summary className={collapsibleSummaryClass}>
-          <DisclosureChevron />
-          <span id="judge-panel-heading">{RUN_PAGE_COPY.judgePanel}</span>
-        </summary>
-        <div className="mt-5">
-          {judgeGrid}
-          <JudgePanelFootnotes
-            hasRevote={hasRevote}
-            revoteQuality={revoteQuality}
-            showQualityDebug={showQualityDebug && status === "completed"}
-            panelQuality={stream.panelQuality}
-            verdicts={revealedVerdicts}
-          />
-        </div>
-      </details>
-    ) : (
-      <section className="mt-8" aria-labelledby="judge-panel-heading">
-        <h2
-          id="judge-panel-heading"
-          className={sectionHeadingClass}
-        >
-          {RUN_PAGE_COPY.judgePanel}
-        </h2>
-        {judgeGrid}
-        <JudgePanelFootnotes
-          hasRevote={hasRevote}
-          revoteQuality={revoteQuality}
-          showQualityDebug={showQualityDebug && status === "completed"}
-          panelQuality={stream.panelQuality}
-          verdicts={revealedVerdicts}
-        />
-      </section>
-    ),
-    version:
-      status === "completed" && parentRunId && version > 1 ? (
-        <section className="mt-8 space-y-4 border-t border-rule-soft pt-8">
-          {/* Compact progress above the fold — founder answers "what changed?" without opening transcript. */}
-          <LatestImprovement
-            completed
-            version={version}
-            parentRunId={parentRunId}
-            currentVerdicts={revealedVerdicts}
-          />
-          <details className="group">
-            <summary className={collapsibleSummaryClass}>
-              <DisclosureChevron />
-              <span>{VERSION_COPY.fullComparison}</span>
-            </summary>
-            <div className="mt-5">
-              <VersionComparison
-                version={version}
-                parentRunId={parentRunId}
-                currentVerdicts={revealedVerdicts}
-                structuredSynthesis={stream.structuredSynthesis}
-                completed
-                embedded
-              />
-            </div>
-          </details>
-        </section>
-      ) : null,
-    appeal: (
-      <AppealSection
-        completed={status === "completed"}
-        appeal={appeal}
-        confidenceBefore={confidenceBefore}
-        confidenceSnapshotBefore={confidenceSnapshotBefore}
-      />
-    ),
-    transcript: (
-      <details
-        className="group mt-8 border-t border-rule-soft pt-8"
-        aria-labelledby="debate-transcript-heading"
-        {...(liveDebate ? { open: true } : {})}
-      >
-        <summary className={collapsibleSummaryClass}>
-          <DisclosureChevron />
-          <span id="debate-transcript-heading">{RUN_PAGE_COPY.debateTranscript}</span>
-          {liveDebate && (
-            <span className="font-sans text-sm font-normal text-cta">(live)</span>
-          )}
-        </summary>
-        <div className="mt-5">
-          <DebateTranscript turns={stream.debateTurns} currentRound={stream.currentRound} />
-        </div>
-      </details>
-    ),
-    context: (
-      <RunContextGroup
-        runId={runId}
-        researchFindings={stream.researchFindings}
-        metrics={stream.metrics}
-        status={status}
-      />
-    ),
-  };
-
   return (
     <>
       <header>
         {workspaceId ? (
-          <nav className="mb-4 font-sans text-sm text-ink-muted" aria-label="Breadcrumb">
+          <Link
+            href={`/workspaces/${workspaceId}/validation`}
+            className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          >
+            ← {RUN_PAGE_COPY.backToCase}
+          </Link>
+        ) : (
+          <Link
+            href="/workspaces"
+            className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          >
+            ← Ideas
+          </Link>
+        )}
+        {workspaceId ? (
+          <nav
+            className="mt-4 font-sans text-sm text-ink-muted"
+            aria-label="Breadcrumb"
+          >
             <Link href={`/workspaces/${workspaceId}`} className="hover:text-ink">
               {workingName ?? "Workspace"}
             </Link>
@@ -507,15 +332,12 @@ function RunSheetContent({
             <span className="text-ink">Run</span>
           </nav>
         ) : null}
-        <p className="font-sans text-meta font-semibold uppercase tracking-widest text-cta">
+        <p className="mt-4 font-sans text-meta font-semibold uppercase tracking-widest text-cta">
           {RUN_PAGE_COPY.reviewEyebrow}
         </p>
-        <h1 className={pageTitleClass}>
-          {headlineForStatus(status, stream.phase)}
+        <h1 className="mt-2 font-sans text-section font-semibold text-ink">
+          {pageTitle}
         </h1>
-        <p className="mt-3 max-w-prose font-sans text-body text-ink-muted">
-          <span className="font-semibold text-ink">Idea:</span> {ideaPreview}
-        </p>
         <p className="mt-2 font-mono text-xs text-ink-subtle">
           Run {runId}
           <VersionBadge version={version} parentRunId={parentRunId} className="ml-2" />
@@ -538,22 +360,247 @@ function RunSheetContent({
       </header>
 
       <div
-        className="mt-10"
+        className="mt-8 space-y-6"
         aria-live="polite"
         aria-busy={status === "running" || status === "created"}
       >
-        <TerminalBanner state={{ ...stream, status }} />
+        <PhaseRail phase={stream.phase} status={status} />
         <SseReconnectBanner reconnecting={stream.sseReconnecting} status={status} />
+        <RunStatePanel
+          status={status}
+          phase={stream.phase}
+          error={stream.error}
+          cancelMessage={stream.cancelMessage}
+          recoveryHref={recoveryHref}
+          restoring={awaitingReplay}
+        />
 
-        <div className="mt-8">
-          <PhaseRail phase={stream.phase} />
-        </div>
+        {showDecisionCard ? (
+          <div className="space-y-5">
+            <VerdictCard
+              synthesisProse={stream.synthesis}
+              structuredSynthesis={stream.structuredSynthesis}
+              verdicts={revealedVerdicts}
+            />
+          </div>
+        ) : null}
 
-        {RUN_FOLD_ORDERS[variant].map((section) => {
-          const node = foldSections[section];
-          if (!node) return null;
-          return <Fragment key={section}>{node}</Fragment>;
-        })}
+        <JudgeScoreStrip
+          judges={stream.judges}
+          revoteBaseline={stream.revoteBaseline}
+        />
+
+        {status === "completed" ? (
+          <WorkflowBrief
+            synthesisProse={stream.synthesis}
+            structuredSynthesis={stream.structuredSynthesis}
+            verdicts={revealedVerdicts}
+            experiment={experiment}
+            completed
+            evidenceLink={evidenceLink}
+            evidenceReplayPending={evidenceReplayPending}
+            onCompleteExperiment={
+              canSubmitEvidence
+                ? () => {
+                    setStoredExperimentStatus("in_progress");
+                    setExperimentModalOpen(true);
+                  }
+                : undefined
+            }
+            runId={runId}
+            workspaceId={workspaceId}
+          />
+        ) : showDecisionCard ? (
+          <WorkflowBrief
+            synthesisProse={stream.synthesis}
+            structuredSynthesis={stream.structuredSynthesis}
+            verdicts={revealedVerdicts}
+            experiment={experiment}
+            completed={false}
+            runId={runId}
+            workspaceId={workspaceId}
+          />
+        ) : null}
+
+        {status !== "completed" && (stream.synthesis || hasRevote) ? (
+          <>
+            <DebateConsequenceBlock
+              structuredSynthesis={stream.structuredSynthesis}
+              synthesisProse={stream.synthesis}
+              verdicts={revealedVerdicts}
+              revoteBaseline={stream.revoteBaseline}
+              revoteChangeReasons={stream.revoteChangeReasons}
+              topProblems={workflowBrief.problems}
+              compact
+            />
+            <ConfidenceBars
+              verdicts={revealedVerdicts}
+              structuredSynthesis={stream.structuredSynthesis}
+            />
+          </>
+        ) : null}
+
+        {status === "completed" && parentRunId && version > 1 ? (
+          <section className="space-y-4 border-t border-rule-soft pt-6">
+            <LatestImprovement
+              completed
+              version={version}
+              parentRunId={parentRunId}
+              currentVerdicts={revealedVerdicts}
+            />
+            <details className="group">
+              <summary className={collapsibleSummaryClass}>
+                <DisclosureChevron />
+                <span>{VERSION_COPY.fullComparison}</span>
+              </summary>
+              <div className="mt-5">
+                <VersionComparison
+                  version={version}
+                  parentRunId={parentRunId}
+                  currentVerdicts={revealedVerdicts}
+                  structuredSynthesis={stream.structuredSynthesis}
+                  completed
+                  embedded
+                />
+              </div>
+            </details>
+          </section>
+        ) : null}
+
+        <AppealSection
+          completed={status === "completed"}
+          appeal={appeal}
+          confidenceBefore={confidenceBefore}
+          confidenceSnapshotBefore={confidenceSnapshotBefore}
+        />
+
+        <section aria-labelledby="judge-panel-heading" className="space-y-5">
+          <h2
+            id="judge-panel-heading"
+            className="font-sans text-section font-semibold text-ink"
+          >
+            {RUN_PAGE_COPY.judgePanel}
+          </h2>
+
+          {status === "completed" && !showJudgeSkeletons ? (
+            <div className="space-y-5">
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
+                <JudgeEvidencePanel
+                  judges={stream.judges}
+                  revoteBaseline={stream.revoteBaseline}
+                  revoteChangeReasons={stream.revoteChangeReasons}
+                  duplicateEvidenceJudges={duplicateEvidenceJudges}
+                  className="self-start"
+                />
+                <DebateTimeline
+                  turns={stream.debateTurns}
+                  currentRound={stream.currentRound ?? 0}
+                  allowEmpty={false}
+                  transcriptHref="#deep-dive-heading"
+                  className="self-start"
+                />
+              </div>
+              <JudgePanelFootnotes
+                hasRevote={hasRevote}
+                revoteQuality={revoteQuality}
+                showQualityDebug={showQualityDebug}
+                panelQuality={stream.panelQuality}
+                verdicts={revealedVerdicts}
+              />
+              <DebateConsequenceBlock
+                structuredSynthesis={stream.structuredSynthesis}
+                synthesisProse={stream.synthesis}
+                verdicts={revealedVerdicts}
+                revoteBaseline={stream.revoteBaseline}
+                revoteChangeReasons={stream.revoteChangeReasons}
+                topProblems={workflowBrief.problems}
+                compact
+              />
+            </div>
+          ) : (
+            <>
+              {judgeGrid}
+              <JudgePanelFootnotes
+                hasRevote={hasRevote}
+                revoteQuality={revoteQuality}
+                showQualityDebug={showQualityDebug && status === "completed"}
+                panelQuality={stream.panelQuality}
+                verdicts={revealedVerdicts}
+              />
+              {(status === "running" || status === "created" || liveDebate) &&
+              (stream.debateTurns.length > 0 || stream.currentRound != null) ? (
+                <DebateTimeline
+                  turns={stream.debateTurns}
+                  currentRound={stream.currentRound ?? 0}
+                />
+              ) : null}
+            </>
+          )}
+
+          {status === "completed" ? (
+            <details
+              className="group border-t border-rule-soft pt-6"
+              aria-labelledby="deep-dive-heading"
+            >
+              <summary className={collapsibleSummaryClass}>
+                <DisclosureChevron />
+                <span id="deep-dive-heading">{RUN_PAGE_COPY.deepDive}</span>
+                <span className="font-sans text-sm font-normal text-ink-muted">
+                  {RUN_PAGE_COPY.deepDiveLead}
+                </span>
+              </summary>
+              <div className="mt-6 space-y-10">
+                <div id="debate-transcript-heading">
+                  <h3 className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">
+                    {RUN_PAGE_COPY.debateTranscript}
+                  </h3>
+                  <div className="mt-4">
+                    <DebateTranscript
+                      turns={stream.debateTurns}
+                      currentRound={stream.currentRound}
+                    />
+                  </div>
+                </div>
+                <RunContextBody
+                  runId={runId}
+                  researchFindings={stream.researchFindings}
+                  metrics={stream.metrics}
+                  status={status}
+                />
+              </div>
+            </details>
+          ) : (
+            <>
+              <details
+                className="group border-t border-rule-soft pt-6"
+                aria-labelledby="debate-transcript-heading"
+                {...(liveDebate ? { open: true } : {})}
+              >
+                <summary className={collapsibleSummaryClass}>
+                  <DisclosureChevron />
+                  <span id="debate-transcript-heading">
+                    {RUN_PAGE_COPY.debateTranscript}
+                  </span>
+                  {liveDebate && (
+                    <span className="font-sans text-sm font-normal text-cta">(live)</span>
+                  )}
+                </summary>
+                <div className="mt-5">
+                  <DebateTranscript
+                    turns={stream.debateTurns}
+                    currentRound={stream.currentRound}
+                  />
+                </div>
+              </details>
+              <RunContextGroup
+                runId={runId}
+                researchFindings={stream.researchFindings}
+                metrics={stream.metrics}
+                status={status}
+              />
+            </>
+          )}
+        </section>
       </div>
 
       <CompleteExperimentModal
@@ -589,18 +636,18 @@ function JudgePanelFootnotes({
   return (
     <>
       {hasRevote && (
-        <p className="mt-4 max-w-prose font-sans text-sm text-ink-muted">
-          Delta badges compare each judge&apos;s current score to their initial verdict after the
-          post-debate re-vote.
+        <p className="max-w-prose font-sans text-sm text-ink-muted">
+          Delta badges compare each judge&apos;s current score to their initial verdict
+          after the post-debate re-vote.
         </p>
       )}
       {revoteQuality?.convergenceNote && !revoteQuality.lowConfidence && (
-        <p className="mt-3 max-w-prose rounded-md border border-rule-soft bg-paper-2 px-4 py-3 font-sans text-sm text-ink-muted">
+        <p className="max-w-prose rounded-md border border-rule-soft bg-paper-2 px-4 py-3 font-sans text-sm text-ink-muted">
           {revoteQuality.convergenceNote}
         </p>
       )}
       {revoteQuality?.lowConfidence && (
-        <p className="mt-3 max-w-prose rounded-md border border-conditional/40 bg-conditional/5 px-4 py-3 font-sans text-sm text-ink">
+        <p className="max-w-prose rounded-md border border-conditional/40 bg-conditional/5 px-4 py-3 font-sans text-sm text-ink">
           {revoteQuality.reasons.join(" ")}
         </p>
       )}
@@ -611,13 +658,7 @@ function JudgePanelFootnotes({
   );
 }
 
-export function RunSheet({
-  runId,
-  initialFold,
-}: {
-  runId: string;
-  initialFold?: string | null;
-}) {
+export function RunSheet({ runId }: { runId: string }) {
   const statusQuery = useQuery({
     queryKey: ["run", runId, "status"],
     queryFn: () => getRunStatus(runId),
@@ -630,11 +671,7 @@ export function RunSheet({
   if (statusQuery.isLoading) {
     return (
       <EditorialContainer className="py-6 md:py-8">
-        <div className="space-y-4">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-12 w-full max-w-xl" />
-          <Skeleton className="h-24 w-full" />
-        </div>
+        <DashboardSkeleton />
       </EditorialContainer>
     );
   }
@@ -644,17 +681,29 @@ export function RunSheet({
       statusQuery.error instanceof ApiError && statusQuery.error.status === 404;
     return (
       <EditorialContainer className="py-6 md:py-8">
-        <div className="text-center">
-          <h1 className="font-sans text-section font-semibold text-ink">
-            {notFound ? "Run not found" : "Could not load run"}
-          </h1>
-          <p className="mt-4 font-sans text-ink-muted">
-            {notFound ? RUN_PAGE_COPY.reviewNotFound : "Check your connection and try refreshing."}
-          </p>
-          <Link href="/workspaces/new" className={cn("mt-8 inline-flex", heatCtaClass)}>
-            {RUN_PAGE_COPY.submitIdea}
-          </Link>
-        </div>
+        <ErrorState
+          title={notFound ? "Run not found" : "Could not load run"}
+          description={
+            notFound
+              ? RUN_PAGE_COPY.reviewNotFound
+              : "Check your connection and try refreshing."
+          }
+          action={
+            notFound ? (
+              <Link href="/workspaces/new" className={cn("inline-flex", heatCtaClass)}>
+                {RUN_PAGE_COPY.submitIdea}
+              </Link>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void statusQuery.refetch()}
+              >
+                Retry
+              </Button>
+            )
+          }
+        />
       </EditorialContainer>
     );
   }
@@ -686,7 +735,6 @@ export function RunSheet({
         parentRunId={parentRunId}
         workspaceId={workspaceId}
         workingName={workingName}
-        initialFold={initialFold}
       />
     </EditorialContainer>
   );

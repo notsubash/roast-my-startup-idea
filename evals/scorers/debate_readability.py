@@ -34,7 +34,7 @@ def _score_movements_explained(
             continue
         orig_score = original.get("score")
         new_score = revised.get("score")
-        if not isinstance(orig_score, (int, float)) or not isinstance(new_score, (int, float)):
+        if not isinstance(orig_score, int | float) or not isinstance(new_score, int | float):
             continue
         if int(orig_score) == int(new_score):
             continue

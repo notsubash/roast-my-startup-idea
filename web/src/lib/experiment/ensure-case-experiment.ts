@@ -34,7 +34,7 @@ export async function ensureCaseExperiment(
   workspaceId: string,
   seed: CaseExperimentSeed,
 ): Promise<{ experiment: CaseExperiment; created: boolean }> {
-  const title = seed.title.trim().slice(0, 200);
+  const title = seed.title.trim().slice(0, 500);
   if (!title) {
     throw new Error("Experiment title is required");
   }

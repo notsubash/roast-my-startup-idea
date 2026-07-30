@@ -8,6 +8,7 @@ import type { ValidationOverview, WorkspaceLifecycle } from "@/lib/api/workspace
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 type NextStepHeroProps = {
@@ -46,18 +47,18 @@ export function NextStepHero({
       ) : (
         <Card className="p-5">
           {overviewError && (
-            <p className="mb-3 font-sans text-sm text-fail" role="alert">
-              Validation status unavailable.{" "}
-              {onRetryOverview && (
-                <button
-                  type="button"
-                  className="font-semibold text-cta underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
-                  onClick={onRetryOverview}
-                >
-                  Retry
-                </button>
-              )}
-            </p>
+            <ErrorState
+              className="mb-3 p-4 md:p-4"
+              title="Validation status unavailable"
+              description="Could not load the next Case step."
+              action={
+                onRetryOverview ? (
+                  <Button type="button" variant="outline" size="sm" onClick={onRetryOverview}>
+                    Retry
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
           <p className="font-sans text-body text-ink">{nextAction}</p>
           {overview?.readiness.level === "speculative" ? (

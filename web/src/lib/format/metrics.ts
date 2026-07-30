@@ -22,7 +22,7 @@ export function formatRunMetricsFooter(metrics: RunMetrics): string {
   const revoteLabel = revoteSeconds > 0 ? ` · Re-vote ${revoteSeconds.toFixed(1)}s` : "";
 
   return (
-    `Roast ${metrics.roast_seconds.toFixed(1)}s · ` +
+    `Review ${metrics.roast_seconds.toFixed(1)}s · ` +
     `Debate ${metrics.debate_seconds.toFixed(1)}s` +
     `${revoteLabel} · ` +
     `${tokensLabel} · ` +
@@ -39,7 +39,7 @@ export function formatRunMetricsMarkdown(metrics: RunMetrics | null): string[] {
     "",
     `**Summary:** ${formatRunMetricsFooter(metrics)}`,
     "",
-    `- **Roast phase:** ${metrics.roast_seconds.toFixed(1)}s wall-clock`,
+    `- **Review phase:** ${metrics.roast_seconds.toFixed(1)}s wall-clock`,
     `- **Debate phase:** ${metrics.debate_seconds.toFixed(1)}s wall-clock`,
   ];
   if (revoteSeconds > 0) {

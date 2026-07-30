@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { test, expect } from "../fixtures/test";
 
 import { createWorkspace } from "../fixtures/workspace";
@@ -7,6 +9,26 @@ import {
   listWorksheetVersions,
 } from "../fixtures/validation";
 import { expectWorkspaceTab, openWorkspaceTab } from "../fixtures/worksheet";
+
+/** Version buttons live inside a collapsed <details> History panel. */
+async function openVersionHistory(page: Page) {
+  const panel = page.locator("details").filter({ has: page.locator("summary", { hasText: "History" }) });
+  if ((await panel.getAttribute("open")) === null) {
+    await panel.locator("summary").click();
+  }
+  await expect(page.getByRole("button", { name: /v\d+/ }).first()).toBeVisible();
+}
+
+/** Pricing hypothesis sits under collapsed “More detail”. */
+async function openMoreDetail(page: Page) {
+  const panel = page
+    .locator("details")
+    .filter({ has: page.locator("summary", { hasText: "More detail" }) });
+  if ((await panel.getAttribute("open")) === null) {
+    await panel.locator("summary").click();
+  }
+  await expect(page.getByLabel("Pricing hypothesis")).toBeVisible();
+}
 
 test.describe.serial("worksheet versioning", { tag: "@extended" }, () => {
   let workspaceId: string;
@@ -28,19 +50,24 @@ test.describe.serial("worksheet versioning", { tag: "@extended" }, () => {
 
   test("shows version history and blocks save until a meaningful edit", async ({ page }) => {
     await page.goto(`/workspaces/${workspaceId}/worksheet`);
+    await expect(page.getByText("v1", { exact: true })).toBeVisible();
+    await openVersionHistory(page);
     await expect(page.getByRole("button", { name: "v1 (current)" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save worksheet" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await expect(page.getByText("No changes to save yet.")).toBeVisible();
   });
 
   test("saves a new worksheet version when core fields change", async ({ page, request }) => {
     await page.goto(`/workspaces/${workspaceId}/worksheet`);
     await page.getByLabel("Audience").fill(revisedAudience);
+    await openMoreDetail(page);
     await page.getByLabel("Pricing hypothesis").fill(revisedPricing);
 
     await expect(page.getByText("This creates version 2")).toBeVisible();
-    await page.getByRole("button", { name: "Save as version 2" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Saved as version 2")).toBeVisible();
+    await expect(page.getByText("v2", { exact: true })).toBeVisible();
+    await openVersionHistory(page);
     await expect(page.getByRole("button", { name: "v2 (current)" })).toBeVisible();
 
     const detail = await getWorkspaceDetail(request, workspaceId);
@@ -50,6 +77,7 @@ test.describe.serial("worksheet versioning", { tag: "@extended" }, () => {
 
   test("shows previous versions in history with a diff surface", async ({ page, request }) => {
     await page.goto(`/workspaces/${workspaceId}/worksheet`);
+    await openVersionHistory(page);
 
     await expect(page.getByRole("button", { name: /^v1$/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "v2 (current)" })).toBeVisible();
@@ -77,13 +105,14 @@ test.describe.serial("worksheet versioning", { tag: "@extended" }, () => {
     await expect(pendingPanel.getByText(pendingAudience)).toBeVisible();
   });
 
-  test("overview and judges surfaces use the latest worksheet content", async ({
+  test("pitch and judges surfaces use the latest worksheet content", async ({
     page,
     request,
   }) => {
-    await page.goto(`/workspaces/${workspaceId}`);
-    await expect(page.getByText("Version 2")).toBeVisible();
-    await expect(page.getByText(revisedAudience)).toBeVisible();
+    // /workspaces/:id redirects to Case — pitch content lives on /worksheet.
+    await page.goto(`/workspaces/${workspaceId}/worksheet`);
+    await expect(page.getByText("v2", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Audience")).toHaveValue(revisedAudience);
 
     await openWorkspaceTab(page, "Reviews");
     await expectWorkspaceTab(page, "Reviews");
@@ -104,7 +133,10 @@ test.describe.serial("worksheet versioning", { tag: "@extended" }, () => {
     await page.reload();
 
     await expect(page.getByLabel("Audience")).toHaveValue(revisedAudience);
+    await openMoreDetail(page);
     await expect(page.getByLabel("Pricing hypothesis")).toHaveValue(revisedPricing);
+    await expect(page.getByText("v2", { exact: true })).toBeVisible();
+    await openVersionHistory(page);
     await expect(page.getByRole("button", { name: "v2 (current)" })).toBeVisible();
   });
 });

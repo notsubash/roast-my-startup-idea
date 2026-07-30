@@ -57,6 +57,7 @@ class RunStatusResponse(BaseModel):
 class RunPanelResponse(BaseModel):
     verdicts: list[dict[str, Any]]
     confidence_snapshot: dict[str, Any] | None = None
+    structured_synthesis: dict[str, Any] | None = None
 
 
 class ApiEventEnvelope(BaseModel):

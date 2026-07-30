@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { ErrorState } from "@/ui/error-state";
 import { Label } from "@/ui/label";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -331,15 +332,34 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
 
   if (workspaceQuery.isError || !currentVersion) {
     return (
-      <p className="font-sans text-body text-fail" role="alert">
-        Worksheet unavailable.
-      </p>
+      <ErrorState
+        title="Worksheet unavailable"
+        description="Could not load this pitch. Check your connection and try again."
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void workspaceQuery.refetch();
+              void versionsQuery.refetch();
+            }}
+          >
+            Retry
+          </Button>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-8">
       <header className="space-y-3">
+        <Link
+          href="/workspaces"
+          className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+        >
+          ← Ideas
+        </Link>
         <p className="font-sans text-meta font-semibold uppercase tracking-widest text-cta">
           Pitch
         </p>
@@ -385,11 +405,16 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
                 <Button
                   type="button"
                   size="sm"
-                  variant={
+                  variant="outline"
+                  aria-pressed={
                     selectedVersionId === v.id ||
                     (!selectedVersionId && v.id === currentVersion.id)
-                      ? "default"
-                      : "outline"
+                  }
+                  className={
+                    selectedVersionId === v.id ||
+                    (!selectedVersionId && v.id === currentVersion.id)
+                      ? "border-ink bg-paper-2"
+                      : undefined
                   }
                   onClick={() =>
                     setSelectedVersionId(v.id === currentVersion.id ? null : v.id)
@@ -445,6 +470,7 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
           {revisePatches.length === 0 ? (
             <Button
               type="button"
+              variant="outline"
               onClick={() => reviseMutation.mutate()}
               disabled={reviseMutation.isPending}
             >
@@ -491,7 +517,7 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
                   </div>
                 );
               })}
-              <Button type="button" onClick={applyAcceptedPatches}>
+              <Button type="button" variant="outline" onClick={applyAcceptedPatches}>
                 Apply selected to form
               </Button>
             </div>
@@ -575,9 +601,7 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
               {(isSubmitting || saveMutation.isPending) && (
                 <Loader2 className="size-4 animate-spin" aria-hidden />
               )}
-              {willBumpVersion
-                ? `Save as version ${currentVersion.version + 1}`
-                : "Save worksheet"}
+              Save
             </Button>
             {saveDisabledReason && (
               <p id={saveHintId} className="font-sans text-sm text-ink-muted">

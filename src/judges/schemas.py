@@ -3,12 +3,29 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
-# ponytail: critique stays short; wire key remains "roast" for API/SSE compat
-ROAST_MAX_LENGTH = 400
-KEY_CONCERN_MAX_LENGTH = 400
-RECOMMENDED_FIX_MAX_LENGTH = 400
-EVIDENCE_MAX_LENGTH = 400
+# ponytail: critique stays short; wire key remains "roast" for API/SSE compat.
+# 600 leaves room for one dense technical sentence without mid-word "...".
+ROAST_MAX_LENGTH = 600
+KEY_CONCERN_MAX_LENGTH = 600
+RECOMMENDED_FIX_MAX_LENGTH = 600
+EVIDENCE_MAX_LENGTH = 600
 ACTIONABLE_SENTENCE_MIN_LENGTH = 10
+
+
+def clip_field_text(value: str, max_length: int) -> str:
+    """Trim over-long LLM text at a sentence or word boundary when possible."""
+    if len(value) <= max_length:
+        return value
+    budget = max_length - 3
+    cut = value[:budget].rstrip()
+    for sep in (". ", "! ", "? ", "; "):
+        idx = cut.rfind(sep)
+        if idx >= budget // 2:
+            return cut[: idx + 1].rstrip()
+    idx = cut.rfind(" ")
+    if idx >= budget // 2:
+        return cut[:idx].rstrip() + "..."
+    return cut + "..."
 
 
 class VerdictLabel(StrEnum):
@@ -73,28 +90,28 @@ class Verdict(BaseModel):
     @classmethod
     def coerce_roast_length(cls, value):
         if isinstance(value, str) and len(value) > ROAST_MAX_LENGTH:
-            return value[: ROAST_MAX_LENGTH - 3].rstrip() + "..."
+            return clip_field_text(value, ROAST_MAX_LENGTH)
         return value
 
     @field_validator("key_concern", mode="before")
     @classmethod
     def coerce_key_concern_length(cls, value):
         if isinstance(value, str) and len(value) > KEY_CONCERN_MAX_LENGTH:
-            return value[: KEY_CONCERN_MAX_LENGTH - 3].rstrip() + "..."
+            return clip_field_text(value, KEY_CONCERN_MAX_LENGTH)
         return value
 
     @field_validator("recommended_fix", mode="before")
     @classmethod
     def coerce_recommended_fix_length(cls, value):
         if isinstance(value, str) and len(value) > RECOMMENDED_FIX_MAX_LENGTH:
-            return value[: RECOMMENDED_FIX_MAX_LENGTH - 3].rstrip() + "..."
+            return clip_field_text(value, RECOMMENDED_FIX_MAX_LENGTH)
         return value
 
     @field_validator("evidence_to_change_verdict", mode="before")
     @classmethod
     def coerce_evidence_length(cls, value):
         if isinstance(value, str) and len(value) > EVIDENCE_MAX_LENGTH:
-            return value[: EVIDENCE_MAX_LENGTH - 3].rstrip() + "..."
+            return clip_field_text(value, EVIDENCE_MAX_LENGTH)
         return value
 
 

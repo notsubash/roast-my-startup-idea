@@ -34,6 +34,7 @@ export function stubValidationMutations(
     suggestExperimentMutation: noop,
     competitorScanMutation: noop,
     saveExperimentMutation: noop,
+    createAssumptionMutation: noop,
     statusMutation: noop,
     experimentStatusMutation: noop,
     ...over,
@@ -46,7 +47,8 @@ export const STRUCTURED_SYNTHESIS = {
   top_strengths: ["Clear pain point in audit prep."],
   top_risks: ["No buyer proof yet.", "Long sales cycles."],
   top_problems: ["No buyer proof yet.", "Long sales cycles.", "Unclear wedge."],
-  highest_priority: "Validate that compliance leads will pay before building more workflow.",
+  highest_priority:
+    "Validate that compliance leads will pay before building more workflow.",
   biggest_disagreement: "VC and PM disagree on wedge size.",
   recommended_experiment: {
     title: "Run five buyer interviews with compliance leads.",
@@ -88,7 +90,8 @@ export const KEYBOARD_VERDICTS: Verdict[] = [
     score: 2,
     key_concern: "No evidence any segment experiences this pain.",
     recommended_fix: "Run 15 structured interviews with target buyers.",
-    evidence_to_change_verdict: "Show ten transcripts naming this as a top-three frustration.",
+    evidence_to_change_verdict:
+      "Show ten transcripts naming this as a top-three frustration.",
   },
   {
     judge: "customer",
@@ -168,6 +171,89 @@ export const DEBATE_TURNS: DebateTurnView[] = [
   },
 ];
 
+/** Six-turn completed timeline for gallery / visual snapshots. */
+export const COMPLETED_DEBATE_TURNS: DebateTurnView[] = [
+  {
+    speaker: "vc",
+    round: 1,
+    content: "Crowded category — where is the wedge that survives incumbents?",
+    streaming: false,
+    thinking: false,
+  },
+  {
+    speaker: "pm",
+    round: 1,
+    content: "ICP is still fuzzy; without a named buyer the wedge stays theoretical.",
+    streaming: false,
+    thinking: false,
+  },
+  {
+    speaker: "engineer",
+    round: 1,
+    content: "Buildable if scope stays narrow; ops risk only shows up at scale.",
+    streaming: false,
+    thinking: false,
+  },
+  {
+    speaker: "customer",
+    round: 2,
+    content: "I would not pay until audit prep ranks as a top-three weekly pain.",
+    streaming: false,
+    thinking: false,
+  },
+  {
+    speaker: "competitor",
+    round: 2,
+    content:
+      "Calendly-class tools already own distribution; differentiation must be compliance-deep.",
+    streaming: false,
+    thinking: false,
+  },
+  {
+    speaker: "moderator",
+    round: 2,
+    content: "Consensus: prove buyer urgency before expanding workflow scope.",
+    streaming: false,
+    thinking: false,
+  },
+];
+
+export function judgesFromVerdicts(
+  verdicts: Verdict[],
+  status: "idle" | "thinking" | "revealed" | "failed" = "revealed",
+) {
+  const judges = initialRunState().judges;
+  for (const verdict of verdicts) {
+    judges[verdict.judge] =
+      status === "revealed"
+        ? { status: "revealed", verdict }
+        : status === "failed"
+          ? { status: "failed" }
+          : { status };
+  }
+  return judges;
+}
+
+export const STRUCTURED_LONG_BLOCKER = {
+  ...STRUCTURED_SYNTHESIS,
+  highest_priority:
+    "Validate that compliance leads at mid-size hospitals will pay for a narrow audit-prep workflow before the team expands into full scheduling, integrations, and multi-site rollout — and document that ranking with five interviews plus two signed LOIs.",
+  recommended_experiment: {
+    ...STRUCTURED_SYNTHESIS.recommended_experiment,
+    title:
+      "Run five structured buyer interviews with compliance leads, then attempt two LOIs for a one-hour-saving pilot.",
+    hypothesis:
+      "If audit prep ranks as a top-three weekly pain unprompted, buyers will pilot a narrow workflow that saves one hour per week within thirty days.",
+  },
+};
+
+export const STRUCTURED_NO_BLOCKER = {
+  ...STRUCTURED_SYNTHESIS,
+  highest_priority: "",
+  top_problems: [] as string[],
+  top_risks: [] as string[],
+};
+
 export const SAMPLE_METRICS = {
   roast_seconds: 4.2,
   debate_seconds: 11.8,
@@ -217,10 +303,38 @@ export const RESEARCH_FINDINGS = {
 
 export const CONFIDENCE_SNAPSHOT: ConfidenceSnapshot = {
   dimensions: [
-    { dimension: "demand", label: "Demand", value: 35, tier: "Low", driver: "No buyer urgency proof.", nextAction: "Run five buyer interviews." },
-    { dimension: "pricing", label: "Pricing", value: 55, tier: "Medium", driver: "Willingness to pay unclear.", nextAction: "Test two price points." },
-    { dimension: "competition", label: "Competition", value: 40, tier: "Low", driver: "Incumbents are strong.", nextAction: "Document a wedge." },
-    { dimension: "moat", label: "Moat", value: 62, tier: "Medium", driver: "Defensibility is early.", nextAction: "File provisional IP." },
+    {
+      dimension: "demand",
+      label: "Demand",
+      value: 35,
+      tier: "Low",
+      driver: "No buyer urgency proof.",
+      nextAction: "Run five buyer interviews.",
+    },
+    {
+      dimension: "pricing",
+      label: "Pricing",
+      value: 55,
+      tier: "Medium",
+      driver: "Willingness to pay unclear.",
+      nextAction: "Test two price points.",
+    },
+    {
+      dimension: "competition",
+      label: "Competition",
+      value: 40,
+      tier: "Low",
+      driver: "Incumbents are strong.",
+      nextAction: "Document a wedge.",
+    },
+    {
+      dimension: "moat",
+      label: "Moat",
+      value: 62,
+      tier: "Medium",
+      driver: "Defensibility is early.",
+      nextAction: "File provisional IP.",
+    },
   ],
   weakest: "demand",
   source: "llm",
@@ -233,7 +347,12 @@ export const DEMO_EXPERIMENT = deriveExperiment(
   KEYBOARD_VERDICTS,
 );
 
-export const EXPERIMENT_STATUSES = ["suggested", "in_progress", "submitted", "reviewed"] as const;
+export const EXPERIMENT_STATUSES = [
+  "suggested",
+  "in_progress",
+  "submitted",
+  "reviewed",
+] as const;
 
 export function experimentWithStatus(status: (typeof EXPERIMENT_STATUSES)[number]) {
   return { ...DEMO_EXPERIMENT, status };
@@ -253,19 +372,59 @@ export const MOCK_OVERVIEW: ValidationOverview = {
     next_action: "Run your active experiment and log results.",
     next_stage: "solution_evidence",
     items: [
-      { stage: "problem_clarity", label: "Problem clarity", completed: true, completed_at: null, auto_completed: true },
-      { stage: "problem_evidence", label: "Problem evidence", completed: true, completed_at: null, auto_completed: false },
-      { stage: "solution_evidence", label: "Solution evidence", completed: false, completed_at: null, auto_completed: false },
-      { stage: "willingness_to_pay", label: "Willingness to pay", completed: false, completed_at: null, auto_completed: false },
-      { stage: "channel", label: "Channel", completed: false, completed_at: null, auto_completed: false },
-      { stage: "competition_moat", label: "Competition & moat", completed: false, completed_at: null, auto_completed: false },
+      {
+        stage: "problem_clarity",
+        label: "Problem clarity",
+        completed: true,
+        completed_at: null,
+        auto_completed: true,
+      },
+      {
+        stage: "problem_evidence",
+        label: "Problem evidence",
+        completed: true,
+        completed_at: null,
+        auto_completed: false,
+      },
+      {
+        stage: "solution_evidence",
+        label: "Solution evidence",
+        completed: false,
+        completed_at: null,
+        auto_completed: false,
+      },
+      {
+        stage: "willingness_to_pay",
+        label: "Willingness to pay",
+        completed: false,
+        completed_at: null,
+        auto_completed: false,
+      },
+      {
+        stage: "channel",
+        label: "Channel",
+        completed: false,
+        completed_at: null,
+        auto_completed: false,
+      },
+      {
+        stage: "competition_moat",
+        label: "Competition & moat",
+        completed: false,
+        completed_at: null,
+        auto_completed: false,
+      },
     ],
   },
-  confidence: { chips: [{ dimension: "demand", label: "unknown", drivers: ["No interviews yet"] }] },
+  confidence: {
+    chips: [{ dimension: "demand", label: "unknown", drivers: ["No interviews yet"] }],
+  },
   readiness: {
     level: "speculative",
     can_run_judges: false,
-    checks: [{ name: "evidence", passed: false, detail: "Need stronger problem evidence" }],
+    checks: [
+      { name: "evidence", passed: false, detail: "Need stronger problem evidence" },
+    ],
   },
   active_experiment: null,
   top_assumptions: [],
@@ -484,7 +643,14 @@ export const MOCK_APPEAL: AppealResult = {
   originalByJudge: Object.fromEntries(
     JUDGE_ORDER.map((judge) => [
       judge,
-      mockVerdict(judge, judge === "customer" ? { score: 4, verdict: "FAIL" } : judge === "vc" ? { score: 3, verdict: "FAIL" } : {}),
+      mockVerdict(
+        judge,
+        judge === "customer"
+          ? { score: 4, verdict: "FAIL" }
+          : judge === "vc"
+            ? { score: 3, verdict: "FAIL" }
+            : {},
+      ),
     ]),
   ) as Record<(typeof JUDGE_ORDER)[number], Verdict>,
   revisedByJudge: Object.fromEntries(

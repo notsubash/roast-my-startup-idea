@@ -236,7 +236,7 @@ export const WORKSHEET_FIELDS: {
     label: "Top risky assumption",
     prompt: "What must be true for this idea to work?",
     example:
-      "Solo founders will return weekly to update validation evidence before asking for another roast.",
+      "Solo founders will return weekly to update validation evidence before asking for another review.",
     multiline: true,
   },
   {

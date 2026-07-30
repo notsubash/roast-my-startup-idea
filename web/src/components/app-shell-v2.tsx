@@ -12,8 +12,10 @@ import type { LucideIcon } from "lucide-react";
 
 import { GavelLogo } from "@/components/gavel-logo";
 import { HealthStatus } from "@/components/health-status";
-import { heatCtaClass } from "@/lib/cta-classes";
+import { OfflineBanner } from "@/components/offline-banner";
+import { secondaryCtaClass } from "@/lib/cta-classes";
 import { cn } from "@/lib/utils";
+import { Menu } from "@/ui/menu";
 
 type NavItem = {
   href: string;
@@ -95,51 +97,49 @@ function AdvancedMenu({ compact = false }: { compact?: boolean }) {
   const settingsActive = pathname === "/settings";
 
   return (
-    <details className={cn("relative", compact && "flex flex-1 flex-col items-stretch")}>
-      <summary
+    <Menu
+      label="Advanced"
+      placement="top"
+      align={compact ? "center" : "left"}
+      className={cn(compact && "flex flex-1 flex-col items-stretch")}
+      triggerClassName={cn(
+        "flex cursor-pointer items-center gap-3 rounded-ui font-sans text-sm font-medium",
+        "text-ink-muted transition-colors duration-200 hover:bg-paper-2 hover:text-ink",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta",
+        compact
+          ? "min-h-11 w-full flex-col justify-center gap-1 px-2 py-2 text-meta"
+          : "min-h-11 w-full px-3 py-2",
+        settingsActive && "bg-cta/10 text-cta",
+      )}
+      trigger={
+        <>
+          <SlidersHorizontal className={cn("shrink-0", compact ? "size-5" : "size-4")} aria-hidden />
+          <span className={compact ? "text-meta leading-none" : undefined}>Advanced</span>
+        </>
+      }
+      panelClassName={cn(
+        "min-w-48 p-3 py-3",
+        compact ? "w-56" : "w-full left-0 right-auto",
+      )}
+    >
+      <Link
+        href="/settings"
+        role="menuitem"
         aria-current={settingsActive ? "page" : undefined}
         className={cn(
-          "flex cursor-pointer list-none items-center gap-3 rounded-ui font-sans text-sm font-medium",
-          "text-ink-muted transition-colors duration-200 hover:bg-paper-2 hover:text-ink",
+          "flex min-h-11 items-center gap-3 rounded-ui px-3 font-sans text-sm font-medium",
+          "text-ink-muted transition-colors hover:bg-paper-2 hover:text-ink",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta",
-          "[&::-webkit-details-marker]:hidden",
-          compact
-            ? "min-h-11 flex-col justify-center gap-1 px-2 py-2 text-meta"
-            : "min-h-11 w-full px-3 py-2",
           settingsActive && "bg-cta/10 text-cta",
         )}
       >
-        <SlidersHorizontal className={cn("shrink-0", compact ? "size-5" : "size-4")} aria-hidden />
-        <span className={compact ? "text-meta leading-none" : undefined}>Advanced</span>
-      </summary>
-      <div
-        className={cn(
-          "z-10 min-w-48 rounded-ui border border-rule-soft bg-card p-3 shadow-soft",
-          compact
-            ? "absolute bottom-full left-1/2 mb-2 w-56 -translate-x-1/2"
-            : "absolute bottom-full left-0 mb-2 w-full",
-        )}
-        role="group"
-        aria-label="Advanced"
-      >
-        <Link
-          href="/settings"
-          aria-current={settingsActive ? "page" : undefined}
-          className={cn(
-            "flex min-h-11 items-center gap-3 rounded-ui px-3 font-sans text-sm font-medium",
-            "text-ink-muted transition-colors hover:bg-paper-2 hover:text-ink",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta",
-            settingsActive && "bg-cta/10 text-cta",
-          )}
-        >
-          <Settings className="size-4 shrink-0" aria-hidden />
-          Settings
-        </Link>
-        <div className="mt-2 border-t border-rule-soft px-3 pt-3">
-          <HealthStatus />
-        </div>
+        <Settings className="size-4 shrink-0" aria-hidden />
+        Settings
+      </Link>
+      <div className="mt-2 border-t border-rule-soft px-3 pt-3">
+        <HealthStatus />
       </div>
-    </details>
+    </Menu>
   );
 }
 
@@ -176,7 +176,10 @@ export function AppSidebar({ className }: { className?: string }) {
       </nav>
 
       <div className="mt-auto shrink-0 space-y-3 border-t border-rule-soft p-4">
-        <Link href="/workspaces/new" className={cn(heatCtaClass, "w-full justify-center shadow-none")}>
+        <Link
+          href="/workspaces/new"
+          className={cn(secondaryCtaClass, "w-full justify-center shadow-none")}
+        >
           New idea
         </Link>
         <AdvancedMenu />
@@ -216,7 +219,8 @@ export function AppContentPane({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-4xl px-4 md:px-8",
+        // Decision dashboard (5 scorecards + 2-col evidence) needs room past reading measure.
+        "mx-auto w-full max-w-7xl px-4 md:px-8",
         "pb-20 md:pb-0",
         className,
       )}
@@ -231,6 +235,7 @@ export function AppShellV2({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-[calc(100dvh-0px)]">
       <AppSidebar className="hidden md:flex" />
       <div className="flex min-w-0 flex-1 flex-col">
+        <OfflineBanner />
         <div className="flex-1">{children}</div>
         <MobileBottomNav />
       </div>

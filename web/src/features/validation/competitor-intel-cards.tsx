@@ -1,15 +1,10 @@
-import type { CompetitorIntelItem } from "@/lib/api/workspaces";
-import { Badge } from "@/ui/badge";
-import { Card } from "@/ui/card";
-import { cn } from "@/lib/utils";
+"use client";
 
-function signalBadgeVariant(
-  strength: CompetitorIntelItem["signal_strength"],
-): "pass" | "conditional" | "default" {
-  if (strength === "strong") return "pass";
-  if (strength === "weak") return "conditional";
-  return "default";
-}
+import { useState } from "react";
+import { ChevronDown, ExternalLink } from "lucide-react";
+
+import type { CompetitorIntelItem } from "@/lib/api/workspaces";
+import { cn } from "@/lib/utils";
 
 type CompetitorIntelCardsProps = {
   title?: string;
@@ -19,6 +14,7 @@ type CompetitorIntelCardsProps = {
   compact?: boolean;
 };
 
+/** Scan packet: overall gap first, then per-competitor rows with inline sources. */
 export function CompetitorIntelCards({
   title,
   rows,
@@ -29,55 +25,95 @@ export function CompetitorIntelCards({
   if (!rows.length) return null;
 
   return (
-    <div className={cn("space-y-4", className)}>
-      {title ? (
-        <p className="font-sans text-sm font-semibold text-ink">{title}</p>
-      ) : null}
-      <ul className={cn("space-y-3", compact && "space-y-2")}>
-        {rows.map((row) => (
-          <li key={row.competitor}>
-            <Card
-              className={cn(
-                "space-y-2 border border-rule-soft bg-paper-2",
-                compact ? "p-3" : "p-4",
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-sans text-sm font-semibold text-ink">{row.competitor}</h3>
-                <Badge variant={signalBadgeVariant(row.signal_strength)}>
-                  {row.signal_strength}
-                </Badge>
-              </div>
-              <p className="font-sans text-sm leading-relaxed text-ink">{row.positioning}</p>
-              {row.gap_vs_us ? (
-                <p className="font-sans text-sm leading-relaxed text-ink-muted">
-                  <span className="font-medium text-ink">Gap vs us:</span> {row.gap_vs_us}
-                </p>
-              ) : null}
-              {row.source_url ? (
-                <a
-                  href={row.source_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block font-sans text-sm font-medium text-cta hover:underline"
-                >
-                  {row.source_title ?? row.source_url}
-                </a>
-              ) : (
-                <p className="font-sans text-xs text-ink-muted">No source matched — verify manually.</p>
-              )}
-            </Card>
-          </li>
-        ))}
-      </ul>
+    <div className={cn("space-y-3", className)}>
+      {title ? <p className="font-sans text-sm font-semibold text-ink">{title}</p> : null}
+
       {overallGap ? (
-        <Card className="space-y-1 border border-cta/25 bg-cta/5 p-4">
-          <p className="font-sans text-xs font-semibold uppercase tracking-wide text-cta">
+        <div className="rounded-ui border border-cta/30 bg-cta/5 px-4 py-3">
+          <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-cta">
             Overall gap
           </p>
-          <p className="font-sans text-sm leading-relaxed text-ink">{overallGap}</p>
-        </Card>
+          <p className="mt-1.5 font-sans text-sm font-medium leading-relaxed text-ink">
+            {overallGap}
+          </p>
+        </div>
       ) : null}
+
+      <ul className="space-y-2">
+        {rows.map((row) => (
+          <CompetitorRow key={row.competitor} row={row} compact={compact} />
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function CompetitorRow({
+  row,
+  compact,
+}: {
+  row: CompetitorIntelItem;
+  compact: boolean;
+}) {
+  const long = (row.positioning?.length ?? 0) > 220;
+  const [open, setOpen] = useState(!compact || !long);
+  const positioning = row.positioning?.trim() ?? "";
+  const preview =
+    compact && long && !open ? `${positioning.slice(0, 220).trimEnd()}…` : positioning;
+
+  return (
+    <li className="rounded-ui border border-rule-soft bg-card px-3 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        {row.source_url ? (
+          <a
+            href={row.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex max-w-full items-center gap-1.5 font-sans text-sm font-semibold text-ink hover:text-cta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          >
+            <span className="truncate">{row.competitor}</span>
+            <ExternalLink className="size-3.5 shrink-0 text-ink-subtle" aria-hidden />
+            <span className="sr-only">(opens in new tab)</span>
+          </a>
+        ) : (
+          <h3 className="font-sans text-sm font-semibold text-ink">{row.competitor}</h3>
+        )}
+        {row.source_title && row.source_url ? (
+          <span className="max-w-[14rem] truncate font-sans text-xs text-ink-subtle">
+            {row.source_title}
+          </span>
+        ) : null}
+      </div>
+
+      {row.gap_vs_us ? (
+        <p className="mt-2 font-sans text-sm leading-relaxed text-ink">
+          <span className="font-medium">Gap vs us:</span>{" "}
+          <span className="text-ink-muted">{row.gap_vs_us}</span>
+        </p>
+      ) : null}
+
+      {preview ? (
+        <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">{preview}</p>
+      ) : null}
+
+      {!row.source_url ? (
+        <p className="mt-2 font-sans text-xs text-ink-muted">No source matched — verify manually.</p>
+      ) : null}
+
+      {compact && long ? (
+        <button
+          type="button"
+          className="mt-2 inline-flex min-h-9 items-center gap-1 font-sans text-xs font-semibold text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? "Show less" : "Show more"}
+          <ChevronDown
+            className={cn("size-3.5 transition-transform", open && "rotate-180")}
+            aria-hidden
+          />
+        </button>
+      ) : null}
+    </li>
   );
 }

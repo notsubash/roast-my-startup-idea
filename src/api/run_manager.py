@@ -71,7 +71,7 @@ def _verdict_summary_from_panel(panel: dict) -> VerdictSummary | None:
         if label in counts:
             counts[label] += 1
         score = item.get("score")
-        if isinstance(score, (int, float)):
+        if isinstance(score, int | float):
             scores.append(float(score))
     if not any(counts.values()):
         return None
@@ -398,6 +398,18 @@ class RunManager:
             return None
         debate_result = completed.payload.get("debate_result")
         return debate_result if isinstance(debate_result, dict) else None
+
+    def get_structured_synthesis(self, run_id: str) -> dict | None:
+        appeal = self._store.get_latest_event(run_id, "appeal_completed")
+        if appeal is not None:
+            revised = appeal.payload.get("revised_structured_synthesis")
+            if isinstance(revised, dict):
+                return revised
+        debate = self.get_debate_result(run_id)
+        if debate is None:
+            return None
+        raw = debate.get("structured_synthesis")
+        return raw if isinstance(raw, dict) else None
 
     def get(self, run_id: str) -> RunRecord | None:
         state = self._runs.get(run_id)

@@ -6,6 +6,23 @@ import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+/** Select/Menu/Popover portal outside the dialog tree — don't treat as dismiss. */
+function isPortaledOverlayTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      [
+        "[data-radix-select-content]",
+        "[data-radix-popper-content-wrapper]",
+        "[data-radix-menu-content]",
+        "[data-radix-dropdown-menu-content]",
+        "[role='listbox']",
+        "[role='menu']",
+      ].join(","),
+    ),
+  );
+}
+
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root {...props} />;
 }
@@ -42,6 +59,9 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  onInteractOutside,
+  onPointerDownOutside,
+  onFocusOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
@@ -53,6 +73,18 @@ function DialogContent({
           className,
         )}
         {...props}
+        onInteractOutside={(event) => {
+          if (isPortaledOverlayTarget(event.target)) event.preventDefault();
+          onInteractOutside?.(event);
+        }}
+        onPointerDownOutside={(event) => {
+          if (isPortaledOverlayTarget(event.target)) event.preventDefault();
+          onPointerDownOutside?.(event);
+        }}
+        onFocusOutside={(event) => {
+          if (isPortaledOverlayTarget(event.target)) event.preventDefault();
+          onFocusOutside?.(event);
+        }}
       >
         {children}
         <DialogPrimitive.Close className="absolute right-4 top-4 rounded-ui opacity-70 transition-opacity duration-200 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta disabled:pointer-events-none">

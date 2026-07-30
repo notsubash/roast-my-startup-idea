@@ -104,6 +104,13 @@ assert.ok(snapshot);
 assert.equal(snapshot.source, "deterministic");
 assert.equal(snapshot.weakest, "pricing");
 
+// Floor: score 1 maps to 25, not 10 (informed low vs empty gauge).
+const crushed = computeConfidenceFromVerdicts([
+  { judge: "customer", verdict: "FAIL", roast: "No.", score: 1, key_concern: "No demand." },
+]);
+assert.ok(crushed);
+assert.equal(crushed.dimensions.find((d) => d.dimension === "pricing")?.value, 25);
+
 const improved = verdicts.map((verdict) =>
   verdict.judge === "customer" ? { ...verdict, score: 6 } : verdict,
 );

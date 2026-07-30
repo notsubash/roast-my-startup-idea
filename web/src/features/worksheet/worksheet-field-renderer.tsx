@@ -88,7 +88,7 @@ export function WorksheetFieldRenderer({
               {sharpening === field.name ? (
                 <Loader2 className="size-3 animate-spin" aria-hidden />
               ) : (
-                <Sparkles className="size-3 text-ai-processing" aria-hidden />
+                <Sparkles className="size-3 text-info" aria-hidden />
               )}
               Sharpen
             </Button>
@@ -149,7 +149,7 @@ export function WorksheetFieldRenderer({
             {sharpening === field.name ? (
               <Loader2 className="size-3 animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="size-3 text-ai-processing" aria-hidden />
+              <Sparkles className="size-3 text-info" aria-hidden />
             )}
             Sharpen
           </Button>

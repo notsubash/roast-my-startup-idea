@@ -6,7 +6,10 @@ export interface JudgeMeta {
   /** Concise rubric tag shown on verdict cards. */
   lensTag: string;
   role: string;
+  /** Quiet text accent for labels (secondary to ink). */
   accentClass: string;
+  /** Small identity dot. */
+  dotClass: string;
 }
 
 export const JUDGE_META: Record<JudgeId, JudgeMeta> = {
@@ -15,42 +18,48 @@ export const JUDGE_META: Record<JudgeId, JudgeMeta> = {
     name: "The VC",
     lensTag: "Fundability",
     role: "Market size, moat, CAC, scalability, fundability.",
-    accentClass: "text-judge-vc border-judge-vc",
+    accentClass: "text-ink",
+    dotClass: "bg-judge-vc",
   },
   engineer: {
     id: "engineer",
     name: "The Engineer",
     lensTag: "Feasibility",
     role: "Feasibility, complexity, reliability, technical differentiation.",
-    accentClass: "text-judge-engineer border-judge-engineer",
+    accentClass: "text-ink",
+    dotClass: "bg-judge-engineer",
   },
   pm: {
     id: "pm",
     name: "The PM",
     lensTag: "Product-market fit",
     role: "ICP, pain, positioning, prioritization, product-market fit.",
-    accentClass: "text-judge-pm border-judge-pm",
+    accentClass: "text-ink",
+    dotClass: "bg-judge-pm",
   },
   customer: {
     id: "customer",
     name: "The Customer",
     lensTag: "Willingness to pay",
     role: "Willingness to pay, friction, alternatives, urgency.",
-    accentClass: "text-judge-customer border-judge-customer",
+    accentClass: "text-ink",
+    dotClass: "bg-judge-customer",
   },
   competitor: {
     id: "competitor",
     name: "The Competitor",
     lensTag: "Defensibility",
     role: "Defensibility, replication risk, switching costs, market position.",
-    accentClass: "text-judge-competitor border-judge-competitor",
+    accentClass: "text-ink",
+    dotClass: "bg-judge-competitor",
   },
 };
 
 export const MODERATOR_META = {
   name: "The Moderator",
   role: "Weighs the debate and hands down the synthesis.",
-  accentClass: "text-judge-moderator border-judge-moderator",
+  accentClass: "text-ink",
+  dotClass: "bg-judge-moderator",
 };
 
 export function speakerMeta(speaker: SpeakerId) {

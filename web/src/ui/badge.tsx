@@ -8,11 +8,12 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
+        /* Ink text on tinted fill — small type needs ≥4.5:1 (semantic color alone on /10 fails AA). */
         default: "border-rule-soft bg-paper-2 text-ink",
-        pass: "border-pass/30 bg-pass/10 text-pass",
-        fail: "border-fail/30 bg-fail/10 text-fail",
-        conditional: "border-conditional/30 bg-conditional/10 text-conditional",
-        heat: "border-cta/30 bg-cta/10 text-cta",
+        pass: "border-pass/40 bg-pass/10 text-ink",
+        fail: "border-fail/40 bg-fail/10 text-ink",
+        conditional: "border-conditional/40 bg-conditional/10 text-ink",
+        heat: "border-cta/40 bg-cta/10 text-ink",
       },
     },
     defaultVariants: {

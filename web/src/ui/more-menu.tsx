@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 
 import { secondaryCtaClass } from "@/lib/cta-classes";
 import { cn } from "@/lib/utils";
+import { Menu, useMenuClose } from "@/ui/menu";
 
 /**
- * Shared ⋯ overflow menu (Phase 5). One behavior app-wide:
- * secondary trigger, absolute panel, min 44px items.
+ * Shared ⋯ overflow menu. Outside click, Escape, and item select dismiss.
  */
 export function MoreMenu({
   label = "More",
@@ -25,28 +25,23 @@ export function MoreMenu({
   className?: string;
 }) {
   return (
-    <details className={cn("relative", className)}>
-      <summary
-        aria-label={label}
-        className={cn(
-          secondaryCtaClass,
-          "list-none gap-2 [&::-webkit-details-marker]:hidden",
-        )}
-      >
-        <MoreHorizontal className="size-4" aria-hidden />
-        {iconOnly ? <span className="sr-only">{label}</span> : label}
-      </summary>
-      <div
-        className={cn(
-          "absolute z-10 mt-1 min-w-44 rounded-ui border border-rule-soft bg-card py-1 shadow-soft",
-          align === "right" ? "right-0" : "left-0",
-        )}
-        role="group"
-        aria-label={label}
-      >
-        {children}
-      </div>
-    </details>
+    <Menu
+      label={label}
+      align={align}
+      className={className}
+      triggerClassName={cn(
+        secondaryCtaClass,
+        "list-none gap-2",
+      )}
+      trigger={
+        <>
+          <MoreHorizontal className="size-4" aria-hidden />
+          {iconOnly ? <span className="sr-only">{label}</span> : label}
+        </>
+      }
+    >
+      {children}
+    </Menu>
   );
 }
 
@@ -66,14 +61,29 @@ export function MoreMenuItem({
   disabled?: boolean;
   className?: string;
 }) {
+  const close = useMenuClose();
+
+  const handleActivate = () => {
+    if (disabled) return;
+    onClick?.();
+    close?.();
+  };
+
   if (href) {
     return (
       <Link
         href={href}
+        role="menuitem"
         aria-disabled={disabled || undefined}
         tabIndex={disabled ? -1 : undefined}
         className={cn(itemClass, disabled && "pointer-events-none opacity-50", className)}
-        onClick={disabled ? (e) => e.preventDefault() : undefined}
+        onClick={(event) => {
+          if (disabled) {
+            event.preventDefault();
+            return;
+          }
+          close?.();
+        }}
       >
         {children}
       </Link>
@@ -82,10 +92,11 @@ export function MoreMenuItem({
   return (
     <button
       type="button"
+      role="menuitem"
       disabled={disabled}
       aria-busy={disabled || undefined}
       className={cn(itemClass, "text-left", className)}
-      onClick={onClick}
+      onClick={handleActivate}
     >
       {children}
     </button>

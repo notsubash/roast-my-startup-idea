@@ -12,8 +12,16 @@ from validation.schemas import Assumption, CreateExperimentRequest, IdeaWorkshee
 
 
 class _ExperimentDraft(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    hypothesis: str = Field(min_length=10, max_length=2000)
+    title: str = Field(
+        min_length=1,
+        max_length=120,
+        description="Short action label (3–8 words). Not the hypothesis.",
+    )
+    hypothesis: str = Field(
+        min_length=10,
+        max_length=2000,
+        description="Detailed assumption + pass/fail threshold. Must not restate title.",
+    )
     method: str = Field(min_length=10, max_length=1000)
     target: str = Field(min_length=5, max_length=1000)
     pass_fail_threshold: str = Field(min_length=10, max_length=1000)

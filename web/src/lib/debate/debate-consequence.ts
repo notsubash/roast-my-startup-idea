@@ -82,3 +82,62 @@ export function deriveDebateConsequence(input: {
     scoresMoved: movements.length > 0,
   };
 }
+
+export interface DebateChangeStats {
+  sharpestSplit: {
+    left: ScoreMovement | null;
+    right: ScoreMovement | null;
+    label: string;
+  } | null;
+  averageDelta: number | null;
+  mostCommonDelta: { delta: number; count: number; total: number } | null;
+}
+
+/** Compact stats for the decision dashboard “what changed” strip. */
+export function summarizeDebateChanges(
+  consequence: DebateConsequence,
+): DebateChangeStats {
+  const { movements, disagreement } = consequence;
+  if (movements.length === 0) {
+    return {
+      sharpestSplit: disagreement
+        ? { left: null, right: null, label: disagreement }
+        : null,
+      averageDelta: null,
+      mostCommonDelta: null,
+    };
+  }
+
+  const left = movements[0] ?? null;
+  const right =
+    movements.find((m) => m.judge !== left?.judge && Math.sign(m.delta) !== Math.sign(left?.delta ?? 0)) ??
+    movements[1] ??
+    null;
+  const label =
+    disagreement?.trim() ||
+    (left && right
+      ? `${left.lensTag} vs ${right.lensTag}`
+      : left
+        ? `${left.alias} shifted ${left.fromScore}→${left.toScore}`
+        : "Judges moved after debate");
+
+  const averageDelta =
+    movements.reduce((sum, m) => sum + m.delta, 0) / movements.length;
+
+  const counts = new Map<number, number>();
+  for (const m of movements) {
+    counts.set(m.delta, (counts.get(m.delta) ?? 0) + 1);
+  }
+  let mostCommonDelta: DebateChangeStats["mostCommonDelta"] = null;
+  for (const [delta, count] of counts) {
+    if (!mostCommonDelta || count > mostCommonDelta.count) {
+      mostCommonDelta = { delta, count, total: movements.length };
+    }
+  }
+
+  return {
+    sharpestSplit: { left, right, label },
+    averageDelta,
+    mostCommonDelta,
+  };
+}

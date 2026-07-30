@@ -61,13 +61,33 @@ def _emit_debate_tokens(
     round_num: int | None,
     parts: list[str],
 ) -> None:
+    # ponytail: coalesce tiny stream chunks; ceiling ~80 chars/event keeps UI lively
+    # without flooding SSE/SQLite (upgrade: true mid-stream emit from the model).
+    buf: list[str] = []
+    size = 0
     for delta in parts:
+        if not delta:
+            continue
+        buf.append(delta)
+        size += len(delta)
+        if size >= 80:
+            writer(
+                {
+                    "type": "debate_token",
+                    "speaker": speaker,
+                    "round": round_num,
+                    "delta": "".join(buf),
+                }
+            )
+            buf = []
+            size = 0
+    if buf:
         writer(
             {
                 "type": "debate_token",
                 "speaker": speaker,
                 "round": round_num,
-                "delta": delta,
+                "delta": "".join(buf),
             }
         )
 
@@ -225,15 +245,31 @@ def _invoke_structured_synthesis(model: Any, prompt: str) -> tuple[Synthesis | N
     structured_factory = getattr(model, "with_structured_output", None)
     if structured_factory is None:
         return None, None
-    try:
-        structured_model = structured_factory(Synthesis)
-        result = structured_model.invoke([{"role": "user", "content": prompt}])
-        if result is None:
-            return None, None
-        return Synthesis.model_validate(result), result
-    except Exception:
-        # ponytail: local models often miss structured output; legacy prose fallback below.
-        return None, None
+    structured_model = structured_factory(Synthesis)
+    messages = [{"role": "user", "content": prompt}]
+    # ponytail: DeepSeek often drops nested fields on first try; 3 attempts before prose.
+    # Ceiling: 3x moderator structured cost when the provider is flaky.
+    last_error: BaseException | None = None
+    for attempt in range(3):
+        try:
+            result = structured_model.invoke(messages)
+            if result is None:
+                raise ValueError("structured synthesis returned None")
+            return Synthesis.model_validate(result), result
+        except Exception as exc:
+            last_error = exc
+            logger.warning(
+                "Moderator structured synthesis failed (%d/3): %s",
+                attempt + 1,
+                exc,
+            )
+            if attempt + 1 < 3:
+                time.sleep(0.25 * (attempt + 1))
+    logger.warning(
+        "Moderator structured synthesis exhausted retries; falling back to prose (%s)",
+        last_error,
+    )
+    return None, None
 
 
 def _render_moderator_prompt(template_name: str, state: dict, transcript: str) -> str:

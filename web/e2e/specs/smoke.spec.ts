@@ -15,9 +15,8 @@ test.describe("smoke", { tag: "@core" }, () => {
       "/workspaces",
     );
     await expect(page.getByText("Your Gavel trail")).toBeVisible();
-    // Phase 5: real-app verdict mock in the hero; contribution graph below How it works.
     await expect(
-      page.getByRole("figure", { name: /Example verdict from a completed Gavel review/i }),
+      page.getByRole("heading", { name: "Five judges, five ways to fail." }),
     ).toBeVisible();
     const howHeading = page.getByRole("heading", { name: "How Gavel works" });
     const trail = page.getByText("Your Gavel trail");
@@ -30,7 +29,7 @@ test.describe("smoke", { tag: "@core" }, () => {
   test("Advanced menu reports API health", async ({ page }) => {
     await page.goto("/workspaces/new");
     const appNav = page.getByLabel("App navigation");
-    await appNav.locator("summary").filter({ hasText: "Advanced" }).click();
+    await appNav.getByRole("button", { name: "Advanced" }).click();
     await expect(appNav.getByText("API offline")).not.toBeVisible();
     await expect(appNav.getByText("API online")).toBeVisible({ timeout: 30_000 });
   });
@@ -43,8 +42,8 @@ test.describe("smoke", { tag: "@core" }, () => {
     await expect(page).toHaveURL(/\/workspaces$/);
     await expect(page.getByRole("heading", { name: "Your ideas on trial" })).toBeVisible();
 
-    await page.locator("summary").filter({ hasText: "Advanced" }).first().click();
-    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Advanced" }).first().click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole("heading", { name: "Advanced settings" })).toBeVisible();
 

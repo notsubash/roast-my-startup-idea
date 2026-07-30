@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Copy, Download, OctagonX, Share2 } from "lucide-react";
+import { Copy, Download, OctagonX } from "lucide-react";
 
 import {
   buildTranscriptMarkdown,
@@ -70,16 +70,6 @@ export function RunControls({
     },
   });
 
-  const share = async () => {
-    const url = window.location.href;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied — share the review.");
-    } catch {
-      toast.error("Could not copy the link.");
-    }
-  };
-
   const copyTranscript = async () => {
     if (!exportInput || !canExportTranscript(exportInput)) {
       toast.error("Nothing to export yet — wait for at least one judge decision.");
@@ -87,7 +77,6 @@ export function RunControls({
     }
     try {
       await navigator.clipboard.writeText(buildTranscriptMarkdown(exportInput));
-      toast.success("Transcript copied to clipboard.");
     } catch {
       toast.error("Could not copy the transcript.");
     }
@@ -149,12 +138,8 @@ export function RunControls({
         </>
       )}
 
-      {isTerminal && (
-        <MoreMenu label={RUN_PAGE_COPY.shareExportMenu}>
-          <MoreMenuItem onClick={() => void share()}>
-            <Share2 className="size-4" aria-hidden />
-            Share link
-          </MoreMenuItem>
+      {isTerminal ? (
+        <MoreMenu label="Export…">
           {exportReady ? (
             <>
               <MoreMenuItem onClick={() => void copyTranscript()}>
@@ -169,7 +154,7 @@ export function RunControls({
           ) : null}
           <MoreMenuItem href="/workspaces/new">{RUN_PAGE_COPY.submitAnother}</MoreMenuItem>
         </MoreMenu>
-      )}
+      ) : null}
     </div>
   );
 }

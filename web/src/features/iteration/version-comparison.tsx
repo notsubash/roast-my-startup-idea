@@ -276,7 +276,7 @@ export function VersionComparison({
 }) {
   if (!completed || currentVerdicts.length === 0) return null;
 
-  // Embedded under Run climax: confidence lives in "Debate & confidence" — don't duplicate.
+  // Embedded under Run climax: confidence lives under debate detail — don't duplicate.
   const showConfidence = !embedded;
 
   if (!parentRunId && version === 1) {
@@ -351,7 +351,7 @@ export function VersionBadge({
   return (
     <span className={cn("font-mono text-xs text-ink-subtle", className)}>
       v{version}
-      {parentRunId ? " · refines prior run" : ""}
+      {parentRunId ? " · from prior run" : ""}
     </span>
   );
 }

@@ -24,6 +24,8 @@ import {
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 export function JudgesView({ workspaceId }: { workspaceId: string }) {
@@ -83,8 +85,8 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
     },
     onError: (error) => {
       const message =
-        error instanceof ApiError ? parseApiDetail(error.body) : "Could not start roast";
-      toast.error(message ?? "Could not start roast");
+        error instanceof ApiError ? parseApiDetail(error.body) : "Could not start review";
+      toast.error(message ?? "Could not start review");
     },
   });
 
@@ -96,7 +98,17 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
   }
 
   if (workspaceQuery.isError || !workspaceQuery.data) {
-    return <p className="font-sans text-sm text-fail">Could not load workspace.</p>;
+    return (
+      <ErrorState
+        title="Could not load workspace"
+        description="Check your connection and try again."
+        action={
+          <Button type="button" variant="outline" onClick={() => void workspaceQuery.refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    );
   }
 
   const readiness = readinessQuery.data ?? null;
@@ -129,15 +141,21 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
         <h2 className="font-sans text-section font-semibold text-ink">Past reviews</h2>
         {runsQuery.isLoading ? <Skeleton className="h-24 w-full" /> : null}
         {runsQuery.isError ? (
-          <div className="space-y-3 border border-rule-soft bg-paper-2 p-4" role="alert">
-            <p className="font-sans text-sm text-fail">Could not load run history.</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void runsQuery.refetch()}>
-              Try again
-            </Button>
-          </div>
+          <ErrorState
+            title="Could not load past reviews"
+            description="Check your connection and try again."
+            action={
+              <Button type="button" variant="outline" onClick={() => void runsQuery.refetch()}>
+                Retry
+              </Button>
+            }
+          />
         ) : null}
         {runsQuery.data && runsQuery.data.runs.length === 0 ? (
-          <p className="font-sans text-sm text-ink-muted">{EMPTY_COPY.reviews}</p>
+          <EmptyState
+            title="No reviews yet"
+            description={EMPTY_COPY.reviews}
+          />
         ) : null}
         <ul className="space-y-2">
           {(runsQuery.data?.runs ?? []).map((run) => (
@@ -162,16 +180,19 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
       </section>
 
       {handoffQuery.isLoading && latestRunId ? (
-        <Skeleton className="h-32 w-full" aria-label="Loading post-roast handoff" />
+        <Skeleton className="h-32 w-full" aria-label="Loading Case handoff" />
       ) : null}
 
       {handoffQuery.isError ? (
-        <div className="space-y-3 border border-rule-soft bg-paper-2 p-4" role="alert">
-          <p className="font-sans text-sm text-fail">Could not load post-roast handoff items.</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void handoffQuery.refetch()}>
-            Try again
-          </Button>
-        </div>
+        <ErrorState
+          title="Could not load Case handoff"
+          description="Recommended follow-ups could not be loaded."
+          action={
+            <Button type="button" variant="outline" onClick={() => void handoffQuery.refetch()}>
+              Retry
+            </Button>
+          }
+        />
       ) : null}
 
       {handoffQuery.data && latestRunId && handoffQuery.data.items.length > 0 ? (

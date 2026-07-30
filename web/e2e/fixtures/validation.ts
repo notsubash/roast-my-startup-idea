@@ -143,13 +143,7 @@ export async function getWorksheetVersionDiff(
   return response.json();
 }
 
-/** Phase 2: primary may be the only visible action; others live under Add… */
+/** Click a Case CTA (action bar or checklist). Waits for hydrate — isVisible() does not. */
 export async function clickValidationAction(page: Page, name: string | RegExp) {
-  const button = page.getByRole("button", { name });
-  if (await button.isVisible()) {
-    await button.click();
-    return;
-  }
-  await page.locator("summary").filter({ hasText: "Add…" }).click();
-  await page.getByRole("button", { name }).click();
+  await page.getByRole("button", { name }).first().click();
 }

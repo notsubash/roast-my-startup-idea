@@ -121,7 +121,9 @@ function judgesForDimension(
 function dimensionValue(judges: Verdict[]): number | null {
   if (judges.length === 0) return null;
   const avg = judges.reduce((sum, verdict) => sum + verdict.score, 0) / judges.length;
-  return Math.round(avg * 10);
+  // Floor at 25: a scored panel is informed low, not "empty" 0–20 noise.
+  // Linear map keeps deltas (score×10); upgrade: evidence-weighted curve.
+  return Math.max(25, Math.round(avg * 10));
 }
 
 function dimensionDriver(judges: Verdict[]): string | null {

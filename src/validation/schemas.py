@@ -178,7 +178,7 @@ class PersistAssumptionsRequest(BaseModel):
 class Experiment(BaseModel):
     id: str
     workspace_id: str
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=500)
     hypothesis: str = Field(min_length=10, max_length=2000)
     assumption_id: str | None = None
     method: str | None = Field(default=None, max_length=1000)
@@ -292,7 +292,7 @@ class UpdateAssumptionRequest(BaseModel):
 class CreateExperimentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=500)
     hypothesis: str = Field(min_length=10, max_length=2000)
     assumption_id: str | None = None
     method: str | None = Field(default=None, max_length=1000)
@@ -306,7 +306,7 @@ class CreateExperimentRequest(BaseModel):
 class UpdateExperimentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: str | None = Field(default=None, min_length=1, max_length=500)
     hypothesis: str | None = Field(default=None, min_length=10, max_length=2000)
     assumption_id: str | None = None
     method: str | None = None

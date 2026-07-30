@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import { SETTINGS_COPY } from "@/features/run/run-page-copy";
 import {
@@ -74,8 +75,12 @@ export function AdvancedSettingsPanel() {
   );
 
   const patch = (partial: Partial<AdvancedSettings>) => {
-    snapshot = saveAdvancedSettings(partial);
-    window.dispatchEvent(new Event(SETTINGS_CHANGED));
+    try {
+      snapshot = saveAdvancedSettings(partial);
+      window.dispatchEvent(new Event(SETTINGS_CHANGED));
+    } catch {
+      toast.error("Could not save settings in this browser");
+    }
   };
 
   return (
@@ -178,9 +183,7 @@ export function AdvancedSettingsPanel() {
       </SettingsSection>
 
       <p className="font-sans text-xs text-ink-subtle">
-        Run layout is workflow-first. Maintainer overrides:{" "}
-        <span className="font-mono">?fold=a</span> (judges first) or{" "}
-        <span className="font-mono">?fold=b</span> (workflow first) on a run URL;{" "}
+        Run layout uses one decision-dashboard hierarchy. Maintainer override:{" "}
         <span className="font-mono">?debug=1</span> for the lens-quality badge.
       </p>
     </div>

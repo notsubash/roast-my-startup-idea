@@ -49,7 +49,7 @@ export async function fillWorksheetForm(
   await page.getByLabel("Top risky assumption").blur();
 }
 
-/** Phase 4 tabs. Evidence is Case's /validation route (no separate tab). */
+/** Phase 4 tabs. Case lands on /validation; ledger sections are Case sub-routes. */
 export type WorkspaceTabLabel = "Case" | "Pitch" | "Reviews";
 export type WorkspaceSectionLabel = WorkspaceTabLabel | "Evidence";
 

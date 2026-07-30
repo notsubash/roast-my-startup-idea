@@ -20,13 +20,6 @@ import {
   DialogTitle,
 } from "@/ui/dialog";
 import { Label } from "@/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/select";
 import { Textarea } from "@/ui/textarea";
 
 import type { ValidationMutations } from "./use-validation-mutations";
@@ -70,14 +63,21 @@ export function EvidenceDialog({
 }) {
   const { mapEvidenceMutation, saveEvidenceMutation } = mutations;
 
-  const handleClose = (next: boolean) => {
-    if (!next) onReset();
-    onOpenChange(next);
+  // Keep draft on dismiss (Map competitors results are expensive). Cancel/Save clear explicitly.
+  const discardAndClose = () => {
+    onReset();
+    onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        // ponytail: Radix Select click-through hits the overlay and wipes the dialog;
+        // only X / Cancel / Escape dismiss. Outside click must not.
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Add evidence</DialogTitle>
           <DialogDescription>
@@ -87,18 +87,19 @@ export function EvidenceDialog({
 
         <div className="space-y-2">
           <Label htmlFor="evidence-type">Type</Label>
-          <Select value={evidenceType} onValueChange={onEvidenceTypeChange}>
-            <SelectTrigger id="evidence-type" className="min-h-11">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {EVIDENCE_TYPES.map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* Native select stays in-dialog — no portal, no overlay click-through. */}
+          <select
+            id="evidence-type"
+            className="flex min-h-11 w-full rounded-ui border border-rule-soft bg-card px-3 py-2 font-sans text-sm text-ink focus-visible:border-cta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+            value={evidenceType}
+            onChange={(event) => onEvidenceTypeChange(event.target.value)}
+          >
+            {EVIDENCE_TYPES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
         </div>
 
         {competitorIntel.length > 0 ? (
@@ -197,7 +198,7 @@ export function EvidenceDialog({
         </Button>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleClose(false)}>
+          <Button type="button" variant="outline" onClick={discardAndClose}>
             {DIALOG_COPY.cancel}
           </Button>
           <Button
@@ -213,7 +214,7 @@ export function EvidenceDialog({
                   assumption_ids: mappedAssumptionIds,
                   experiment_id: null,
                 },
-                { onSuccess: () => handleClose(false) },
+                { onSuccess: discardAndClose },
               )
             }
             disabled={evidenceContent.length < 1 || saveEvidenceMutation.isPending}

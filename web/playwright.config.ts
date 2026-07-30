@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 import {
@@ -11,11 +13,15 @@ import {
   resolvePython,
 } from "./e2e/env";
 
+// Playwright loads this config as CJS on Windows; prefer __dirname over import.meta.
+const webDir = path.resolve(__dirname);
 const python = resolvePython();
 const isCi = !!process.env.CI;
 
 const backendCommand = `node e2e/reset-data.mjs && ${python} -m uvicorn api.app:app --app-dir ../src --host 127.0.0.1 --port ${E2E_API_PORT}`;
 
+/** Snapshot path without OS suffix. Baselines are Linux/CI Chromium — refresh via
+ *  Actions workflow "Update visual snapshots", not `--update-snapshots` on Windows. */
 export default defineConfig({
   testDir: "./e2e/specs",
   fullyParallel: false,
@@ -23,7 +29,11 @@ export default defineConfig({
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
   timeout: E2E_REAL_LLM ? 300_000 : 60_000,
-  grep: E2E_REAL_LLM ? /@real-llm/ : E2E_CI_TIER === "pr" ? /@core/ : undefined,
+  grep: E2E_REAL_LLM
+    ? /@real-llm/
+    : E2E_CI_TIER === "pr"
+      ? /@(core|a11y|visual)/
+      : undefined,
   grepInvert: E2E_REAL_LLM ? undefined : /@real-llm/,
   reporter: isCi
     ? [
@@ -32,6 +42,12 @@ export default defineConfig({
         ["list"],
       ]
     : [["html", { open: "never", outputFolder: "playwright-report" }], ["list"]],
+  expect: {
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.02,
+    },
+  },
+  snapshotPathTemplate: "{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}",
   use: {
     baseURL: E2E_BASE_URL,
     trace: "on-first-retry",
@@ -42,7 +58,7 @@ export default defineConfig({
   webServer: [
     {
       command: backendCommand,
-      cwd: __dirname,
+      cwd: webDir,
       url: `${E2E_API_URL}/health`,
       env: { ...process.env, ...backendE2eEnv() } as Record<string, string>,
       reuseExistingServer: false,
@@ -50,14 +66,16 @@ export default defineConfig({
     },
     {
       command: "node e2e/start-web.mjs",
-      cwd: __dirname,
+      cwd: webDir,
       url: E2E_BASE_URL,
       env: {
         ...process.env,
         E2E_API_URL,
         E2E_WEB_PORT,
         E2E_WEB_MODE: process.env.E2E_WEB_MODE ?? (isCi ? "start" : "dev"),
-        ...(process.env.E2E_SKIP_BUILD || isCi ? { E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "true" } : {}),
+        ...(process.env.E2E_SKIP_BUILD || isCi
+          ? { E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "true" }
+          : {}),
       },
       reuseExistingServer: false,
       timeout: 120_000,

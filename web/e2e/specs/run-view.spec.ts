@@ -13,172 +13,244 @@ import {
 } from "../fixtures/run";
 import { listExperiments } from "../fixtures/validation";
 
-test.describe.serial("live run view, SSE, and post-run actions", { tag: "@core" }, () => {
-  let workspaceId: string;
-  let completedRunId: string;
+test.describe.serial(
+  "live run view, SSE, and post-run actions",
+  { tag: "@core" },
+  () => {
+    let workspaceId: string;
+    let completedRunId: string;
 
-  test.beforeAll(async ({ request }) => {
-    const detail = await createLaunchReadyWorkspace(request);
-    workspaceId = detail.workspace.id;
-    const created = await createStubRun(request, workspaceId);
-    completedRunId = created.run_id;
-    await waitForStubRunCompleted(request, completedRunId);
-  });
-
-  test("shows phase progression and stub judge verdicts while streaming", async ({
-    page,
-    request,
-  }) => {
-    const fresh = await createStubRun(request, workspaceId);
-    await page.goto(`/run/${fresh.run_id}`);
-
-    const rail = page.getByRole("navigation", { name: "Run progress" });
-    await expect(rail).toBeVisible();
-    await waitForRunPhase(page, "Review");
-    await waitForRunTerminalState(page, "completed");
-    await expect(rail.getByText("completed")).toHaveCount(2);
-    await expectStubJudgeVerdicts(page);
-    await expect(page.getByRole("heading", { name: "Overall decision" })).toBeVisible();
-  });
-
-  test("reconciles debate token deltas with final debate messages", async ({ page }) => {
-    await page.goto(`/run/${completedRunId}`);
-    await waitForRunTerminalState(page, "completed");
-
-    const transcriptSection = page.getByRole("group", { name: "Debate transcript" });
-    const transcriptSummary = transcriptSection.locator(":scope > summary");
-    if ((await transcriptSummary.count()) > 0) {
-      const isOpen = await transcriptSection.evaluate((el) => (el as HTMLDetailsElement).open);
-      if (!isOpen) {
-        await transcriptSummary.click();
-      }
-    }
-    await expect(transcriptSection.getByLabel(/Round 1: The VC/i)).toContainText(
-      "moat is thin until founders show repeat weekly usage",
-    );
-  });
-
-  test("shows structured synthesis and run metrics after completion", async ({ page }) => {
-    await page.goto(`/run/${completedRunId}`);
-    await waitForRunTerminalState(page, "completed");
-
-    await expect(page.getByRole("heading", { name: "Overall decision" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Iterate" })).toBeVisible();
-    await expect(page.locator('footer[aria-label="Run metrics"]')).toContainText(/0 tokens|Roast/i);
-  });
-
-  test("shows post-roast handoff on the judges page", async ({ page }) => {
-    await page.goto(`/workspaces/${workspaceId}/judges`);
-    await expect(
-      page.getByRole("heading", { name: "Recommended for Case" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("checkbox").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add to Case" })).toBeDisabled();
-  });
-
-  test("cancels a running stub run from the UI", async ({ page, request }) => {
-    const created = await createStubRun(request, workspaceId);
-    await page.goto(`/run/${created.run_id}`);
-    await page.getByRole("button", { name: "Stop" }).click();
-    await page.getByRole("button", { name: "Stop the run" }).click();
-    await waitForRunTerminalState(page, "cancelled");
-  });
-
-  test("hydrates a completed run after refresh", async ({ page, request }) => {
-    await page.goto(`/run/${completedRunId}`);
-    await waitForRunTerminalState(page, "completed");
-
-    await page.reload();
-    await waitForRunTerminalState(page, "completed");
-    await expectStubJudgeVerdicts(page);
-    const status = await getRunStatus(request, completedRunId);
-    expect(status.status).toBe("completed");
-  });
-
-  test("Continue on Case persists synthesis experiment and focuses it", async ({
-    page,
-    request,
-  }) => {
-    const created = await createStubRun(request, workspaceId);
-    await page.goto(`/run/${created.run_id}`);
-    await waitForRunTerminalState(page, "completed");
-
-    const continueBtn = page.getByRole("button", { name: "Continue on Case" });
-    await expect(continueBtn).toBeVisible({ timeout: 30_000 });
-    await continueBtn.click();
-
-    await expect(page).toHaveURL(/\/workspaces\/[^/]+\/validation\?experiment=/, {
-      timeout: 30_000,
-    });
-    await expect(page.getByText(/Run five buyer interviews/i).first()).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(page.getByText(/Threshold:/i).first()).toBeVisible();
-
-    const experiments = await listExperiments(request, workspaceId);
-    const seeded = experiments.find((e) => /buyer interviews/i.test(e.title));
-    expect(seeded).toBeTruthy();
-    expect(seeded?.pass_fail_threshold).toBeTruthy();
-
-    const focused = page.locator(`#experiment-${seeded!.id}`);
-    await expect(focused).toBeVisible();
-    await expect(focused.locator("[aria-current=true]")).toBeVisible();
-  });
-
-  test("submits evidence once and shows revised outcome", async ({ page, request }) => {
-    const created = await createStubRun(request, workspaceId);
-    await page.goto(`/run/${created.run_id}`);
-    await waitForRunTerminalState(page, "completed");
-    await expect(page.getByRole("button", { name: "Continue on Case" })).toBeVisible({
-      timeout: 30_000,
+    test.beforeAll(async ({ request }) => {
+      const detail = await createLaunchReadyWorkspace(request);
+      workspaceId = detail.workspace.id;
+      const created = await createStubRun(request, workspaceId);
+      completedRunId = created.run_id;
+      await waitForStubRunCompleted(request, completedRunId);
     });
 
-    // MoreMenu uses <summary> — exposed as generic, not button (see smoke Advanced clicks).
-    await page.locator("#next-action").locator("summary").filter({ hasText: "More" }).click();
-    await page.getByRole("button", { name: "Present evidence to judges" }).click();
-    const dialog = page.getByRole("dialog", { name: "Submit evidence" });
-    await dialog.getByLabel("What happened?").fill(
-      "We ran five buyer interviews and three founders signed LOIs after the pilot demo.",
-    );
-    await dialog.getByRole("button", { name: "Submit evidence" }).click();
-
-    await expect(page.getByRole("heading", { name: "Evidence result" })).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.getByText(/appeal synthesis/i)).toBeVisible();
-
-    const second = await postAppeal(
+    test("shows phase progression and stub judge verdicts while streaming", async ({
+      page,
       request,
-      created.run_id,
-      "Second appeal attempt should be rejected by the API.",
-    );
-    expect(second.status).toBe(409);
-  });
+    }) => {
+      const fresh = await createStubRun(request, workspaceId);
+      await page.goto(`/run/${fresh.run_id}`);
 
-  test("does not block the main result when related reviews are unavailable", async ({ page }) => {
-    await page.goto(`/run/${completedRunId}`);
-    await waitForRunTerminalState(page, "completed");
-    await expect(page.getByRole("heading", { name: "Overall decision" })).toBeVisible();
-    await expect(page.getByText("Could not load related reviews.")).not.toBeVisible();
-  });
+      const rail = page.getByRole("navigation", { name: "Run progress" });
+      await expect(rail).toBeVisible();
+      await waitForRunPhase(page, "Review");
+      await expect(
+        page.getByRole("region", { name: "Review in progress" }),
+      ).toBeVisible();
+      await expect(page.getByRole("list", { name: "Judge scores" })).toBeVisible();
+      await waitForRunTerminalState(page, "completed");
+      await expect(rail.getByText("completed")).toHaveCount(3);
+      await expectStubJudgeVerdicts(page);
+      await expect(page.getByRole("region", { name: "Review decision" })).toBeVisible();
+    });
 
-  test("survives reload mid-stream without duplicate terminal state", async ({ page, request }) => {
-    const created = await createStubRun(request, workspaceId);
-    await page.goto(`/run/${created.run_id}`);
-    await page.reload();
-    await waitForRunTerminalState(page, "completed");
-    await expect(page.getByText("Run complete").first()).toBeVisible();
-  });
+    test("reconciles debate token deltas with final debate messages", async ({
+      page,
+    }) => {
+      await page.goto(`/run/${completedRunId}`);
+      await waitForRunTerminalState(page, "completed");
 
-  test("replays SSE from Last-Event-ID without skipping terminal events", async ({ request }) => {
-    const events = await fetchRunEvents(request, completedRunId);
-    expect(events[0]?.type).toBe("stream_connected");
-    expect(events.at(-1)?.type).toBe("run_completed");
+      // Timeline always shows reconciled hearing excerpts after completion.
+      await expect(page.getByRole("region", { name: "Debate timeline" })).toContainText(
+        "moat is thin until founders show repeat weekly usage",
+      );
 
-    const midpoint = events[Math.floor(events.length / 2)]?.sequence ?? 0;
-    const replay = await fetchRunEvents(request, completedRunId, { afterSequence: midpoint });
-    expect(replay.length).toBeGreaterThan(0);
-    expect(replay[0]?.sequence).toBeGreaterThan(midpoint);
-    expect(replay.at(-1)?.type).toBe("run_completed");
-  });
-});
+      const deepDive = page.getByRole("group", { name: "Deep dive" });
+      const deepDiveSummary = deepDive.locator(":scope > summary");
+      if ((await deepDiveSummary.count()) > 0) {
+        const isOpen = await deepDive.evaluate((el) => (el as HTMLDetailsElement).open);
+        if (!isOpen) await deepDiveSummary.click();
+      }
+      await expect(deepDive.getByLabel(/Round 1: The VC/i)).toContainText(
+        "moat is thin until founders show repeat weekly usage",
+      );
+    });
+
+    test("shows structured synthesis and run metrics after completion", async ({
+      page,
+    }) => {
+      await page.goto(`/run/${completedRunId}`);
+      await waitForRunTerminalState(page, "completed");
+
+      const decision = page.getByRole("region", { name: "Review decision" });
+      await expect(decision.getByRole("heading", { name: "Iterate" })).toBeVisible();
+      await expect(
+        page.getByRole("list", { name: "Judge scores" }).getByRole("listitem"),
+      ).toHaveCount(5);
+      await expect(page.getByRole("region", { name: "Biggest blocker" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Next proof step" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Debate timeline" })).toBeVisible();
+      await expect(page.locator('footer[aria-label="Run metrics"]')).toContainText(
+        /0 tokens|Review/i,
+      );
+
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      const decisionBox = await page
+        .getByRole("region", { name: "Review decision" })
+        .boundingBox();
+      const blockerBox = await page
+        .getByRole("region", { name: "Biggest blocker" })
+        .boundingBox();
+      const proofBox = await page
+        .getByRole("region", { name: "Next proof step" })
+        .boundingBox();
+      const scoresBox = await page
+        .getByRole("list", { name: "Judge scores" })
+        .boundingBox();
+      const timelineBox = await page
+        .getByRole("region", { name: "Debate timeline" })
+        .boundingBox();
+      expect(
+        decisionBox && blockerBox && proofBox && scoresBox && timelineBox,
+      ).toBeTruthy();
+      expect(decisionBox!.y).toBeLessThan(scoresBox!.y);
+      expect(scoresBox!.y).toBeLessThan(blockerBox!.y);
+      expect(blockerBox!.y).toBeLessThanOrEqual(proofBox!.y + 1);
+      expect(proofBox!.y).toBeLessThan(timelineBox!.y);
+    });
+
+    test("shows post-roast handoff on the judges page", async ({ page }) => {
+      await page.goto(`/workspaces/${workspaceId}/judges`);
+      await expect(
+        page.getByRole("heading", { name: "Recommended for Case" }),
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("checkbox").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add to Case" })).toBeDisabled();
+    });
+
+    test("cancels a running stub run from the UI", async ({ page, request }) => {
+      const created = await createStubRun(request, workspaceId);
+      await page.goto(`/run/${created.run_id}`);
+      await page.getByRole("button", { name: "Stop" }).click();
+      await page.getByRole("button", { name: "Stop the run" }).click();
+      await waitForRunTerminalState(page, "cancelled");
+      await expect(
+        page.getByRole("region", { name: "Review cancelled" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Back to Case" }).first(),
+      ).toBeVisible();
+    });
+
+    test("hydrates a completed run after refresh", async ({ page, request }) => {
+      await page.goto(`/run/${completedRunId}`);
+      await waitForRunTerminalState(page, "completed");
+
+      await page.reload();
+      await waitForRunTerminalState(page, "completed");
+      await expectStubJudgeVerdicts(page);
+      const status = await getRunStatus(request, completedRunId);
+      expect(status.status).toBe("completed");
+    });
+
+    test("Open on Case persists synthesis experiment and focuses it", async ({
+      page,
+      request,
+    }) => {
+      const created = await createStubRun(request, workspaceId);
+      await page.goto(`/run/${created.run_id}`);
+      await waitForRunTerminalState(page, "completed");
+
+      const continueBtn = page.getByRole("button", { name: "Open on Case" });
+      await expect(continueBtn).toBeVisible({ timeout: 30_000 });
+      await continueBtn.click();
+
+      await expect(page).toHaveURL(
+        /\/workspaces\/[^/]+\/validation\/experiments\?experiment=/,
+        {
+          timeout: 30_000,
+        },
+      );
+      await expect(page.getByText(/Run five buyer interviews/i).first()).toBeVisible({
+        timeout: 15_000,
+      });
+      // Threshold lives under Details disclosure after redesign.
+      const experiments = await listExperiments(request, workspaceId);
+      const seeded = experiments.find((e) => /buyer interviews/i.test(e.title));
+      expect(seeded).toBeTruthy();
+      expect(seeded?.pass_fail_threshold).toBeTruthy();
+
+      const focused = page.locator(`#experiment-${seeded!.id}`);
+      await expect(focused).toBeVisible();
+      await focused.getByRole("button", { name: "Details" }).click();
+      await expect(focused.getByText(/Threshold:/i)).toBeVisible();
+      await expect(focused).toHaveAttribute("aria-current", "true");
+    });
+
+    test("submits evidence once and shows revised outcome", async ({
+      page,
+      request,
+    }) => {
+      const created = await createStubRun(request, workspaceId);
+      await page.goto(`/run/${created.run_id}`);
+      await waitForRunTerminalState(page, "completed");
+      await expect(page.getByRole("button", { name: "Open on Case" })).toBeVisible({
+        timeout: 30_000,
+      });
+
+      // MoreMenu is a real button (aria-label="More") with an overflow panel.
+      await page.locator("#next-action").getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitem", { name: "Present evidence to judges" }).click();
+      const dialog = page.getByRole("dialog", { name: "Submit evidence" });
+      await dialog
+        .getByLabel("What happened?")
+        .fill(
+          "We ran five buyer interviews and three founders signed LOIs after the pilot demo.",
+        );
+      await dialog.getByRole("button", { name: "Submit evidence" }).click();
+
+      await expect(page.getByRole("heading", { name: "Evidence result" })).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.getByText(/appeal synthesis/i)).toBeVisible();
+
+      const second = await postAppeal(
+        request,
+        created.run_id,
+        "Second appeal attempt should be rejected by the API.",
+      );
+      expect(second.status).toBe(409);
+    });
+
+    test("does not block the main result when related reviews are unavailable", async ({
+      page,
+    }) => {
+      await page.goto(`/run/${completedRunId}`);
+      await waitForRunTerminalState(page, "completed");
+      await expect(page.getByRole("region", { name: "Review decision" })).toBeVisible();
+      await expect(page.getByText("Could not load related reviews.")).not.toBeVisible();
+    });
+
+    test("survives reload mid-stream without duplicate terminal state", async ({
+      page,
+      request,
+    }) => {
+      const created = await createStubRun(request, workspaceId);
+      await page.goto(`/run/${created.run_id}`);
+      await page.reload();
+      await waitForRunTerminalState(page, "completed");
+      await expect(page.getByRole("region", { name: "Review decision" })).toBeVisible();
+    });
+
+    test("replays SSE from Last-Event-ID without skipping terminal events", async ({
+      request,
+    }) => {
+      const events = await fetchRunEvents(request, completedRunId);
+      expect(events[0]?.type).toBe("stream_connected");
+      expect(events.at(-1)?.type).toBe("run_completed");
+
+      const midpoint = events[Math.floor(events.length / 2)]?.sequence ?? 0;
+      const replay = await fetchRunEvents(request, completedRunId, {
+        afterSequence: midpoint,
+      });
+      expect(replay.length).toBeGreaterThan(0);
+      expect(replay[0]?.sequence).toBeGreaterThan(midpoint);
+      expect(replay.at(-1)?.type).toBe("run_completed");
+    });
+  },
+);

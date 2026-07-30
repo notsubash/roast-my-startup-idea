@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -79,7 +80,7 @@ export function WorksheetWizard() {
   const saveMutation = useMutation({
     mutationFn: createWorkspace,
     onSuccess: (data) => {
-      toast.success("Workspace saved");
+      toast.success("Idea saved");
       // Case home — Log interview is the primary Validation CTA; don't force the modal.
       router.push(`/workspaces/${data.workspace.id}/validation`);
     },
@@ -217,7 +218,13 @@ export function WorksheetWizard() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="font-sans text-meta font-semibold uppercase tracking-widest text-cta">
+        <Link
+          href="/workspaces"
+          className="inline-flex min-h-9 items-center font-sans text-sm font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+        >
+          ← Ideas
+        </Link>
+        <p className="mt-3 font-sans text-meta font-semibold uppercase tracking-widest text-cta">
           New idea
         </p>
         <h1 className="mt-2 font-sans text-display-home font-semibold tracking-tight text-ink md:text-display-md">
@@ -232,18 +239,20 @@ export function WorksheetWizard() {
       <div className="flex flex-wrap gap-2" role="group" aria-label="Input mode">
         <Button
           type="button"
-          variant={mode === "fields" ? "default" : "outline"}
+          variant="outline"
           size="sm"
           aria-pressed={mode === "fields"}
+          className={mode === "fields" ? "border-ink bg-paper-2" : undefined}
           onClick={() => setMode("fields")}
         >
           Structured fields
         </Button>
         <Button
           type="button"
-          variant={mode === "paste" ? "default" : "outline"}
+          variant="outline"
           size="sm"
           aria-pressed={mode === "paste"}
+          className={mode === "paste" ? "border-ink bg-paper-2" : undefined}
           onClick={() => setMode("paste")}
         >
           Paste notes
@@ -279,7 +288,7 @@ export function WorksheetWizard() {
             {draftMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="size-4 text-ai-processing" aria-hidden />
+              <Sparkles className="size-4 text-info" aria-hidden />
             )}
             Draft from notes
           </Button>
@@ -325,7 +334,7 @@ export function WorksheetWizard() {
                     </Button>
                   ) : (
                     <Button type="submit" disabled={isSubmitting || saveMutation.isPending}>
-                      Save workspace
+                      Save
                     </Button>
                   )}
                 </div>
@@ -367,7 +376,7 @@ export function WorksheetWizard() {
                   {(isSubmitting || saveMutation.isPending) && (
                     <Loader2 className="size-4 animate-spin" aria-hidden />
                   )}
-                  Save workspace
+                  Save
                 </Button>
               </>
             )}

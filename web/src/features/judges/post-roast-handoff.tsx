@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -22,14 +22,25 @@ import { ensureCaseExperiment } from "@/lib/experiment/ensure-case-experiment";
 import { caseValidationHref } from "@/features/run/resolve-verdict-next-action";
 import { RUN_PAGE_COPY } from "@/features/run/run-page-copy";
 import { Button } from "@/ui/button";
-import { Card } from "@/ui/card";
 
 import { isHandoffItemOnCase, normalizeHandoffText } from "./handoff-on-case";
+
+const KIND_ORDER: RunHandoffItem["kind"][] = [
+  "experiment",
+  "evidence_target",
+  "assumption",
+];
 
 const KIND_LABEL: Record<RunHandoffItem["kind"], string> = {
   assumption: "Assumption",
   evidence_target: "Proof target",
   experiment: "Experiment",
+};
+
+const KIND_HINT: Record<RunHandoffItem["kind"], string> = {
+  assumption: "Claims to track on Case until proven or retired.",
+  evidence_target: "Proof bars that turn a concern into a falsifiable check.",
+  experiment: "The next validation step to run this week.",
 };
 
 async function ensureCaseAssumption(workspaceId: string, statement: string) {
@@ -51,6 +62,8 @@ async function createHandoffItem(workspaceId: string, item: RunHandoffItem) {
   });
   return experiment;
 }
+
+type IndexedItem = { item: RunHandoffItem; index: number };
 
 /** Handoff into Case only — not a second workbench (docs/loop-contract.md). */
 export function PostRoastHandoff({
@@ -86,7 +99,25 @@ export function PostRoastHandoff({
     return items.map((item) => isHandoffItemOnCase(item, assumptions, experiments));
   }, [caseQuery.data, items]);
 
-  const allOnCase = onCase.length > 0 && onCase.every(Boolean);
+  const pendingItems = useMemo(
+    () =>
+      items
+        .map((item, index) => ({ item, index }))
+        .filter(({ index }) => !onCase[index]),
+    [items, onCase],
+  );
+
+  const pendingByKind = useMemo(() => {
+    const groups: { kind: RunHandoffItem["kind"]; rows: IndexedItem[] }[] = [];
+    for (const kind of KIND_ORDER) {
+      const rows = pendingItems.filter(({ item }) => item.kind === kind);
+      if (rows.length > 0) groups.push({ kind, rows });
+    }
+    return groups;
+  }, [pendingItems]);
+
+  const onCaseCount = onCase.filter(Boolean).length;
+  const allOnCase = items.length > 0 && pendingItems.length === 0;
   const selectedPending = [...selected].filter((i) => !onCase[i]);
 
   const mutation = useMutation({
@@ -155,61 +186,95 @@ export function PostRoastHandoff({
     });
   };
 
+  // Already handed off — Case is the ledger; don't keep a second checklist here.
+  if (allOnCase) {
+    return (
+      <section
+        aria-labelledby="handoff-heading"
+        className="rounded-ui border border-pass/30 bg-pass/5 px-5 py-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 id="handoff-heading" className="font-sans text-body font-semibold text-ink">
+              On Case
+            </h3>
+            <p className="mt-1 font-sans text-sm text-ink-muted">
+              All {items.length} recommendation{items.length === 1 ? "" : "s"} from this review are
+              already on Case Validation. Finish the work there.
+            </p>
+          </div>
+          <Button type="button" asChild>
+            <Link href={caseHref}>{RUN_PAGE_COPY.continueOnCase}</Link>
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <Card className="space-y-4 p-5">
+    <section aria-labelledby="handoff-heading" className="space-y-4 rounded-ui border border-rule-soft bg-card p-5">
       <div>
-        <h3 className="font-sans text-body font-semibold text-ink">Recommended for Case</h3>
+        <h3 id="handoff-heading" className="font-sans text-body font-semibold text-ink">
+          Recommended for Case
+        </h3>
         <p className="mt-1 font-sans text-sm text-ink-muted">
-          {allOnCase
-            ? "Already on Case Validation — finish the work there."
-            : "Pick what to add to Case, then work there. This list is not a second workbench."}
+          Pick what to add, then work on Case. This list is a handoff, not a second workbench.
+          {onCaseCount > 0
+            ? ` ${onCaseCount} already on Case — hidden from this list.`
+            : null}
         </p>
       </div>
-      <ul className="space-y-2">
-        {items.map((item, index) => {
-          const already = onCase[index];
-          const checked = already || selected.has(index);
-          const id = `handoff-item-${index}`;
-          return (
-            <li
-              key={`${item.kind}-${index}`}
-              className="border border-rule-soft px-4 py-3 font-sans text-sm text-ink"
-            >
-              <label
-                htmlFor={id}
-                className={`flex items-start gap-3 ${already ? "cursor-default" : "cursor-pointer"}`}
-              >
-                <input
-                  id={id}
-                  type="checkbox"
-                  checked={checked}
-                  disabled={already || mutation.isPending || caseQuery.isLoading}
-                  onChange={() => toggle(index)}
-                  className="mt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-ink-subtle">
-                      {KIND_LABEL[item.kind]}
-                    </span>
-                    {already ? (
-                      <span className="text-xs font-medium text-ink-muted">On Case</span>
-                    ) : null}
-                  </span>
-                  <span className="mt-1 block">{item.title}</span>
+
+      <div className="space-y-5">
+        {pendingByKind.map(({ kind, rows }) => (
+          <div key={kind} className="space-y-2">
+            <div className="border-b border-rule-soft pb-2">
+              <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+                {KIND_LABEL[kind]}
+                <span className="ml-2 font-mono font-normal normal-case tracking-normal text-ink-muted">
+                  {rows.length}
                 </span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-      {allOnCase ? (
+              </p>
+              <p className="mt-0.5 font-sans text-xs text-ink-muted">{KIND_HINT[kind]}</p>
+            </div>
+            <ul className="space-y-1.5">
+              {rows.map(({ item, index }) => {
+                const checked = selected.has(index);
+                const id = `handoff-item-${index}`;
+                return (
+                  <li key={`${item.kind}-${index}`}>
+                    <label
+                      htmlFor={id}
+                      className="flex cursor-pointer items-start gap-3 rounded-ui px-2 py-2.5 hover:bg-paper-2/60"
+                    >
+                      <input
+                        id={id}
+                        type="checkbox"
+                        checked={checked}
+                        disabled={mutation.isPending || caseQuery.isLoading}
+                        onChange={() => toggle(index)}
+                        className="mt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+                      />
+                      <span className="min-w-0 flex-1 font-sans text-sm text-ink">{item.title}</span>
+                      {checked ? (
+                        <Check className="mt-0.5 size-4 shrink-0 text-pass" aria-hidden />
+                      ) : null}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-rule-soft pt-4">
         <Button type="button" asChild>
           <Link href={caseHref}>{RUN_PAGE_COPY.continueOnCase}</Link>
         </Button>
-      ) : (
         <Button
           type="button"
+          variant="outline"
           disabled={mutation.isPending || selectedPending.length === 0 || caseQuery.isLoading}
           aria-busy={mutation.isPending || undefined}
           onClick={() => mutation.mutate(selectedPending)}
@@ -219,7 +284,7 @@ export function PostRoastHandoff({
             ? `Add ${selectedPending.length} to Case`
             : "Add to Case"}
         </Button>
-      )}
-    </Card>
+      </div>
+    </section>
   );
 }

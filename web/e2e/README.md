@@ -15,6 +15,9 @@ Browser-level tests for the Next.js founder workbench and FastAPI backend. The d
 | Worksheet versioning | `worksheet-versioning.spec.ts` (`@extended`) | Revise-from-evidence AI |
 | Readiness gate + launch | `judges-readiness.spec.ts` (`@core`) | Real LLM pipeline |
 | Stub judge runs + SSE run view | `run-view.spec.ts` (`@core`) | Real LLM pipeline |
+| Named product loop | `product-loop.spec.ts` (`@core`) | Deep Case CRUD |
+| Accessibility (axe + keyboard) | `a11y.spec.ts` (`@core` `@a11y`) | Full manual AT suite |
+| Visual regression (`/dev` states) | `visual-dev.spec.ts` (`@core` `@visual`) | Chromatic/Percy |
 | History + exports + settings | `history-settings.spec.ts` (`@extended`) | — |
 | CI lint + build + E2E | `.github/workflows/ci.yml` | Real LLM on PRs |
 | Optional real LLM smoke | `real-llm.spec.ts` (`@real-llm`) | Default / PR CI |
@@ -50,11 +53,21 @@ Local default E2E uses **`next dev`** (fast feedback). CI uses **`next build && 
 
 | Trigger | `E2E_CI_TIER` | Tests run |
 | --- | --- | --- |
-| Pull request | `pr` | `@core` only (smoke, workspace, readiness, stub run view) |
-| Push to `main` | `full` | All deterministic specs except `@real-llm` |
-| Local default | `full` | Same as main |
+| CI (`push` / `pull_request`) | `full` (pinned in workflow) | All deterministic specs except `@real-llm` |
+| Local default | `full` | Same as CI |
+| Optional local subset | `pr` | `@core` / `@a11y` / `@visual` only |
 
 CI job (`.github/workflows/ci.yml` → `web-e2e`): `npm ci`, `npm run lint`, `npm run build:e2e`, `npm run test:e2e`. Chromium only, one worker, two retries. Failed runs upload `playwright-report/` and `test-results/` artifacts.
+
+### Visual snapshots
+
+Baselines are **Linux Chromium** (no OS suffix in the path). After changing `/dev` gallery UI:
+
+1. Run Actions workflow **Update visual snapshots** (`workflow_dispatch`).
+2. Download the `visual-snapshots-linux` artifact.
+3. Replace `e2e/specs/visual-dev.spec.ts-snapshots/` and commit.
+
+Do not refresh with `--update-snapshots` on Windows; font AA on tall panels (especially `dev-review-dashboard-long-content`) drifts past the default 2% threshold on ubuntu CI. Local `@visual` specs **skip on Windows** unless `ALLOW_WIN_VISUAL=1` (to avoid accidental baseline overwrites).
 
 Production E2E uses `npm run build:e2e` so `NEXT_PUBLIC_API_URL` matches the API port baked at compile time.
 

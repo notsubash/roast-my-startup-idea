@@ -8,6 +8,7 @@ import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 /** Static WorkspaceList state panels for /dev (no API). */
@@ -20,14 +21,40 @@ export function WorkspaceListStatePanels() {
         <Skeleton className="h-24 w-full" />
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-3" data-testid="dev-error-state">
         <p className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">Error</p>
-        <p className="font-sans text-body text-fail" role="alert">
-          Could not load ideas. Is the API running?
-        </p>
+        <ErrorState
+          title="Could not load ideas"
+          description="Check that the API is running, then try again."
+          action={
+            <Button type="button" variant="outline">
+              Retry
+            </Button>
+          }
+        />
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-3" data-testid="dev-offline-banner">
+        <p className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">Offline</p>
+        <div
+          role="status"
+          className="border border-rule-soft bg-paper-2 px-4 py-3 text-left"
+        >
+          <p className="font-sans text-sm text-ink">
+            You are offline. Some actions will not work until the connection returns.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Button type="button" variant="outline" size="sm">
+              Retry
+            </Button>
+            <Button type="button" variant="ghost" size="sm">
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-3" data-testid="dev-empty-state">
         <p className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">Empty</p>
         <EmptyState
           title={EMPTY_COPY.ideasTitle}

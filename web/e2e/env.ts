@@ -25,7 +25,7 @@ export function resolvePython(): string {
 /** When true, backend uses the real pipeline (no stub). Requires model credentials or Ollama. */
 export const E2E_REAL_LLM = process.env.E2E_REAL_LLM === "true";
 
-/** `pr` = smoke + core flows only; `full` = entire deterministic suite (default in CI on main). */
+/** `pr` = smoke + core (+ a11y/visual); `full` = entire deterministic suite. CI always uses full. */
 export const E2E_CI_TIER = process.env.E2E_CI_TIER ?? "full";
 
 /** Backend env passed to the Playwright API webServer subprocess. */

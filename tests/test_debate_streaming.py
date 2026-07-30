@@ -208,8 +208,9 @@ class TestDebateStreaming(unittest.TestCase):
 
         self.assertIn(("vc", 1), by_turn)
         self.assertIn(("vc", 2), by_turn)
-        self.assertEqual(len(by_turn[("vc", 1)]), 4)
-        self.assertEqual(len(by_turn[("vc", 2)]), 4)
+        # Short fake chunks coalesce under the ~80-char emit buffer (one flush each).
+        self.assertEqual(len(by_turn[("vc", 1)]), 1)
+        self.assertEqual(len(by_turn[("vc", 2)]), 1)
 
         round_starts = [e.round for e in events if isinstance(e, DebateRoundStarted)]
         self.assertEqual(round_starts, [1, 2])

@@ -1,0 +1,447 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+import {
+  getValidationOverview,
+  getWorkspace,
+  listAssumptions,
+  listEvidence,
+  listExperiments,
+  listInterviews,
+  validationDataQueryKey,
+  validationOverviewQueryKey,
+  workspaceQueryKey,
+  type Assumption,
+  type CompetitorIntelItem,
+  type Evidence,
+  type Experiment,
+  type InterviewNote,
+  type ValidationOverview,
+  type WorkspaceLifecycle,
+} from "@/lib/api/workspaces";
+import { WorkspaceActionBar } from "@/features/workspace/workspace-action-bar";
+import { useWorkspaceOverviewMutations } from "@/features/workspace/use-workspace-overview-mutations";
+import { Button } from "@/ui/button";
+import { ErrorState } from "@/ui/error-state";
+import { Skeleton } from "@/ui/skeleton";
+
+import { AssumptionDialog } from "./assumption-dialog";
+import { CaseNav } from "./case-nav";
+import { caseChromeForPath } from "./case-tab";
+import { EvidenceDialog } from "./evidence-dialog";
+import { EMPTY_EXPERIMENT_DRAFT, ExperimentDialog } from "./experiment-dialog";
+import { InterviewDialog } from "./interview-dialog";
+import { useValidationMutations, type ValidationMutations } from "./use-validation-mutations";
+import { ValidationActionBar } from "./validation-action-bar";
+import { ValidationPageChrome } from "./validation-page-chrome";
+
+async function fetchValidationBundle(workspaceId: string) {
+  const [assumptions, experiments, evidence, interviews] = await Promise.all([
+    listAssumptions(workspaceId),
+    listExperiments(workspaceId),
+    listEvidence(workspaceId),
+    listInterviews(workspaceId),
+  ]);
+  return { assumptions, experiments, evidence, interviews };
+}
+
+type CaseData = {
+  assumptions: Assumption[];
+  experiments: Experiment[];
+  evidence: Evidence[];
+  interviews: InterviewNote[];
+};
+
+type CaseContextValue = {
+  workspaceId: string;
+  workingName: string;
+  lifecycle: WorkspaceLifecycle;
+  data: CaseData;
+  overview: ValidationOverview | undefined;
+  overviewLoading: boolean;
+  overviewError: boolean;
+  refetchOverview: () => void;
+  mutations: ValidationMutations;
+  focusExperimentId: string | null;
+  completingExperimentId: string | null;
+  experimentResult: string;
+  experimentDecision: string;
+  revisePromptExperimentId: string | null;
+  openLogInterview: () => void;
+  openAddEvidence: () => void;
+  openStartExperiment: () => void;
+  openAddAssumption: () => void;
+  setCompletingExperimentId: (id: string | null) => void;
+  setExperimentResult: (value: string) => void;
+  setExperimentDecision: (value: string) => void;
+  setRevisePromptExperimentId: (id: string | null) => void;
+  onExperimentCompleted: (decision: string, id: string) => void;
+};
+
+const CaseContext = createContext<CaseContextValue | null>(null);
+
+export function useCase(): CaseContextValue {
+  const ctx = useContext(CaseContext);
+  if (!ctx) throw new Error("useCase must be used within CaseShell");
+  return ctx;
+}
+
+export function CaseShell({
+  workspaceId,
+  children,
+}: {
+  workspaceId: string;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: validationDataQueryKey(workspaceId),
+    queryFn: () => fetchValidationBundle(workspaceId),
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: validationOverviewQueryKey(workspaceId),
+    queryFn: () => getValidationOverview(workspaceId),
+  });
+
+  const workspaceQuery = useQuery({
+    queryKey: workspaceQueryKey(workspaceId),
+    queryFn: () => getWorkspace(workspaceId),
+  });
+  const workingName =
+    workspaceQuery.data?.current_version.worksheet.working_name ?? "workspace";
+  const overviewMutations = useWorkspaceOverviewMutations(workspaceId, workingName);
+  const mutations = useValidationMutations(workspaceId);
+
+  const [interviewOpen, setInterviewOpen] = useState(
+    () => searchParams.get("log_interview") === "1",
+  );
+  const focusExperimentId = searchParams.get("experiment");
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
+  const [experimentOpen, setExperimentOpen] = useState(false);
+  const [assumptionOpen, setAssumptionOpen] = useState(false);
+  const [questions, setQuestions] = useState<{ question: string; rationale: string }[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = sessionStorage.getItem(`gavel:interview-qs:${workspaceId}`);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as { question: string; rationale: string }[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [personLabel, setPersonLabel] = useState("");
+  const [interviewNotes, setInterviewNotes] = useState("");
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [extractedQuotes, setExtractedQuotes] = useState<string[]>([]);
+  const [suggestedAssumptionIds, setSuggestedAssumptionIds] = useState<string[]>([]);
+
+  const [evidenceType, setEvidenceType] = useState("interview_quote");
+  const [evidenceContent, setEvidenceContent] = useState("");
+  const [mappedAssumptionIds, setMappedAssumptionIds] = useState<string[]>([]);
+  const [mapRationale, setMapRationale] = useState<string | null>(null);
+  const [competitorScanResult, setCompetitorScanResult] = useState<string | null>(null);
+  const [competitorIntel, setCompetitorIntel] = useState<CompetitorIntelItem[]>([]);
+  const [competitorFindings, setCompetitorFindings] = useState<
+    Array<{ title: string; url: string; snippet: string }>
+  >([]);
+  const [evidenceEditOpen, setEvidenceEditOpen] = useState(false);
+
+  const [experimentDraft, setExperimentDraft] = useState<Partial<Experiment> | null>(null);
+  const [experimentAiAssisted, setExperimentAiAssisted] = useState(false);
+  const [completingExperimentId, setCompletingExperimentId] = useState<string | null>(null);
+  const [experimentResult, setExperimentResult] = useState("");
+  const [experimentDecision, setExperimentDecision] = useState("continue");
+  const [revisePromptExperimentId, setRevisePromptExperimentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get("log_interview") !== "1") return;
+    const interviewsPath = `/workspaces/${workspaceId}/validation/interviews`;
+    router.replace(interviewsPath, { scroll: false });
+  }, [searchParams, router, workspaceId]);
+
+  // Legacy Continue-on-Case links used /validation?experiment=; send them to the experiments child.
+  useEffect(() => {
+    const experimentId = searchParams.get("experiment");
+    if (!experimentId) return;
+    const overviewPath = `/workspaces/${workspaceId}/validation`;
+    if (pathname !== overviewPath) return;
+    router.replace(
+      `${overviewPath}/experiments?experiment=${encodeURIComponent(experimentId)}`,
+    );
+  }, [searchParams, router, workspaceId, pathname]);
+
+  useEffect(() => {
+    if (!focusExperimentId || !data?.experiments.some((e) => e.id === focusExperimentId)) {
+      return;
+    }
+    document
+      .getElementById(`experiment-${focusExperimentId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusExperimentId, data?.experiments]);
+
+  /** Clear form fields on close; keep suggested questions for the next person. */
+  const resetInterviewForm = () => {
+    setPersonLabel("");
+    setInterviewNotes("");
+    setAiSummary(null);
+    setExtractedQuotes([]);
+    setSuggestedAssumptionIds([]);
+  };
+
+  const persistQuestions = (next: { question: string; rationale: string }[]) => {
+    setQuestions(next);
+    try {
+      if (next.length === 0) {
+        sessionStorage.removeItem(`gavel:interview-qs:${workspaceId}`);
+      } else {
+        sessionStorage.setItem(`gavel:interview-qs:${workspaceId}`, JSON.stringify(next));
+      }
+    } catch {
+      /* quota / private mode */
+    }
+  };
+
+  const clearInterviewSession = () => {
+    resetInterviewForm();
+    // Keep questions — same prompts can tag answers for different people.
+  };
+
+  const resetEvidence = () => {
+    setEvidenceContent("");
+    setMappedAssumptionIds([]);
+    setMapRationale(null);
+    setCompetitorScanResult(null);
+    setCompetitorIntel([]);
+    setCompetitorFindings([]);
+    setEvidenceEditOpen(false);
+  };
+
+  const resetExperiment = () => {
+    setExperimentDraft(null);
+    setExperimentAiAssisted(false);
+  };
+
+  const openStartExperiment = useCallback(() => {
+    setExperimentDraft({ ...EMPTY_EXPERIMENT_DRAFT });
+    setExperimentAiAssisted(false);
+    setExperimentOpen(true);
+  }, []);
+
+  const openLogInterview = useCallback(() => setInterviewOpen(true), []);
+  // Don't clear here — Escape must not lose Map competitors drafts; Cancel/Save reset.
+  const openAddEvidence = useCallback(() => setEvidenceOpen(true), []);
+  const openAddAssumption = useCallback(() => setAssumptionOpen(true), []);
+
+  const onExperimentCompleted = useCallback((decision: string, id: string) => {
+    setCompletingExperimentId(null);
+    setExperimentResult("");
+    setExperimentDecision("continue");
+    if (decision === "revise" || decision === "pivot") {
+      setRevisePromptExperimentId(id);
+    }
+  }, []);
+
+  const chrome = caseChromeForPath(pathname, workspaceId);
+
+  if (isLoading) {
+    return (
+      <ValidationPageChrome title={chrome.label} lede={chrome.lede}>
+        <div className="space-y-4" aria-busy="true">
+          <Skeleton className="h-10 w-1/2" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </ValidationPageChrome>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <ValidationPageChrome title={chrome.label} lede={chrome.lede}>
+        <ErrorState
+          title="Could not load Case data"
+          description="Check your connection and try again."
+          action={
+            <Button type="button" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      </ValidationPageChrome>
+    );
+  }
+
+  const value: CaseContextValue = {
+    workspaceId,
+    workingName,
+    lifecycle: workspaceQuery.data?.workspace.lifecycle ?? "draft",
+    data,
+    overview: overviewQuery.data,
+    overviewLoading: overviewQuery.isLoading,
+    overviewError: overviewQuery.isError,
+    refetchOverview: () => void overviewQuery.refetch(),
+    mutations,
+    focusExperimentId,
+    completingExperimentId,
+    experimentResult,
+    experimentDecision,
+    revisePromptExperimentId,
+    openLogInterview,
+    openAddEvidence,
+    openStartExperiment,
+    openAddAssumption,
+    setCompletingExperimentId,
+    setExperimentResult,
+    setExperimentDecision,
+    setRevisePromptExperimentId,
+    onExperimentCompleted,
+  };
+
+  const hasEvidence = (overviewQuery.data?.checklist.items.some(
+    (item) => item.completed && item.stage === "problem_evidence",
+  ) ?? false);
+
+  return (
+    <CaseContext.Provider value={value}>
+      <ValidationPageChrome
+        title={chrome.label}
+        lede={chrome.lede}
+        subtitle={workingName !== "workspace" ? workingName : undefined}
+        nextStep={overviewQuery.data?.checklist.next_action ?? null}
+        actions={
+          <WorkspaceActionBar
+            coachMutation={{
+              mutate: () => overviewMutations.coachMutation.mutate(),
+              isPending: overviewMutations.coachMutation.isPending,
+            }}
+            exportMarkdownMutation={overviewMutations.exportMarkdownMutation}
+            exportBriefMutation={overviewMutations.exportBriefMutation}
+            weeklyMutation={hasEvidence ? overviewMutations.weeklyMutation : null}
+          />
+        }
+      >
+        <CaseNav workspaceId={workspaceId} />
+
+        <ValidationActionBar
+          workspaceId={workspaceId}
+          lifecycle={value.lifecycle}
+          overview={overviewQuery.data}
+          mutations={mutations}
+          onLogInterview={openLogInterview}
+          onAddEvidence={openAddEvidence}
+          onStartExperiment={openStartExperiment}
+          onAddAssumption={openAddAssumption}
+          hasCompetitorEvidence={data.evidence.some((item) =>
+            item.type === "ai_research" || item.type === "competitor_research",
+          )}
+          hasSuggestedQuestions={questions.length > 0}
+          onQuestionsReady={(nextQuestions) => {
+            persistQuestions(nextQuestions);
+            // Questions load for Log interview — do not open the panel yet.
+            toast.success(
+              "Questions added — open Log interview when you are ready to capture notes",
+            );
+          }}
+          onCompetitorScanSuccess={(res) => {
+            setCompetitorScanResult(res.suggested_evidence);
+            setCompetitorIntel(res.intel);
+            setCompetitorFindings(res.findings);
+            setEvidenceType("ai_research");
+            setEvidenceContent(res.suggested_evidence);
+            setEvidenceEditOpen(false);
+            setEvidenceOpen(true);
+            if (res.available) {
+              toast.success(
+                "Competitor research ready — save as evidence (Pitch keeps the short list)",
+              );
+            } else {
+              toast.error(res.suggested_evidence);
+            }
+          }}
+        />
+
+        <InterviewDialog
+          open={interviewOpen}
+          onOpenChange={setInterviewOpen}
+          mutations={mutations}
+          questions={questions}
+          personLabel={personLabel}
+          interviewNotes={interviewNotes}
+          aiSummary={aiSummary}
+          extractedQuotes={extractedQuotes}
+          suggestedAssumptionIds={suggestedAssumptionIds}
+          onPersonLabelChange={setPersonLabel}
+          onNotesChange={setInterviewNotes}
+          onDismissQuestions={() => persistQuestions([])}
+          onSummarizeSuccess={(res) => {
+            setAiSummary(res.summary);
+            setExtractedQuotes(res.extracted_quotes);
+            setSuggestedAssumptionIds(res.suggested_assumption_ids);
+          }}
+          onReset={resetInterviewForm}
+          onSaved={clearInterviewSession}
+        />
+
+        <AssumptionDialog
+          open={assumptionOpen}
+          onOpenChange={setAssumptionOpen}
+          mutations={mutations}
+        />
+
+        <EvidenceDialog
+          open={evidenceOpen}
+          onOpenChange={setEvidenceOpen}
+          mutations={mutations}
+          evidenceType={evidenceType}
+          evidenceContent={evidenceContent}
+          mappedAssumptionIds={mappedAssumptionIds}
+          mapRationale={mapRationale}
+          competitorIntel={competitorIntel}
+          competitorScanResult={competitorScanResult}
+          competitorFindings={competitorFindings}
+          evidenceEditOpen={evidenceEditOpen}
+          onEvidenceTypeChange={setEvidenceType}
+          onEvidenceContentChange={(content) => {
+            setEvidenceContent(content);
+            setMappedAssumptionIds([]);
+            setMapRationale(null);
+          }}
+          onEvidenceEditToggle={() => setEvidenceEditOpen((open) => !open)}
+          onMapSuccess={(res) => {
+            setMappedAssumptionIds(res.suggested_assumption_ids);
+            setMapRationale(res.rationale);
+          }}
+          onReset={resetEvidence}
+        />
+
+        <ExperimentDialog
+          open={experimentOpen}
+          onOpenChange={setExperimentOpen}
+          mutations={mutations}
+          experimentDraft={experimentDraft}
+          onDraftChange={setExperimentDraft}
+          onReset={resetExperiment}
+          aiAssisted={experimentAiAssisted}
+          onAiAssistedChange={setExperimentAiAssisted}
+        />
+
+        {children}
+      </ValidationPageChrome>
+    </CaseContext.Provider>
+  );
+}

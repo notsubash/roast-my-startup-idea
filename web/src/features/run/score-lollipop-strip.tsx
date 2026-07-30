@@ -38,7 +38,7 @@ export function ScoreLollipopStrip({
 
           return (
             <li key={id} className="grid grid-cols-[7rem_1fr_auto] items-center gap-3 sm:grid-cols-[8rem_1fr_auto]">
-              <span className={cn("font-sans text-xs font-bold", meta.accentClass.split(" ")[0])}>
+              <span className="font-sans text-xs font-semibold text-ink">
                 {meta.name.replace(/^The /, "")}
               </span>
 

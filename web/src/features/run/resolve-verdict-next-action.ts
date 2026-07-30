@@ -54,7 +54,7 @@ export function revisePitchHref(workspaceId: string | null | undefined, runId: s
 
 /**
  * Case Validation — source of truth for unfinished proof work (docs/loop-contract.md).
- * Optional experimentId deep-links so Continue on Case focuses the persisted row.
+ * Optional experimentId deep-links so Open on Case focuses the persisted row.
  */
 export function caseValidationHref(
   workspaceId: string,
@@ -62,14 +62,14 @@ export function caseValidationHref(
 ): string {
   const base = `/workspaces/${workspaceId}/validation`;
   if (!experimentId) return base;
-  return `${base}?experiment=${encodeURIComponent(experimentId)}`;
+  return `${base}/experiments?experiment=${encodeURIComponent(experimentId)}`;
 }
 
 /**
  * One primary next action after a completed review.
- * ITERATE + workspace → Continue on Case (even after appeal — Case still owns proof work).
- * ITERATE without workspace → appeal modal / view-result fallback.
- * GO / NO-GO → Revise pitch (or Open review if no workspace).
+ * With a Case workspace: always Open on Case — the next proof step lives on Case for
+ * GO / ITERATE / NO-GO. Revise pitch is a different job (More menu).
+ * Without workspace: ITERATE → appeal modal; GO/NO-GO → Open review.
  */
 export function resolveVerdictNextAction(input: {
   runId: string;
@@ -82,10 +82,10 @@ export function resolveVerdictNextAction(input: {
     input.recommendation ?? inferRecommendationFromVerdictSummary(input.verdictSummary);
 
   // Case owns unfinished proof — don't let optional appeal steal the primary CTA.
-  if (recommendation === "ITERATE" && input.workspaceId) {
+  if (input.workspaceId) {
     return {
       kind: "open_case",
-      label: RUN_PAGE_COPY.continueOnCase,
+      label: RUN_PAGE_COPY.openOnCase,
       href: caseValidationHref(input.workspaceId),
     };
   }
@@ -105,14 +105,6 @@ export function resolveVerdictNextAction(input: {
       label: RUN_PAGE_COPY.submitEvidence,
       href: `/run/${input.runId}#next-action`,
       useModal: true,
-    };
-  }
-
-  if (input.workspaceId) {
-    return {
-      kind: "revise_pitch",
-      label: RUN_PAGE_COPY.revisePitch,
-      href: revisePitchHref(input.workspaceId, input.runId),
     };
   }
 

@@ -33,7 +33,7 @@ test.describe.serial("history, exports, and settings", { tag: "@extended" }, () 
     const row = page.getByRole("listitem").filter({ hasText: workingName });
     await expect(
       row.getByRole("link", {
-        name: /Continue on Case|Submit evidence|Revise pitch|Open review|View failed|View cancelled/i,
+        name: /Open on Case|Continue on Case|Submit evidence|Revise pitch|Open review|View failed|View cancelled/i,
       }),
     ).toBeVisible();
   });
@@ -49,8 +49,8 @@ test.describe.serial("history, exports, and settings", { tag: "@extended" }, () 
     await page.goto(`/workspaces/${workspaceId}/validation`);
 
     const downloadPromise = page.waitForEvent("download");
-    await page.locator("summary").filter({ hasText: "More actions" }).click();
-    await page.getByRole("button", { name: "Export markdown" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Export markdown" }).click();
     const download = await downloadPromise;
 
     expect(download.suggestedFilename()).toMatch(/-export\.md$/);

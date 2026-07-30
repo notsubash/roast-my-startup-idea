@@ -135,7 +135,7 @@ assert.match(panelAction.href, /#next-action$/);
 const panelWithWorkspace = deriveNextActionFromPanel("child-2", "completed", panelVerdicts, {
   workspaceId: "ws-1",
 });
-assert.equal(panelWithWorkspace.label, "Continue on Case");
+assert.equal(panelWithWorkspace.label, "Open on Case");
 assert.equal(panelWithWorkspace.href, "/workspaces/ws-1/validation");
 
 const goAction = deriveNextActionFromStatus({
@@ -144,9 +144,9 @@ const goAction = deriveNextActionFromStatus({
   workspace_id: "ws-1",
   verdict_summary: { pass: 5, fail: 0, conditional: 0, avg_score: 8 },
 });
-assert.equal(goAction.label, "Revise pitch");
-// GO/NO-GO History still lands on Run strip; ITERATE deep-links to Case.
-assert.equal(goAction.href, "/run/child-2#next-action");
+// With a Case workspace, GO/NO-GO/ITERATE all deep-link to Case (revise is secondary).
+assert.equal(goAction.label, "Open on Case");
+assert.equal(goAction.href, "/workspaces/ws-1/validation");
 
 const iterateStatus = deriveNextActionFromStatus({
   run_id: "child-2",
@@ -154,7 +154,7 @@ const iterateStatus = deriveNextActionFromStatus({
   workspace_id: "ws-1",
   verdict_summary: { pass: 1, fail: 1, conditional: 3, avg_score: 5 },
 });
-assert.equal(iterateStatus.label, "Continue on Case");
+assert.equal(iterateStatus.label, "Open on Case");
 assert.equal(iterateStatus.href, "/workspaces/ws-1/validation");
 
 const noWorkspaceGo = deriveNextActionFromStatus({

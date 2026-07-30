@@ -14,7 +14,9 @@ import {
   workspaceQueryKey,
 } from "@/lib/api/workspaces";
 import { Badge } from "@/ui/badge";
+import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 import {
   LIFECYCLE_LABEL,
@@ -31,7 +33,7 @@ export function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
     evidence_count: number;
   } | null>(null);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: workspaceQueryKey(workspaceId),
     queryFn: () => getWorkspace(workspaceId),
   });
@@ -74,9 +76,15 @@ export function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
 
   if (isError || !data) {
     return (
-      <p className="font-sans text-body text-fail" role="alert">
-        Workspace not found or API unavailable.
-      </p>
+      <ErrorState
+        title="Workspace unavailable"
+        description="Workspace not found or the API is unavailable."
+        action={
+          <Button type="button" variant="outline" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        }
+      />
     );
   }
 

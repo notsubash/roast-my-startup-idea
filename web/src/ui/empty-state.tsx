@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Shared empty-state shell (Phase 5). Title + optional lead + one action slot.
+ * Shared empty-state shell (Phase 4). Title + optional lead + one action slot.
  */
 export function EmptyState({
   title,
