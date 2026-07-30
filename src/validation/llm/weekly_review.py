@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from llm_resilience import call_with_llm_retry
 from validation.llm import build_assist_model
 from validation.llm.prompts import render_validation_prompt, wrap_worksheet_context
+from validation.provenance import proposals_from_action_strings, stamp_proposal_provenance
 from validation.schemas import (
     Assumption,
     Evidence,
@@ -80,10 +81,16 @@ def weekly_review(
         return _WeeklyReviewResult.model_validate(result)
 
     out = call_with_llm_retry(_invoke, label="weekly-review")
+    # Open questions become typed next-action proposals the founder can accept.
+    proposals = [
+        stamp_proposal_provenance(p, "weekly_review")
+        for p in proposals_from_action_strings(out.open_questions)
+    ]
     return WeeklyReviewResponse(
         summary=out.summary,
         highlights=out.highlights,
         open_questions=out.open_questions,
         period_days=days,
         evidence_count=len(recent_evidence),
+        action_proposals=proposals,
     )

@@ -9,7 +9,7 @@ from idea_context import wrap_untrusted
 from llm_resilience import call_with_llm_retry
 from validation.llm import build_assist_model
 from validation.llm.prompts import render_validation_prompt
-from validation.schemas import Assumption, EvidenceType
+from validation.schemas import Assumption, AssumptionLinkProposal, EvidenceType
 
 
 class _MapResult(BaseModel):
@@ -23,9 +23,10 @@ def map_evidence_to_assumptions(
     assumptions: list[Assumption],
     *,
     existing_ids: list[str] | None = None,
-) -> tuple[list[str], str | None]:
+) -> tuple[list[str], str | None, list[AssumptionLinkProposal]]:
     if not assumptions:
-        return list(existing_ids or []), None
+        ids = list(existing_ids or [])
+        return ids, None, [AssumptionLinkProposal(assumption_id=aid) for aid in ids]
 
     model = build_assist_model()
     structured = model.with_structured_output(_MapResult)
@@ -55,4 +56,8 @@ def map_evidence_to_assumptions(
         for aid in existing_ids:
             if aid in valid_ids and aid not in suggested:
                 suggested.append(aid)
-    return suggested, out.rationale
+    # ponytail: direction defaults to unclear; founder picks supports/contradicts on accept.
+    proposals = [
+        AssumptionLinkProposal(assumption_id=aid, direction="unclear") for aid in suggested
+    ]
+    return suggested, out.rationale, proposals

@@ -33,6 +33,8 @@ export function stubValidationMutations(
     saveEvidenceMutation: noop,
     suggestExperimentMutation: noop,
     competitorScanMutation: noop,
+    extractAssumptionsMutation: noop,
+    persistAssumptionsMutation: noop,
     saveExperimentMutation: noop,
     createAssumptionMutation: noop,
     statusMutation: noop,

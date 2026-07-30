@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from llm_resilience import call_with_llm_retry
 from validation.llm import build_assist_model
 from validation.llm.prompts import render_validation_prompt, wrap_worksheet_context
+from validation.provenance import proposals_from_action_strings, stamp_proposal_provenance
 from validation.schemas import (
     ChecklistResponse,
     ConfidenceResponse,
@@ -57,8 +58,13 @@ def validation_coach(
         return _CoachResult.model_validate(result)
 
     out = call_with_llm_retry(_invoke, label="validation-coach")
+    proposals = [
+        stamp_proposal_provenance(p, "validation_coach")
+        for p in proposals_from_action_strings(out.suggested_actions)
+    ]
     return ValidationCoachResponse(
         narrative=out.narrative,
         suggested_actions=out.suggested_actions,
         focus_stage=out.focus_stage or checklist.next_stage,
+        action_proposals=proposals,
     )

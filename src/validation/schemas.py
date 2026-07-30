@@ -1,5 +1,7 @@
 """Workspace and validation domain models."""
 
+from __future__ import annotations
+
 from datetime import datetime
 from typing import Literal
 
@@ -83,6 +85,20 @@ class WorksheetVersion(BaseModel):
     created_at: datetime
 
 
+class AiProvenance(BaseModel):
+    """Attribution for founder-confirmed AI writeback (Phase 2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assist_type: str = Field(min_length=1, max_length=80)
+    source_run_id: str | None = None
+    source_evidence_ids: list[str] = Field(default_factory=list)
+    provider: str | None = Field(default=None, max_length=80)
+    model: str | None = Field(default=None, max_length=120)
+    prompt_version: str | None = Field(default=None, max_length=80)
+    founder_confirmed_at: datetime | None = None
+
+
 class Assumption(BaseModel):
     id: str
     workspace_id: str
@@ -93,6 +109,7 @@ class Assumption(BaseModel):
     disconfirming_criteria: str | None = None
     worksheet_version_id: str | None = None
     sort_order: int = 0
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateWorkspaceRequest(BaseModel):
@@ -190,6 +207,7 @@ class Experiment(BaseModel):
     decision: ExperimentDecision = "pending"
     status: ExperimentStatus = "planned"
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class Evidence(BaseModel):
@@ -203,6 +221,7 @@ class Evidence(BaseModel):
     assumption_ids: list[str] = Field(default_factory=list)
     experiment_id: str | None = None
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class InterviewNote(BaseModel):
@@ -219,6 +238,8 @@ class InterviewNote(BaseModel):
     objections: str | None = Field(default=None, max_length=2000)
     assumption_ids: list[str] = Field(default_factory=list)
     ai_summary: str | None = Field(default=None, max_length=4000)
+    planned_questions: list[InterviewQuestion] = Field(default_factory=list)
+    ai_provenance: AiProvenance | None = None
 
 
 class ValidationChecklistItem(BaseModel):
@@ -276,6 +297,7 @@ class CreateAssumptionRequest(BaseModel):
     type: AssumptionType = "demand"
     disconfirming_criteria: str | None = Field(default=None, max_length=500)
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateAssumptionRequest(BaseModel):
@@ -287,6 +309,7 @@ class UpdateAssumptionRequest(BaseModel):
     confidence: float | None = None
     disconfirming_criteria: str | None = None
     sort_order: int | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateExperimentRequest(BaseModel):
@@ -301,6 +324,7 @@ class CreateExperimentRequest(BaseModel):
     start_date: str | None = None
     due_date: str | None = None
     status: ExperimentStatus = "planned"
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateExperimentRequest(BaseModel):
@@ -317,6 +341,7 @@ class UpdateExperimentRequest(BaseModel):
     result: str | None = None
     decision: ExperimentDecision | None = None
     status: ExperimentStatus | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateEvidenceRequest(BaseModel):
@@ -330,6 +355,7 @@ class CreateEvidenceRequest(BaseModel):
     assumption_ids: list[str] = Field(default_factory=list)
     experiment_id: str | None = None
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateEvidenceRequest(BaseModel):
@@ -342,6 +368,7 @@ class UpdateEvidenceRequest(BaseModel):
     occurred_at: datetime | None = None
     assumption_ids: list[str] | None = None
     experiment_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateInterviewRequest(BaseModel):
@@ -358,6 +385,8 @@ class CreateInterviewRequest(BaseModel):
     objections: str | None = Field(default=None, max_length=2000)
     assumption_ids: list[str] = Field(default_factory=list)
     ai_summary: str | None = Field(default=None, max_length=4000)
+    planned_questions: list[InterviewQuestion] = Field(default_factory=list)
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateInterviewRequest(BaseModel):
@@ -374,6 +403,8 @@ class UpdateInterviewRequest(BaseModel):
     objections: str | None = None
     assumption_ids: list[str] | None = None
     ai_summary: str | None = None
+    planned_questions: list[InterviewQuestion] | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class SuggestInterviewQuestionsRequest(BaseModel):
@@ -383,8 +414,8 @@ class SuggestInterviewQuestionsRequest(BaseModel):
 
 
 class InterviewQuestion(BaseModel):
-    question: str
-    rationale: str
+    question: str = Field(min_length=1, max_length=500)
+    rationale: str = Field(default="", max_length=500)
 
 
 class SuggestInterviewQuestionsResponse(BaseModel):
@@ -410,10 +441,20 @@ class SummarizeInterviewRequest(BaseModel):
     segment: str | None = None
 
 
+class AssumptionLinkProposal(BaseModel):
+    """Founder-reviewed link from evidence/interview → assumption (Phase 2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assumption_id: str
+    direction: Literal["supports", "contradicts", "unclear"] = "unclear"
+
+
 class SummarizeInterviewResponse(BaseModel):
     summary: str
     extracted_quotes: list[str] = Field(default_factory=list)
     suggested_assumption_ids: list[str] = Field(default_factory=list)
+    link_proposals: list[AssumptionLinkProposal] = Field(default_factory=list)
 
 
 class MapEvidenceRequest(BaseModel):
@@ -427,12 +468,7 @@ class MapEvidenceRequest(BaseModel):
 class MapEvidenceResponse(BaseModel):
     suggested_assumption_ids: list[str] = Field(default_factory=list)
     rationale: str | None = None
-
-
-class ValidationCoachResponse(BaseModel):
-    narrative: str
-    suggested_actions: list[str] = Field(default_factory=list)
-    focus_stage: ValidationStage | None = None
+    link_proposals: list[AssumptionLinkProposal] = Field(default_factory=list)
 
 
 PatchableFieldName = Literal[
@@ -484,6 +520,25 @@ class WorksheetFieldPatch(BaseModel):
     rationale: str = Field(min_length=10, max_length=1000)
 
 
+class AssistActionProposal(BaseModel):
+    """Typed coach/weekly action the founder can accept into Case CRUD."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["assumption", "experiment", "worksheet_patch"]
+    title: str = Field(min_length=1, max_length=200)
+    assumption: CreateAssumptionRequest | None = None
+    experiment: CreateExperimentRequest | None = None
+    worksheet_patch: WorksheetFieldPatch | None = None
+
+
+class ValidationCoachResponse(BaseModel):
+    narrative: str
+    suggested_actions: list[str] = Field(default_factory=list)
+    focus_stage: ValidationStage | None = None
+    action_proposals: list[AssistActionProposal] = Field(default_factory=list)
+
+
 class ReviseFromEvidenceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -501,6 +556,18 @@ class WeeklyReviewResponse(BaseModel):
     open_questions: list[str] = Field(default_factory=list)
     period_days: int = 7
     evidence_count: int = 0
+    action_proposals: list[AssistActionProposal] = Field(default_factory=list)
+
+
+class AssistEventRequest(BaseModel):
+    """Client/server funnel event for assist → durable object conversion."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assist_type: str = Field(min_length=1, max_length=80)
+    outcome: Literal["proposed", "accepted", "edited", "rejected", "ignored"]
+    object_type: str | None = Field(default=None, max_length=40)
+    object_id: str | None = Field(default=None, max_length=80)
 
 
 class CompetitorFinding(BaseModel):

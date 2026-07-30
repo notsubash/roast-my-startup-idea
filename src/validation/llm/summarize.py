@@ -9,7 +9,7 @@ from idea_context import wrap_untrusted
 from llm_resilience import call_with_llm_retry
 from validation.llm import build_assist_model
 from validation.llm.prompts import render_validation_prompt
-from validation.schemas import Assumption
+from validation.schemas import Assumption, AssumptionLinkProposal
 
 
 class _SummarizeResult(BaseModel):
@@ -24,7 +24,7 @@ def summarize_interview(
     *,
     person_label: str | None = None,
     segment: str | None = None,
-) -> tuple[str, list[str], list[str]]:
+) -> tuple[str, list[str], list[str], list[AssumptionLinkProposal]]:
     model = build_assist_model()
     structured = model.with_structured_output(_SummarizeResult)
     assumption_lines = "\n".join(f"- {a.id}: {a.statement}" for a in assumptions)
@@ -63,4 +63,8 @@ def summarize_interview(
             matched = id_by_statement.get(stmt.lower())
             if matched:
                 suggested_ids.append(matched)
-    return out.summary, out.extracted_quotes, suggested_ids
+    # ponytail: founder reviews support/contradict on accept; LLM only suggests IDs.
+    proposals = [
+        AssumptionLinkProposal(assumption_id=aid, direction="unclear") for aid in suggested_ids
+    ]
+    return out.summary, out.extracted_quotes, suggested_ids, proposals

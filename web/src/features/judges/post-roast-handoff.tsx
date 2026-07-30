@@ -11,6 +11,7 @@ import {
   createAssumption,
   listAssumptions,
   listExperiments,
+  updateAssumption,
   validationDataQueryKey,
   validationOverviewQueryKey,
   type Experiment,
@@ -22,6 +23,7 @@ import { ensureCaseExperiment } from "@/lib/experiment/ensure-case-experiment";
 import { caseValidationHref } from "@/features/run/resolve-verdict-next-action";
 import { RUN_PAGE_COPY } from "@/features/run/run-page-copy";
 import { Button } from "@/ui/button";
+import { confirmProvenance } from "@/features/validation/assist-writeback";
 
 import { isHandoffItemOnCase, normalizeHandoffText } from "./handoff-on-case";
 
@@ -43,23 +45,77 @@ const KIND_HINT: Record<RunHandoffItem["kind"], string> = {
   experiment: "The next validation step to run this week.",
 };
 
-async function ensureCaseAssumption(workspaceId: string, statement: string) {
+async function ensureCaseAssumption(
+  workspaceId: string,
+  statement: string,
+  disconfirmingCriteria?: string,
+  sourceRunId?: string,
+) {
   const existing = await listAssumptions(workspaceId);
   const key = normalizeHandoffText(statement);
   const match = existing.find((a) => normalizeHandoffText(a.statement) === key);
-  if (match) return match;
-  return createAssumption(workspaceId, { statement });
+  const aiProvenance = confirmProvenance(
+    { assist_type: "handoff" },
+    { source_run_id: sourceRunId ?? null },
+  );
+  if (match) {
+    if (
+      disconfirmingCriteria &&
+      match.disconfirming_criteria !== disconfirmingCriteria
+    ) {
+      return updateAssumption(workspaceId, match.id, {
+        disconfirming_criteria: disconfirmingCriteria,
+        ai_provenance: aiProvenance,
+      });
+    }
+    return match;
+  }
+  return createAssumption(workspaceId, {
+    statement,
+    disconfirming_criteria: disconfirmingCriteria,
+    ai_provenance: aiProvenance,
+  });
 }
 
-async function createHandoffItem(workspaceId: string, item: RunHandoffItem) {
+async function createHandoffItem(
+  workspaceId: string,
+  item: RunHandoffItem,
+  sourceRunId: string,
+) {
+  const aiProvenance = confirmProvenance(
+    { assist_type: "handoff" },
+    { source_run_id: sourceRunId },
+  );
   if (item.kind === "assumption") {
-    return ensureCaseAssumption(workspaceId, item.title);
+    return ensureCaseAssumption(workspaceId, item.title, undefined, sourceRunId);
   }
-  // evidence_target + experiment → planned Case experiment (not founder_note "proof")
-  const { experiment } = await ensureCaseExperiment(workspaceId, {
-    title: item.title,
-    hypothesis: item.detail,
-  });
+  if (item.kind === "evidence_target") {
+    const assumption = await ensureCaseAssumption(
+      workspaceId,
+      item.title,
+      item.detail,
+      sourceRunId,
+    );
+    const { experiment } = await ensureCaseExperiment(
+      workspaceId,
+      { title: item.title, hypothesis: item.detail },
+      {
+        assumptionId: assumption.id,
+        passFailThreshold: item.detail,
+        method: "Proof check from review handoff",
+        aiProvenance,
+      },
+    );
+    return experiment;
+  }
+  const { experiment } = await ensureCaseExperiment(
+    workspaceId,
+    {
+      title: item.title,
+      hypothesis: item.detail,
+    },
+    { aiProvenance },
+  );
   return experiment;
 }
 
@@ -68,7 +124,7 @@ type IndexedItem = { item: RunHandoffItem; index: number };
 /** Handoff into Case only — not a second workbench (docs/loop-contract.md). */
 export function PostRoastHandoff({
   workspaceId,
-  runId: _runId,
+  runId,
   items,
 }: {
   workspaceId: string;
@@ -127,7 +183,10 @@ export function PostRoastHandoff({
       const picked = indices.map((i) => items[i]).filter(Boolean);
       for (const item of picked) {
         try {
-          results.push({ status: "fulfilled", value: await createHandoffItem(workspaceId, item) });
+          results.push({
+            status: "fulfilled",
+            value: await createHandoffItem(workspaceId, item, runId),
+          });
         } catch (reason) {
           results.push({ status: "rejected", reason });
         }
@@ -144,7 +203,10 @@ export function PostRoastHandoff({
       for (let i = 0; i < results.length; i++) {
         const result = results[i];
         const kind = picked[i]?.kind;
-        if (result.status !== "fulfilled" || (kind !== "experiment" && kind !== "evidence_target")) {
+        if (
+          result.status !== "fulfilled" ||
+          (kind !== "experiment" && kind !== "evidence_target")
+        ) {
           continue;
         }
         const value = result.value as Experiment;
@@ -156,9 +218,15 @@ export function PostRoastHandoff({
       setSelected(new Set());
       setFocusExperimentId(nextFocus);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["handoff-case-match", workspaceId] }),
-        queryClient.invalidateQueries({ queryKey: validationDataQueryKey(workspaceId) }),
-        queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) }),
+        queryClient.invalidateQueries({
+          queryKey: ["handoff-case-match", workspaceId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: validationDataQueryKey(workspaceId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: validationOverviewQueryKey(workspaceId),
+        }),
       ]);
       if (failed > 0) {
         toast.error(`Added ${ok} of ${total} to Case — finish the rest there`);
@@ -169,7 +237,9 @@ export function PostRoastHandoff({
     },
     onError: (error) => {
       const message =
-        error instanceof ApiError ? parseApiDetail(error.body) : "Could not save handoff items";
+        error instanceof ApiError
+          ? parseApiDetail(error.body)
+          : "Could not save handoff items";
       toast.error(message ?? "Could not save handoff items");
     },
   });
@@ -195,12 +265,15 @@ export function PostRoastHandoff({
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 id="handoff-heading" className="font-sans text-body font-semibold text-ink">
+            <h3
+              id="handoff-heading"
+              className="font-sans text-body font-semibold text-ink"
+            >
               On Case
             </h3>
             <p className="mt-1 font-sans text-sm text-ink-muted">
-              All {items.length} recommendation{items.length === 1 ? "" : "s"} from this review are
-              already on Case Validation. Finish the work there.
+              All {items.length} recommendation{items.length === 1 ? "" : "s"} from this
+              review are already on Case Validation. Finish the work there.
             </p>
           </div>
           <Button type="button" asChild>
@@ -212,13 +285,17 @@ export function PostRoastHandoff({
   }
 
   return (
-    <section aria-labelledby="handoff-heading" className="space-y-4 rounded-ui border border-rule-soft bg-card p-5">
+    <section
+      aria-labelledby="handoff-heading"
+      className="space-y-4 rounded-ui border border-rule-soft bg-card p-5"
+    >
       <div>
         <h3 id="handoff-heading" className="font-sans text-body font-semibold text-ink">
           Recommended for Case
         </h3>
         <p className="mt-1 font-sans text-sm text-ink-muted">
-          Pick what to add, then work on Case. This list is a handoff, not a second workbench.
+          Pick what to add, then work on Case. This list is a handoff, not a second
+          workbench.
           {onCaseCount > 0
             ? ` ${onCaseCount} already on Case — hidden from this list.`
             : null}
@@ -235,7 +312,9 @@ export function PostRoastHandoff({
                   {rows.length}
                 </span>
               </p>
-              <p className="mt-0.5 font-sans text-xs text-ink-muted">{KIND_HINT[kind]}</p>
+              <p className="mt-0.5 font-sans text-xs text-ink-muted">
+                {KIND_HINT[kind]}
+              </p>
             </div>
             <ul className="space-y-1.5">
               {rows.map(({ item, index }) => {
@@ -255,9 +334,14 @@ export function PostRoastHandoff({
                         onChange={() => toggle(index)}
                         className="mt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
                       />
-                      <span className="min-w-0 flex-1 font-sans text-sm text-ink">{item.title}</span>
+                      <span className="min-w-0 flex-1 font-sans text-sm text-ink">
+                        {item.title}
+                      </span>
                       {checked ? (
-                        <Check className="mt-0.5 size-4 shrink-0 text-pass" aria-hidden />
+                        <Check
+                          className="mt-0.5 size-4 shrink-0 text-pass"
+                          aria-hidden
+                        />
                       ) : null}
                     </label>
                   </li>
@@ -275,11 +359,15 @@ export function PostRoastHandoff({
         <Button
           type="button"
           variant="outline"
-          disabled={mutation.isPending || selectedPending.length === 0 || caseQuery.isLoading}
+          disabled={
+            mutation.isPending || selectedPending.length === 0 || caseQuery.isLoading
+          }
           aria-busy={mutation.isPending || undefined}
           onClick={() => mutation.mutate(selectedPending)}
         >
-          {mutation.isPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
+          {mutation.isPending ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+          ) : null}
           {selectedPending.length > 1
             ? `Add ${selectedPending.length} to Case`
             : "Add to Case"}

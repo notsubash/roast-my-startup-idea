@@ -12,6 +12,7 @@ from api.routes.runs import _run_list_item
 from api.run_manager import RunManager, get_run_manager
 from api.schemas import RunListResponse
 from api.workspace_store import WorkspaceStore, get_workspace_store
+from observability.assist_events import log_assist_event
 from validation.checklist import build_checklist
 from validation.competitor_scan import competitor_scan
 from validation.confidence import compute_confidence
@@ -29,8 +30,10 @@ from validation.llm.readiness import readiness_briefing
 from validation.llm.revise import revise_from_evidence
 from validation.llm.summarize import summarize_interview
 from validation.llm.weekly_review import weekly_review
+from validation.provenance import build_assist_provenance
 from validation.readiness import evaluate_readiness
 from validation.schemas import (
+    AssistEventRequest,
     Assumption,
     ChecklistResponse,
     ClarifyFieldRequest,
@@ -429,7 +432,24 @@ def persist_assumptions(
     store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
 ) -> ExtractAssumptionsResponse:
     _require_workspace(store, workspace_id)
-    saved = store.insert_assumptions(workspace_id, body.assumptions)
+    confirmed = build_assist_provenance("extract_assumptions", confirmed=True)
+    stamped = [item.model_copy(update={"ai_provenance": confirmed}) for item in body.assumptions]
+    saved = store.insert_assumptions(workspace_id, stamped)
+    for item in saved:
+        store.record_assist_event(
+            workspace_id,
+            assist_type="extract_assumptions",
+            outcome="accepted",
+            object_type="assumption",
+            object_id=item.id,
+        )
+        log_assist_event(
+            workspace_id=workspace_id,
+            assist_type="extract_assumptions",
+            outcome="accepted",
+            object_type="assumption",
+            object_id=item.id,
+        )
     return ExtractAssumptionsResponse(assumptions=saved)
 
 
@@ -672,7 +692,13 @@ def assist_extract_assumptions(
     except Exception as exc:
         logger.exception("extract-assumptions failed")
         raise HTTPException(status_code=503, detail="AI extract unavailable") from exc
-    return ExtractAssumptionsResponse(assumptions=assumptions)
+    draft = build_assist_provenance("extract_assumptions", confirmed=False)
+    stamped = [a.model_copy(update={"ai_provenance": draft}) for a in assumptions]
+    store.record_assist_event(workspace_id, assist_type="extract_assumptions", outcome="proposed")
+    log_assist_event(
+        workspace_id=workspace_id, assist_type="extract_assumptions", outcome="proposed"
+    )
+    return ExtractAssumptionsResponse(assumptions=stamped)
 
 
 @router.post(
@@ -735,7 +761,7 @@ def assist_summarize_interview(
 ) -> SummarizeInterviewResponse:
     _, assumptions, _, _, _ = _validation_state(store, workspace_id)
     try:
-        summary, quotes, suggested_ids = summarize_interview(
+        summary, quotes, suggested_ids, link_proposals = summarize_interview(
             body.notes,
             assumptions,
             person_label=body.person_label,
@@ -748,6 +774,7 @@ def assist_summarize_interview(
         summary=summary,
         extracted_quotes=quotes,
         suggested_assumption_ids=suggested_ids,
+        link_proposals=link_proposals,
     )
 
 
@@ -759,7 +786,7 @@ def assist_map_evidence(
 ) -> MapEvidenceResponse:
     _, assumptions, _, _, _ = _validation_state(store, workspace_id)
     try:
-        suggested_ids, rationale = map_evidence_to_assumptions(
+        suggested_ids, rationale, link_proposals = map_evidence_to_assumptions(
             body.content,
             body.type,
             assumptions,
@@ -768,7 +795,11 @@ def assist_map_evidence(
     except Exception as exc:
         logger.exception("map-evidence failed")
         raise HTTPException(status_code=503, detail="AI assist unavailable") from exc
-    return MapEvidenceResponse(suggested_assumption_ids=suggested_ids, rationale=rationale)
+    return MapEvidenceResponse(
+        suggested_assumption_ids=suggested_ids,
+        rationale=rationale,
+        link_proposals=link_proposals,
+    )
 
 
 @router.post("/{workspace_id}/assist/validation-coach", response_model=ValidationCoachResponse)
@@ -928,3 +959,27 @@ def assist_competitor_scan(
     except Exception as exc:
         logger.exception("competitor-scan failed")
         raise HTTPException(status_code=503, detail="Competitor scan unavailable") from exc
+
+
+@router.post("/{workspace_id}/assist/events", status_code=204)
+def record_assist_funnel_event(
+    workspace_id: str,
+    body: AssistEventRequest,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> Response:
+    _require_workspace(store, workspace_id)
+    store.record_assist_event(
+        workspace_id,
+        assist_type=body.assist_type,
+        outcome=body.outcome,
+        object_type=body.object_type,
+        object_id=body.object_id,
+    )
+    log_assist_event(
+        workspace_id=workspace_id,
+        assist_type=body.assist_type,
+        outcome=body.outcome,
+        object_type=body.object_type,
+        object_id=body.object_id,
+    )
+    return Response(status_code=204)

@@ -4,6 +4,12 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DIALOG_COPY } from "@/features/run/run-page-copy";
+import {
+  createInterview,
+  updateAssumption,
+  type Assumption,
+  type AssumptionLinkProposal,
+} from "@/lib/api/workspaces";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import {
@@ -18,9 +24,15 @@ import { Input } from "@/ui/input";
 import { Label } from "@/ui/label";
 import { Textarea } from "@/ui/textarea";
 
+import {
+  AssumptionLinkReview,
+  type ReviewableAssumptionLink,
+} from "./assumption-link-review";
+import { confirmProvenance, toastUndoDelete } from "./assist-writeback";
 import type { ValidationMutations } from "./use-validation-mutations";
 
 export function InterviewDialog({
+  workspaceId,
   open,
   onOpenChange,
   mutations,
@@ -29,14 +41,17 @@ export function InterviewDialog({
   interviewNotes,
   aiSummary,
   extractedQuotes,
-  suggestedAssumptionIds,
+  assumptions,
+  linkProposals,
   onPersonLabelChange,
   onNotesChange,
   onDismissQuestions,
   onSummarizeSuccess,
+  onLinkProposalsChange,
   onReset,
   onSaved,
 }: {
+  workspaceId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mutations: ValidationMutations;
@@ -45,7 +60,8 @@ export function InterviewDialog({
   interviewNotes: string;
   aiSummary: string | null;
   extractedQuotes: string[];
-  suggestedAssumptionIds: string[];
+  assumptions: Assumption[];
+  linkProposals: ReviewableAssumptionLink[];
   onPersonLabelChange: (value: string) => void;
   onNotesChange: (value: string) => void;
   onDismissQuestions?: () => void;
@@ -53,7 +69,9 @@ export function InterviewDialog({
     summary: string;
     extracted_quotes: string[];
     suggested_assumption_ids: string[];
+    link_proposals: AssumptionLinkProposal[];
   }) => void;
+  onLinkProposalsChange: (links: ReviewableAssumptionLink[]) => void;
   onReset: () => void;
   onSaved?: () => void;
 }) {
@@ -75,8 +93,8 @@ export function InterviewDialog({
         <DialogHeader>
           <DialogTitle>Interview note</DialogTitle>
           <DialogDescription>
-            Log who you spoke with and what you learned. Suggested questions stay available for
-            the next person until you dismiss them.
+            Log who you spoke with and what you learned. Suggested questions stay
+            available for the next person until you dismiss them.
           </DialogDescription>
         </DialogHeader>
 
@@ -104,13 +122,21 @@ export function InterviewDialog({
           <div className="rounded-ui border border-rule-soft bg-paper-2/80 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-sans text-sm font-semibold text-ink">Suggested questions</p>
+                <p className="font-sans text-sm font-semibold text-ink">
+                  Suggested questions
+                </p>
                 <p className="mt-0.5 font-sans text-xs text-ink-muted">
-                  Reuse these across interviews. Add one into notes when you want an answer slot.
+                  Reuse these across interviews. Add one into notes when you want an
+                  answer slot.
                 </p>
               </div>
               {onDismissQuestions ? (
-                <Button type="button" variant="ghost" size="sm" onClick={onDismissQuestions}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onDismissQuestions}
+                >
                   Dismiss
                 </Button>
               ) : null}
@@ -149,6 +175,38 @@ export function InterviewDialog({
                 </li>
               ))}
             </ol>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() =>
+                createInterview(workspaceId, {
+                  person_label: "Question plan",
+                  notes: "Saved question set for upcoming interviews.",
+                  planned_questions: questions,
+                  ai_provenance: confirmProvenance({
+                    assist_type: "suggest_interview_questions",
+                  }),
+                  segment: null,
+                  occurred_at: null,
+                  context: null,
+                  quotes: [],
+                  workaround: null,
+                  pain_cost: null,
+                  objections: null,
+                  assumption_ids: [],
+                  ai_summary: null,
+                })
+                  .then(() => {
+                    mutations.invalidate();
+                    toast.success("Question plan saved to Case");
+                  })
+                  .catch(() => toast.error("Could not save question plan"))
+              }
+            >
+              Save question plan to Case
+            </Button>
           </div>
         ) : null}
 
@@ -173,6 +231,12 @@ export function InterviewDialog({
             </ul>
           </div>
         )}
+
+        <AssumptionLinkReview
+          assumptions={assumptions}
+          links={linkProposals}
+          onChange={onLinkProposalsChange}
+        />
 
         <Button
           type="button"
@@ -205,13 +269,14 @@ export function InterviewDialog({
           </Button>
           <Button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              const acceptedLinks = linkProposals.filter((link) => link.accepted);
               saveInterviewMutation.mutate(
                 {
                   person_label: personLabel,
                   notes: interviewNotes,
                   quotes: extractedQuotes,
-                  assumption_ids: suggestedAssumptionIds,
+                  assumption_ids: acceptedLinks.map((link) => link.assumption_id),
                   segment: null,
                   occurred_at: null,
                   context: null,
@@ -219,17 +284,62 @@ export function InterviewDialog({
                   pain_cost: null,
                   objections: null,
                   ai_summary: aiSummary,
+                  planned_questions: questions,
+                  ai_provenance: aiSummary
+                    ? confirmProvenance({ assist_type: "summarize_interview" })
+                    : null,
                 },
                 {
-                  onSuccess: () => {
+                  onSuccess: async () => {
+                    const directed = acceptedLinks.filter(
+                      (link) => link.direction !== "unclear",
+                    );
+                    const priorStatuses = new Map(
+                      directed.map((link) => {
+                        const match = assumptions.find((a) => a.id === link.assumption_id);
+                        return [link.assumption_id, match?.status ?? "untested"] as const;
+                      }),
+                    );
+                    try {
+                      await Promise.all(
+                        directed.map((link) =>
+                          updateAssumption(workspaceId, link.assumption_id, {
+                            status:
+                              link.direction === "supports"
+                                ? "supported"
+                                : "contradicted",
+                            ai_provenance: confirmProvenance({
+                              assist_type: "summarize_interview",
+                            }),
+                          }),
+                        ),
+                      );
+                      if (directed.length > 0) {
+                        toastUndoDelete("Interview saved", async () => {
+                          await Promise.all(
+                            [...priorStatuses.entries()].map(([id, status]) =>
+                              updateAssumption(workspaceId, id, { status }),
+                            ),
+                          );
+                          mutations.invalidate();
+                        });
+                      }
+                    } catch {
+                      toast.error(
+                        "Interview saved, but an assumption status could not update",
+                      );
+                    }
+                    mutations.invalidate();
                     onSaved?.();
                     handleClose(false);
                   },
                 },
-              )
-            }
+              );
+            }}
             disabled={
-              !personLabel || interviewNotes.length < 10 || saveInterviewMutation.isPending
+              !personLabel ||
+              interviewNotes.length < 10 ||
+              saveInterviewMutation.isPending
             }
           >
             {saveInterviewMutation.isPending && (

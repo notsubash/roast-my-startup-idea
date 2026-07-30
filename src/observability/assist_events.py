@@ -1,0 +1,36 @@
+"""Assist funnel events for Phase 2 conversion metrics."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+import json
+import logging
+from typing import Any
+from uuid import uuid4
+
+logger = logging.getLogger(__name__)
+
+
+def log_assist_event(
+    *,
+    workspace_id: str,
+    assist_type: str,
+    outcome: str,
+    object_type: str | None = None,
+    object_id: str | None = None,
+) -> dict[str, Any]:
+    payload = {
+        "event": "assist_funnel",
+        "workspace_id": workspace_id,
+        "assist_type": assist_type,
+        "outcome": outcome,
+        "object_type": object_type,
+        "object_id": object_id,
+        "at": datetime.now(UTC).isoformat(),
+    }
+    logger.info("assist_event %s", json.dumps(payload, sort_keys=True))
+    return payload
+
+
+def new_event_id() -> str:
+    return str(uuid4())

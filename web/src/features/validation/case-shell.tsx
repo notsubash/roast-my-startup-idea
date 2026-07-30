@@ -23,11 +23,13 @@ import {
   validationOverviewQueryKey,
   workspaceQueryKey,
   type Assumption,
+  type ValidationCoachResponse,
   type CompetitorIntelItem,
   type Evidence,
   type Experiment,
   type InterviewNote,
   type ValidationOverview,
+  type WeeklyReviewResponse,
   type WorkspaceLifecycle,
 } from "@/lib/api/workspaces";
 import { WorkspaceActionBar } from "@/features/workspace/workspace-action-bar";
@@ -39,12 +41,18 @@ import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
 import { AssumptionDialog } from "./assumption-dialog";
+import { AssistActionProposals } from "./assist-action-proposals";
+import type { ReviewableAssumptionLink } from "./assumption-link-review";
 import { CaseNav } from "./case-nav";
 import { caseChromeForPath } from "./case-tab";
 import { EvidenceDialog } from "./evidence-dialog";
+import { ExtractAssumptionsPanel } from "./extract-assumptions-panel";
 import { EMPTY_EXPERIMENT_DRAFT, ExperimentDialog } from "./experiment-dialog";
 import { InterviewDialog } from "./interview-dialog";
-import { useValidationMutations, type ValidationMutations } from "./use-validation-mutations";
+import {
+  useValidationMutations,
+  type ValidationMutations,
+} from "./use-validation-mutations";
 import { ValidationActionBar } from "./validation-action-bar";
 import { ValidationPageChrome } from "./validation-page-chrome";
 
@@ -126,13 +134,10 @@ export function CaseShell({
   const workingName =
     workspaceQuery.data?.current_version.worksheet.working_name ?? "workspace";
   const overviewMutations = useWorkspaceOverviewMutations(workspaceId, workingName);
-  const [coachNarrative, setCoachNarrative] = useState<string | null>(null);
-  const [weeklyDigest, setWeeklyDigest] = useState<{
-    summary: string;
-    highlights: string[];
-    open_questions: string[];
-    evidence_count: number;
-  } | null>(null);
+  const [coachResponse, setCoachResponse] = useState<ValidationCoachResponse | null>(
+    null,
+  );
+  const [weeklyDigest, setWeeklyDigest] = useState<WeeklyReviewResponse | null>(null);
   const mutations = useValidationMutations(workspaceId);
 
   const [interviewOpen, setInterviewOpen] = useState(
@@ -142,27 +147,39 @@ export function CaseShell({
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [experimentOpen, setExperimentOpen] = useState(false);
   const [assumptionOpen, setAssumptionOpen] = useState(false);
-  const [questions, setQuestions] = useState<{ question: string; rationale: string }[]>(() => {
-    if (typeof window === "undefined") return [];
+  const [extractedAssumptions, setExtractedAssumptions] = useState<Assumption[]>([]);
+  const [questions, setQuestions] = useState<
+    { question: string; rationale: string }[] | null
+  >(() => {
+    if (typeof window === "undefined") return null;
     try {
       const raw = sessionStorage.getItem(`gavel:interview-qs:${workspaceId}`);
-      if (!raw) return [];
+      if (!raw) return null;
       const parsed = JSON.parse(raw) as { question: string; rationale: string }[];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed : null;
     } catch {
-      return [];
+      return null;
     }
   });
+  const activeQuestions =
+    questions ??
+    data?.interviews.find((interview) => (interview.planned_questions?.length ?? 0) > 0)
+      ?.planned_questions ??
+    [];
 
   const [personLabel, setPersonLabel] = useState("");
   const [interviewNotes, setInterviewNotes] = useState("");
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [extractedQuotes, setExtractedQuotes] = useState<string[]>([]);
-  const [suggestedAssumptionIds, setSuggestedAssumptionIds] = useState<string[]>([]);
+  const [interviewLinkProposals, setInterviewLinkProposals] = useState<
+    ReviewableAssumptionLink[]
+  >([]);
 
   const [evidenceType, setEvidenceType] = useState("interview_quote");
   const [evidenceContent, setEvidenceContent] = useState("");
-  const [mappedAssumptionIds, setMappedAssumptionIds] = useState<string[]>([]);
+  const [evidenceLinkProposals, setEvidenceLinkProposals] = useState<
+    ReviewableAssumptionLink[]
+  >([]);
   const [mapRationale, setMapRationale] = useState<string | null>(null);
   const [competitorScanResult, setCompetitorScanResult] = useState<string | null>(null);
   const [competitorIntel, setCompetitorIntel] = useState<CompetitorIntelItem[]>([]);
@@ -171,12 +188,18 @@ export function CaseShell({
   >([]);
   const [evidenceEditOpen, setEvidenceEditOpen] = useState(false);
 
-  const [experimentDraft, setExperimentDraft] = useState<Partial<Experiment> | null>(null);
+  const [experimentDraft, setExperimentDraft] = useState<Partial<Experiment> | null>(
+    null,
+  );
   const [experimentAiAssisted, setExperimentAiAssisted] = useState(false);
-  const [completingExperimentId, setCompletingExperimentId] = useState<string | null>(null);
+  const [completingExperimentId, setCompletingExperimentId] = useState<string | null>(
+    null,
+  );
   const [experimentResult, setExperimentResult] = useState("");
   const [experimentDecision, setExperimentDecision] = useState("continue");
-  const [revisePromptExperimentId, setRevisePromptExperimentId] = useState<string | null>(null);
+  const [revisePromptExperimentId, setRevisePromptExperimentId] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     if (searchParams.get("log_interview") !== "1") return;
@@ -196,7 +219,10 @@ export function CaseShell({
   }, [searchParams, router, workspaceId, pathname]);
 
   useEffect(() => {
-    if (!focusExperimentId || !data?.experiments.some((e) => e.id === focusExperimentId)) {
+    if (
+      !focusExperimentId ||
+      !data?.experiments.some((e) => e.id === focusExperimentId)
+    ) {
       return;
     }
     document
@@ -210,21 +236,27 @@ export function CaseShell({
     setInterviewNotes("");
     setAiSummary(null);
     setExtractedQuotes([]);
-    setSuggestedAssumptionIds([]);
+    setInterviewLinkProposals([]);
   };
 
-  const persistQuestions = (next: { question: string; rationale: string }[]) => {
-    setQuestions(next);
-    try {
-      if (next.length === 0) {
-        sessionStorage.removeItem(`gavel:interview-qs:${workspaceId}`);
-      } else {
-        sessionStorage.setItem(`gavel:interview-qs:${workspaceId}`, JSON.stringify(next));
+  const persistQuestions = useCallback(
+    (next: { question: string; rationale: string }[]) => {
+      setQuestions(next);
+      try {
+        if (next.length === 0) {
+          sessionStorage.removeItem(`gavel:interview-qs:${workspaceId}`);
+        } else {
+          sessionStorage.setItem(
+            `gavel:interview-qs:${workspaceId}`,
+            JSON.stringify(next),
+          );
+        }
+      } catch {
+        /* quota / private mode */
       }
-    } catch {
-      /* quota / private mode */
-    }
-  };
+    },
+    [workspaceId],
+  );
 
   const clearInterviewSession = () => {
     resetInterviewForm();
@@ -233,7 +265,7 @@ export function CaseShell({
 
   const resetEvidence = () => {
     setEvidenceContent("");
-    setMappedAssumptionIds([]);
+    setEvidenceLinkProposals([]);
     setMapRationale(null);
     setCompetitorScanResult(null);
     setCompetitorIntel([]);
@@ -321,9 +353,10 @@ export function CaseShell({
     onExperimentCompleted,
   };
 
-  const hasEvidence = (overviewQuery.data?.checklist.items.some(
-    (item) => item.completed && item.stage === "problem_evidence",
-  ) ?? false);
+  const hasEvidence =
+    overviewQuery.data?.checklist.items.some(
+      (item) => item.completed && item.stage === "problem_evidence",
+    ) ?? false;
 
   return (
     <CaseContext.Provider value={value}>
@@ -337,7 +370,7 @@ export function CaseShell({
             coachMutation={{
               mutate: () =>
                 overviewMutations.coachMutation.mutate(undefined, {
-                  onSuccess: (res) => setCoachNarrative(res.narrative),
+                  onSuccess: setCoachResponse,
                 }),
               isPending: overviewMutations.coachMutation.isPending,
             }}
@@ -359,21 +392,40 @@ export function CaseShell({
       >
         <CaseNav workspaceId={workspaceId} />
 
-        {coachNarrative ? (
+        {coachResponse ? (
           <section aria-labelledby="case-coach-heading" className="space-y-2">
-            <h2 id="case-coach-heading" className="font-sans text-section font-semibold text-ink">
+            <h2
+              id="case-coach-heading"
+              className="font-sans text-section font-semibold text-ink"
+            >
               AI coach
             </h2>
             <Card className="space-y-2 p-5 font-sans text-body text-ink">
               <Badge variant="heat">Coach</Badge>
-              <p className="text-sm text-ink-muted">{coachNarrative}</p>
+              <p className="text-sm text-ink-muted">{coachResponse.narrative}</p>
+              <AssistActionProposals
+                workspaceId={workspaceId}
+                assistType="validation_coach"
+                proposals={coachResponse.action_proposals}
+                mutations={mutations}
+                onChange={(actionProposals) =>
+                  setCoachResponse((current) =>
+                    current
+                      ? { ...current, action_proposals: actionProposals }
+                      : current,
+                  )
+                }
+              />
             </Card>
           </section>
         ) : null}
 
         {weeklyDigest ? (
           <section aria-labelledby="case-weekly-heading" className="space-y-2">
-            <h2 id="case-weekly-heading" className="font-sans text-section font-semibold text-ink">
+            <h2
+              id="case-weekly-heading"
+              className="font-sans text-section font-semibold text-ink"
+            >
               Weekly review
             </h2>
             <Card className="mt-1 space-y-3 p-5 font-sans text-body text-ink">
@@ -394,6 +446,19 @@ export function CaseShell({
               <p className="text-meta text-ink-subtle">
                 {weeklyDigest.evidence_count} evidence item(s) in the last 7 days
               </p>
+              <AssistActionProposals
+                workspaceId={workspaceId}
+                assistType="weekly_review"
+                proposals={weeklyDigest.action_proposals}
+                mutations={mutations}
+                onChange={(actionProposals) =>
+                  setWeeklyDigest((current) =>
+                    current
+                      ? { ...current, action_proposals: actionProposals }
+                      : current,
+                  )
+                }
+              />
             </Card>
           </section>
         ) : null}
@@ -407,15 +472,16 @@ export function CaseShell({
           onAddEvidence={openAddEvidence}
           onStartExperiment={openStartExperiment}
           onAddAssumption={openAddAssumption}
-          hasCompetitorEvidence={data.evidence.some((item) =>
-            item.type === "ai_research" || item.type === "competitor_research",
+          onAssumptionsExtracted={setExtractedAssumptions}
+          hasCompetitorEvidence={data.evidence.some(
+            (item) =>
+              item.type === "ai_research" || item.type === "competitor_research",
           )}
-          hasSuggestedQuestions={questions.length > 0}
+          hasSuggestedQuestions={activeQuestions.length > 0}
           onQuestionsReady={(nextQuestions) => {
             persistQuestions(nextQuestions);
-            // Questions load for Log interview — do not open the panel yet.
             toast.success(
-              "Questions added — open Log interview when you are ready to capture notes",
+              "Questions ready — save the plan from Log interview when you want them on Case.",
             );
           }}
           onCompetitorScanSuccess={(res) => {
@@ -436,24 +502,44 @@ export function CaseShell({
           }}
         />
 
+        {extractedAssumptions.length > 0 ? (
+          <ExtractAssumptionsPanel
+            key={extractedAssumptions
+              .map((assumption) => assumption.statement)
+              .join("|")}
+            workspaceId={workspaceId}
+            drafts={extractedAssumptions}
+            mutations={mutations}
+            onDone={() => setExtractedAssumptions([])}
+          />
+        ) : null}
+
         <InterviewDialog
+          workspaceId={workspaceId}
           open={interviewOpen}
           onOpenChange={setInterviewOpen}
           mutations={mutations}
-          questions={questions}
+          questions={activeQuestions}
           personLabel={personLabel}
           interviewNotes={interviewNotes}
           aiSummary={aiSummary}
           extractedQuotes={extractedQuotes}
-          suggestedAssumptionIds={suggestedAssumptionIds}
+          assumptions={data.assumptions}
+          linkProposals={interviewLinkProposals}
           onPersonLabelChange={setPersonLabel}
           onNotesChange={setInterviewNotes}
           onDismissQuestions={() => persistQuestions([])}
           onSummarizeSuccess={(res) => {
             setAiSummary(res.summary);
             setExtractedQuotes(res.extracted_quotes);
-            setSuggestedAssumptionIds(res.suggested_assumption_ids);
+            setInterviewLinkProposals(
+              res.link_proposals.map((proposal) => ({
+                ...proposal,
+                accepted: false,
+              })),
+            );
           }}
+          onLinkProposalsChange={setInterviewLinkProposals}
           onReset={resetInterviewForm}
           onSaved={clearInterviewSession}
         />
@@ -465,12 +551,14 @@ export function CaseShell({
         />
 
         <EvidenceDialog
+          workspaceId={workspaceId}
           open={evidenceOpen}
           onOpenChange={setEvidenceOpen}
           mutations={mutations}
           evidenceType={evidenceType}
           evidenceContent={evidenceContent}
-          mappedAssumptionIds={mappedAssumptionIds}
+          assumptions={data.assumptions}
+          linkProposals={evidenceLinkProposals}
           mapRationale={mapRationale}
           competitorIntel={competitorIntel}
           competitorScanResult={competitorScanResult}
@@ -479,14 +567,20 @@ export function CaseShell({
           onEvidenceTypeChange={setEvidenceType}
           onEvidenceContentChange={(content) => {
             setEvidenceContent(content);
-            setMappedAssumptionIds([]);
+            setEvidenceLinkProposals([]);
             setMapRationale(null);
           }}
           onEvidenceEditToggle={() => setEvidenceEditOpen((open) => !open)}
           onMapSuccess={(res) => {
-            setMappedAssumptionIds(res.suggested_assumption_ids);
+            setEvidenceLinkProposals(
+              res.link_proposals.map((proposal) => ({
+                ...proposal,
+                accepted: false,
+              })),
+            );
             setMapRationale(res.rationale);
           }}
+          onLinkProposalsChange={setEvidenceLinkProposals}
           onReset={resetEvidence}
         />
 

@@ -6,6 +6,7 @@ import {
   createExperiment,
   listExperiments,
   updateExperiment,
+  type AiProvenance,
   type Experiment as CaseExperiment,
 } from "../api/workspaces.ts";
 import {
@@ -25,6 +26,13 @@ export {
   seedFromRunExperiment,
 } from "./case-experiment-seed.ts";
 
+type EnsureCaseExperimentOptions = {
+  assumptionId?: string | null;
+  passFailThreshold?: string;
+  method?: string | null;
+  aiProvenance?: AiProvenance;
+};
+
 /**
  * Create-or-focus one Case experiment from a synthesis / derived seed.
  * Idempotent per open title match so double-clicks / History re-entry don't spam rows.
@@ -33,6 +41,7 @@ export {
 export async function ensureCaseExperiment(
   workspaceId: string,
   seed: CaseExperimentSeed,
+  options?: EnsureCaseExperimentOptions,
 ): Promise<{ experiment: CaseExperiment; created: boolean }> {
   const title = seed.title.trim().slice(0, 500);
   if (!title) {
@@ -43,16 +52,21 @@ export async function ensureCaseExperiment(
   const open = findOpenExperimentByTitle(existing, title);
   if (open) {
     const match = open as CaseExperiment;
-    const needsThreshold = !match.pass_fail_threshold?.trim();
-    const needsMethod = !match.method?.trim() && Boolean(seed.questions?.length);
+    const threshold = options?.passFailThreshold ?? passFailThresholdFromSeed(seed);
+    const method = options?.method ?? methodFromQuestions(seed.questions);
+    const needsThreshold = options?.passFailThreshold
+      ? match.pass_fail_threshold !== threshold
+      : !match.pass_fail_threshold?.trim();
+    const needsMethod = Boolean(method) && match.method !== method;
     const needsTarget = !match.target?.trim() && Boolean(seed.audience?.trim());
-    if (needsThreshold || needsMethod || needsTarget) {
+    const needsAssumption =
+      Boolean(options?.assumptionId) && match.assumption_id !== options?.assumptionId;
+    if (needsThreshold || needsMethod || needsTarget || needsAssumption) {
       const patched = await updateExperiment(workspaceId, match.id, {
-        pass_fail_threshold: needsThreshold
-          ? passFailThresholdFromSeed(seed)
-          : match.pass_fail_threshold,
-        method: needsMethod ? methodFromQuestions(seed.questions) : match.method,
+        pass_fail_threshold: needsThreshold ? threshold : match.pass_fail_threshold,
+        method: needsMethod ? method : match.method,
         target: needsTarget ? seed.audience!.trim().slice(0, 1000) : match.target,
+        assumption_id: needsAssumption ? options!.assumptionId : match.assumption_id,
       });
       return { experiment: patched, created: false };
     }
@@ -63,12 +77,13 @@ export async function ensureCaseExperiment(
     title,
     hypothesis: padHypothesis(seed.hypothesis),
     status: "planned",
-    assumption_id: null,
-    method: methodFromQuestions(seed.questions),
+    assumption_id: options?.assumptionId ?? null,
+    method: options?.method ?? methodFromQuestions(seed.questions),
     target: seed.audience?.trim().slice(0, 1000) || null,
-    pass_fail_threshold: passFailThresholdFromSeed(seed),
+    pass_fail_threshold: options?.passFailThreshold ?? passFailThresholdFromSeed(seed),
     start_date: null,
     due_date: null,
+    ai_provenance: options?.aiProvenance,
   });
   return { experiment, created: true };
 }

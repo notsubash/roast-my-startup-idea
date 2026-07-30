@@ -11,8 +11,10 @@ from uuid import uuid4
 from config import PROJECT_ROOT
 from validation.compose import compose_generated_document
 from validation.lifecycle import compute_lifecycle
+from validation.provenance import finalize_writeback_provenance
 from validation.readiness import evaluate_readiness
 from validation.schemas import (
+    AiProvenance,
     Assumption,
     CreateAssumptionRequest,
     CreateEvidenceRequest,
@@ -22,6 +24,7 @@ from validation.schemas import (
     Experiment,
     IdeaWorksheet,
     InterviewNote,
+    InterviewQuestion,
     UpdateAssumptionRequest,
     UpdateEvidenceRequest,
     UpdateExperimentRequest,
@@ -147,6 +150,18 @@ CREATE INDEX IF NOT EXISTS idx_evidence_workspace
     ON evidence (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_interview_notes_workspace
     ON interview_notes (workspace_id);
+
+CREATE TABLE IF NOT EXISTS assist_events (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    assist_type TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    object_type TEXT,
+    object_id TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_assist_events_workspace
+    ON assist_events (workspace_id, assist_type);
 """
 
 
@@ -165,6 +180,7 @@ class WorkspaceStore:
         self._conn.executescript(_SCHEMA)
         self._migrate_experiments_version_column()
         self._migrate_created_at_columns()
+        self._migrate_phase2_columns()
         self._conn.commit()
 
     def _migrate_experiments_version_column(self) -> None:
@@ -179,6 +195,61 @@ class WorkspaceStore:
                 self._conn.execute(f"ALTER TABLE {table} ADD COLUMN created_at TEXT")
             except sqlite3.OperationalError:
                 pass
+
+    def _migrate_phase2_columns(self) -> None:
+        for table in ("assumptions", "experiments", "evidence", "interview_notes"):
+            try:
+                self._conn.execute(f"ALTER TABLE {table} ADD COLUMN ai_provenance_json TEXT")
+            except sqlite3.OperationalError:
+                pass
+        try:
+            self._conn.execute("ALTER TABLE interview_notes ADD COLUMN planned_questions_json TEXT")
+        except sqlite3.OperationalError:
+            pass
+
+    @staticmethod
+    def _dump_provenance(value: AiProvenance | None) -> str | None:
+        return value.model_dump_json() if value is not None else None
+
+    @staticmethod
+    def _load_provenance(raw: str | None) -> AiProvenance | None:
+        if not raw:
+            return None
+        return AiProvenance.model_validate_json(raw)
+
+    @staticmethod
+    def _dump_planned_questions(questions: list[InterviewQuestion]) -> str:
+        return json.dumps([q.model_dump() for q in questions])
+
+    @staticmethod
+    def _load_planned_questions(raw: str | None) -> list[InterviewQuestion]:
+        if not raw:
+            return []
+        items = json.loads(raw)
+        return [InterviewQuestion.model_validate(item) for item in items]
+
+    def record_assist_event(
+        self,
+        workspace_id: str,
+        *,
+        assist_type: str,
+        outcome: str,
+        object_type: str | None = None,
+        object_id: str | None = None,
+    ) -> str:
+        event_id = str(uuid4())
+        now = datetime.now(UTC).isoformat()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO assist_events
+                    (id, workspace_id, assist_type, outcome, object_type, object_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (event_id, workspace_id, assist_type, outcome, object_type, object_id, now),
+            )
+            self._conn.commit()
+        return event_id
 
     def create_workspace(
         self, worksheet: IdeaWorksheet
@@ -500,7 +571,8 @@ class WorkspaceStore:
             rows = self._conn.execute(
                 """
                 SELECT id, workspace_id, statement, type, status, confidence,
-                       disconfirming_criteria, worksheet_version_id, sort_order
+                       disconfirming_criteria, worksheet_version_id, sort_order,
+                       ai_provenance_json
                 FROM assumptions WHERE workspace_id = ?
                 ORDER BY sort_order
                 """,
@@ -574,12 +646,14 @@ class WorkspaceStore:
             now = datetime.now(UTC).isoformat()
             for item in assumptions:
                 assumption_id = item.id or str(uuid4())
+                provenance = finalize_writeback_provenance(item.ai_provenance)
                 self._conn.execute(
                     """
                     INSERT INTO assumptions
                         (id, workspace_id, statement, type, status, confidence,
-                         disconfirming_criteria, worksheet_version_id, sort_order, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         disconfirming_criteria, worksheet_version_id, sort_order, created_at,
+                         ai_provenance_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         assumption_id,
@@ -592,10 +666,17 @@ class WorkspaceStore:
                         item.worksheet_version_id,
                         next_order,
                         now,
+                        self._dump_provenance(provenance),
                     ),
                 )
                 saved.append(
-                    item.model_copy(update={"id": assumption_id, "sort_order": next_order})
+                    item.model_copy(
+                        update={
+                            "id": assumption_id,
+                            "sort_order": next_order,
+                            "ai_provenance": provenance,
+                        }
+                    )
                 )
                 next_order += 1
             self._conn.commit()
@@ -740,6 +821,7 @@ class WorkspaceStore:
         assumption_id = str(uuid4())
         version = self.get_current_version(workspace_id)
         version_id = body.worksheet_version_id or (version.id if version else None)
+        provenance = finalize_writeback_provenance(body.ai_provenance)
         with self._lock:
             existing = self._conn.execute(
                 "SELECT COALESCE(MAX(sort_order), -1) FROM assumptions WHERE workspace_id = ?",
@@ -751,8 +833,9 @@ class WorkspaceStore:
                 """
                 INSERT INTO assumptions
                     (id, workspace_id, statement, type, status, confidence,
-                     disconfirming_criteria, worksheet_version_id, sort_order, created_at)
-                VALUES (?, ?, ?, ?, 'untested', 0.0, ?, ?, ?, ?)
+                     disconfirming_criteria, worksheet_version_id, sort_order, created_at,
+                     ai_provenance_json)
+                VALUES (?, ?, ?, ?, 'untested', 0.0, ?, ?, ?, ?, ?)
                 """,
                 (
                     assumption_id,
@@ -763,11 +846,20 @@ class WorkspaceStore:
                     version_id,
                     sort_order,
                     now,
+                    self._dump_provenance(provenance),
                 ),
             )
             self._conn.commit()
         self.touch_workspace(workspace_id)
         self.sync_lifecycle(workspace_id)
+        if provenance is not None:
+            self.record_assist_event(
+                workspace_id,
+                assist_type=provenance.assist_type,
+                outcome="accepted",
+                object_type="assumption",
+                object_id=assumption_id,
+            )
         return Assumption(
             id=assumption_id,
             workspace_id=workspace_id,
@@ -776,6 +868,7 @@ class WorkspaceStore:
             disconfirming_criteria=body.disconfirming_criteria,
             worksheet_version_id=version_id,
             sort_order=sort_order,
+            ai_provenance=provenance,
         )
 
     def update_assumption(
@@ -784,15 +877,16 @@ class WorkspaceStore:
         current = self.get_assumption(workspace_id, assumption_id)
         if current is None:
             return None
-        updated = current.model_copy(
-            update={k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-        )
+        patch = body.model_dump(exclude_unset=True)
+        if "ai_provenance" in patch:
+            patch["ai_provenance"] = finalize_writeback_provenance(body.ai_provenance)
+        updated = current.model_copy(update={k: v for k, v in patch.items() if v is not None})
         with self._lock:
             self._conn.execute(
                 """
                 UPDATE assumptions
                 SET statement = ?, type = ?, status = ?, confidence = ?,
-                    disconfirming_criteria = ?, sort_order = ?
+                    disconfirming_criteria = ?, sort_order = ?, ai_provenance_json = ?
                 WHERE id = ? AND workspace_id = ?
                 """,
                 (
@@ -802,6 +896,7 @@ class WorkspaceStore:
                     updated.confidence,
                     updated.disconfirming_criteria,
                     updated.sort_order,
+                    self._dump_provenance(updated.ai_provenance),
                     assumption_id,
                     workspace_id,
                 ),
@@ -830,7 +925,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, title, hypothesis, assumption_id, method, target,
                        pass_fail_threshold, start_date, due_date, result, decision, status,
-                       worksheet_version_id
+                       worksheet_version_id, ai_provenance_json
                 FROM experiments WHERE workspace_id = ?
                 ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
                          title
@@ -845,7 +940,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, title, hypothesis, assumption_id, method, target,
                        pass_fail_threshold, start_date, due_date, result, decision, status,
-                       worksheet_version_id
+                       worksheet_version_id, ai_provenance_json
                 FROM experiments WHERE id = ? AND workspace_id = ?
                 """,
                 (experiment_id, workspace_id),
@@ -883,14 +978,15 @@ class WorkspaceStore:
         version = self.get_current_version(workspace_id)
         version_id = version.id if version else None
         now = datetime.now(UTC).isoformat()
+        provenance = finalize_writeback_provenance(body.ai_provenance)
         with self._lock:
             self._conn.execute(
                 """
                 INSERT INTO experiments
                     (id, workspace_id, title, hypothesis, assumption_id, method, target,
                      pass_fail_threshold, start_date, due_date, result, decision, status,
-                     worksheet_version_id, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'pending', ?, ?, ?)
+                     worksheet_version_id, created_at, ai_provenance_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'pending', ?, ?, ?, ?)
                 """,
                 (
                     experiment_id,
@@ -906,11 +1002,20 @@ class WorkspaceStore:
                     body.status,
                     version_id,
                     now,
+                    self._dump_provenance(provenance),
                 ),
             )
             self._conn.commit()
         self.touch_workspace(workspace_id)
         self.sync_lifecycle(workspace_id)
+        if provenance is not None:
+            self.record_assist_event(
+                workspace_id,
+                assist_type=provenance.assist_type,
+                outcome="accepted",
+                object_type="experiment",
+                object_id=experiment_id,
+            )
         return Experiment(
             id=experiment_id,
             workspace_id=workspace_id,
@@ -924,6 +1029,7 @@ class WorkspaceStore:
             due_date=body.due_date,
             status=body.status,
             worksheet_version_id=version_id,
+            ai_provenance=provenance,
         )
 
     def update_experiment(
@@ -937,6 +1043,8 @@ class WorkspaceStore:
             patch["assumption_id"] = self._require_assumption_id(
                 workspace_id, patch["assumption_id"]
             )
+        if "ai_provenance" in patch:
+            patch["ai_provenance"] = finalize_writeback_provenance(body.ai_provenance)
         updated = current.model_copy(update=patch)
         with self._lock:
             self._conn.execute(
@@ -944,7 +1052,7 @@ class WorkspaceStore:
                 UPDATE experiments
                 SET title = ?, hypothesis = ?, assumption_id = ?, method = ?, target = ?,
                     pass_fail_threshold = ?, start_date = ?, due_date = ?, result = ?,
-                    decision = ?, status = ?
+                    decision = ?, status = ?, ai_provenance_json = ?
                 WHERE id = ? AND workspace_id = ?
                 """,
                 (
@@ -959,6 +1067,7 @@ class WorkspaceStore:
                     updated.result,
                     updated.decision,
                     updated.status,
+                    self._dump_provenance(updated.ai_provenance),
                     experiment_id,
                     workspace_id,
                 ),
@@ -987,7 +1096,8 @@ class WorkspaceStore:
             rows = self._conn.execute(
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
-                       assumption_ids_json, experiment_id, worksheet_version_id
+                       assumption_ids_json, experiment_id, worksheet_version_id,
+                       ai_provenance_json
                 FROM evidence WHERE workspace_id = ?
                 ORDER BY occurred_at DESC, rowid DESC
                 """,
@@ -1000,7 +1110,8 @@ class WorkspaceStore:
             row = self._conn.execute(
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
-                       assumption_ids_json, experiment_id, worksheet_version_id
+                       assumption_ids_json, experiment_id, worksheet_version_id,
+                       ai_provenance_json
                 FROM evidence WHERE id = ? AND workspace_id = ?
                 """,
                 (evidence_id, workspace_id),
@@ -1014,13 +1125,15 @@ class WorkspaceStore:
         version_id = body.worksheet_version_id or (version.id if version else None)
         occurred = body.occurred_at.isoformat() if body.occurred_at else None
         now = datetime.now(UTC).isoformat()
+        provenance = finalize_writeback_provenance(body.ai_provenance)
         with self._lock:
             self._conn.execute(
                 """
                 INSERT INTO evidence
                     (id, workspace_id, type, strength, source, content, occurred_at,
-                     assumption_ids_json, experiment_id, worksheet_version_id, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     assumption_ids_json, experiment_id, worksheet_version_id, created_at,
+                     ai_provenance_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     evidence_id,
@@ -1034,11 +1147,20 @@ class WorkspaceStore:
                     body.experiment_id,
                     version_id,
                     now,
+                    self._dump_provenance(provenance),
                 ),
             )
             self._conn.commit()
         self.touch_workspace(workspace_id)
         self.sync_lifecycle(workspace_id)
+        if provenance is not None:
+            self.record_assist_event(
+                workspace_id,
+                assist_type=provenance.assist_type,
+                outcome="accepted",
+                object_type="evidence",
+                object_id=evidence_id,
+            )
         return Evidence(
             id=evidence_id,
             workspace_id=workspace_id,
@@ -1050,6 +1172,7 @@ class WorkspaceStore:
             assumption_ids=assumption_ids,
             experiment_id=body.experiment_id,
             worksheet_version_id=version_id,
+            ai_provenance=provenance,
         )
 
     def update_evidence(
@@ -1063,6 +1186,8 @@ class WorkspaceStore:
             patch["assumption_ids"] = self._require_assumption_ids(
                 workspace_id, patch["assumption_ids"]
             )
+        if "ai_provenance" in patch:
+            patch["ai_provenance"] = finalize_writeback_provenance(body.ai_provenance)
         updated = current.model_copy(update=patch)
         occurred = updated.occurred_at.isoformat() if updated.occurred_at else None
         with self._lock:
@@ -1070,7 +1195,7 @@ class WorkspaceStore:
                 """
                 UPDATE evidence
                 SET type = ?, strength = ?, source = ?, content = ?, occurred_at = ?,
-                    assumption_ids_json = ?, experiment_id = ?
+                    assumption_ids_json = ?, experiment_id = ?, ai_provenance_json = ?
                 WHERE id = ? AND workspace_id = ?
                 """,
                 (
@@ -1081,6 +1206,7 @@ class WorkspaceStore:
                     occurred,
                     json.dumps(updated.assumption_ids),
                     updated.experiment_id,
+                    self._dump_provenance(updated.ai_provenance),
                     evidence_id,
                     workspace_id,
                 ),
@@ -1109,7 +1235,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, person_label, segment, occurred_at, context, notes,
                        quotes_json, workaround, pain_cost, objections, assumption_ids_json,
-                       ai_summary
+                       ai_summary, planned_questions_json, ai_provenance_json
                 FROM interview_notes WHERE workspace_id = ?
                 ORDER BY occurred_at DESC, rowid DESC
                 """,
@@ -1123,7 +1249,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, person_label, segment, occurred_at, context, notes,
                        quotes_json, workaround, pain_cost, objections, assumption_ids_json,
-                       ai_summary
+                       ai_summary, planned_questions_json, ai_provenance_json
                 FROM interview_notes WHERE id = ? AND workspace_id = ?
                 """,
                 (interview_id, workspace_id),
@@ -1135,14 +1261,15 @@ class WorkspaceStore:
         interview_id = str(uuid4())
         occurred = body.occurred_at.isoformat() if body.occurred_at else None
         now = datetime.now(UTC).isoformat()
+        provenance = finalize_writeback_provenance(body.ai_provenance)
         with self._lock:
             self._conn.execute(
                 """
                 INSERT INTO interview_notes
                     (id, workspace_id, person_label, segment, occurred_at, context, notes,
                      quotes_json, workaround, pain_cost, objections, assumption_ids_json,
-                     ai_summary, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     ai_summary, created_at, planned_questions_json, ai_provenance_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     interview_id,
@@ -1159,11 +1286,21 @@ class WorkspaceStore:
                     json.dumps(assumption_ids),
                     body.ai_summary,
                     now,
+                    self._dump_planned_questions(body.planned_questions),
+                    self._dump_provenance(provenance),
                 ),
             )
             self._conn.commit()
         self.touch_workspace(workspace_id)
         self.sync_lifecycle(workspace_id)
+        if provenance is not None:
+            self.record_assist_event(
+                workspace_id,
+                assist_type=provenance.assist_type,
+                outcome="accepted",
+                object_type="interview",
+                object_id=interview_id,
+            )
         return InterviewNote(
             id=interview_id,
             workspace_id=workspace_id,
@@ -1178,6 +1315,8 @@ class WorkspaceStore:
             objections=body.objections,
             assumption_ids=assumption_ids,
             ai_summary=body.ai_summary,
+            planned_questions=body.planned_questions,
+            ai_provenance=provenance,
         )
 
     def update_interview(
@@ -1191,6 +1330,8 @@ class WorkspaceStore:
             patch["assumption_ids"] = self._require_assumption_ids(
                 workspace_id, patch["assumption_ids"]
             )
+        if "ai_provenance" in patch:
+            patch["ai_provenance"] = finalize_writeback_provenance(body.ai_provenance)
         updated = current.model_copy(update=patch)
         occurred = updated.occurred_at.isoformat() if updated.occurred_at else None
         with self._lock:
@@ -1199,7 +1340,8 @@ class WorkspaceStore:
                 UPDATE interview_notes
                 SET person_label = ?, segment = ?, occurred_at = ?, context = ?, notes = ?,
                     quotes_json = ?, workaround = ?, pain_cost = ?, objections = ?,
-                    assumption_ids_json = ?, ai_summary = ?
+                    assumption_ids_json = ?, ai_summary = ?, planned_questions_json = ?,
+                    ai_provenance_json = ?
                 WHERE id = ? AND workspace_id = ?
                 """,
                 (
@@ -1214,6 +1356,8 @@ class WorkspaceStore:
                     updated.objections,
                     json.dumps(updated.assumption_ids),
                     updated.ai_summary,
+                    self._dump_planned_questions(updated.planned_questions),
+                    self._dump_provenance(updated.ai_provenance),
                     interview_id,
                     workspace_id,
                 ),
@@ -1291,6 +1435,7 @@ class WorkspaceStore:
             disconfirming_criteria=row[6],
             worksheet_version_id=row[7],
             sort_order=row[8],
+            ai_provenance=WorkspaceStore._load_provenance(row[9] if len(row) > 9 else None),
         )
 
     @staticmethod
@@ -1310,6 +1455,7 @@ class WorkspaceStore:
             decision=row[11],
             status=row[12],
             worksheet_version_id=row[13] if len(row) > 13 else None,
+            ai_provenance=WorkspaceStore._load_provenance(row[14] if len(row) > 14 else None),
         )
 
     @staticmethod
@@ -1326,6 +1472,7 @@ class WorkspaceStore:
             assumption_ids=json.loads(row[7] or "[]"),
             experiment_id=row[8],
             worksheet_version_id=row[9],
+            ai_provenance=WorkspaceStore._load_provenance(row[10] if len(row) > 10 else None),
         )
 
     @staticmethod
@@ -1345,6 +1492,10 @@ class WorkspaceStore:
             objections=row[10],
             assumption_ids=json.loads(row[11] or "[]"),
             ai_summary=row[12],
+            planned_questions=WorkspaceStore._load_planned_questions(
+                row[13] if len(row) > 13 else None
+            ),
+            ai_provenance=WorkspaceStore._load_provenance(row[14] if len(row) > 14 else None),
         )
 
     def close(self) -> None:

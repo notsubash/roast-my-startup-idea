@@ -148,9 +148,12 @@ export function ExperimentDialog({
           <Button
             type="button"
             onClick={() =>
-              saveExperimentMutation.mutate(experimentDraft, {
-                onSuccess: () => handleClose(false),
-              })
+              saveExperimentMutation.mutate(
+                { ...experimentDraft, aiAssisted },
+                {
+                  onSuccess: () => handleClose(false),
+                },
+              )
             }
             disabled={!canCreate || saveExperimentMutation.isPending}
           >
