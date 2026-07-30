@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -24,6 +24,7 @@ import { caseValidationHref } from "@/features/run/resolve-verdict-next-action";
 import { RUN_PAGE_COPY } from "@/features/run/run-page-copy";
 import { Button } from "@/ui/button";
 import { confirmProvenance } from "@/features/validation/assist-writeback";
+import { cn } from "@/lib/utils";
 
 import { isHandoffItemOnCase, normalizeHandoffText } from "./handoff-on-case";
 
@@ -44,6 +45,12 @@ const KIND_HINT: Record<RunHandoffItem["kind"], string> = {
   evidence_target: "Proof bars that turn a concern into a falsifiable check.",
   experiment: "The next validation step to run this week.",
 };
+
+function defaultSelectedIndex(pending: { item: RunHandoffItem; index: number }[]): number | null {
+  const experiment = pending.find(({ item }) => item.kind === "experiment");
+  if (experiment) return experiment.index;
+  return pending[0]?.index ?? null;
+}
 
 async function ensureCaseAssumption(
   workspaceId: string,
@@ -126,15 +133,19 @@ export function PostRoastHandoff({
   workspaceId,
   runId,
   items,
+  /** When true (completed Run), collapse behind disclosure so Open on Case stays primary. */
+  compact = false,
 }: {
   workspaceId: string;
   runId: string;
   items: RunHandoffItem[];
+  compact?: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [focusExperimentId, setFocusExperimentId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(!compact);
   const caseHref = caseValidationHref(workspaceId, focusExperimentId);
 
   // Separate key — do not reuse validationDataQueryKey (full bundle shape).
@@ -175,6 +186,22 @@ export function PostRoastHandoff({
   const onCaseCount = onCase.filter(Boolean).length;
   const allOnCase = items.length > 0 && pendingItems.length === 0;
   const selectedPending = [...selected].filter((i) => !onCase[i]);
+
+  const ensureDefaultSelection = () => {
+    setSelected((prev) => {
+      if (prev.size > 0) return prev;
+      const top = defaultSelectedIndex(pendingItems);
+      return top === null ? prev : new Set([top]);
+    });
+  };
+
+  useEffect(() => {
+    if (!compact && !caseQuery.isLoading && pendingItems.length > 0) {
+      ensureDefaultSelection();
+    }
+    // ponytail: only seed once when Case match loads; user can clear selection after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot seed
+  }, [compact, caseQuery.isLoading, pendingItems.length]);
 
   const mutation = useMutation({
     mutationFn: async (indices: number[]) => {
@@ -284,24 +311,8 @@ export function PostRoastHandoff({
     );
   }
 
-  return (
-    <section
-      aria-labelledby="handoff-heading"
-      className="space-y-4 rounded-ui border border-rule-soft bg-card p-5"
-    >
-      <div>
-        <h3 id="handoff-heading" className="font-sans text-body font-semibold text-ink">
-          Recommended for Case
-        </h3>
-        <p className="mt-1 font-sans text-sm text-ink-muted">
-          Pick what to add, then work on Case. This list is a handoff, not a second
-          workbench.
-          {onCaseCount > 0
-            ? ` ${onCaseCount} already on Case — hidden from this list.`
-            : null}
-        </p>
-      </div>
-
+  const checklist = (
+    <>
       <div className="space-y-5">
         {pendingByKind.map(({ kind, rows }) => (
           <div key={kind} className="space-y-2">
@@ -353,12 +364,14 @@ export function PostRoastHandoff({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-rule-soft pt-4">
-        <Button type="button" asChild>
-          <Link href={caseHref}>{RUN_PAGE_COPY.continueOnCase}</Link>
-        </Button>
+        {!compact ? (
+          <Button type="button" asChild>
+            <Link href={caseHref}>{RUN_PAGE_COPY.continueOnCase}</Link>
+          </Button>
+        ) : null}
         <Button
           type="button"
-          variant="outline"
+          variant={compact ? "default" : "outline"}
           disabled={
             mutation.isPending || selectedPending.length === 0 || caseQuery.isLoading
           }
@@ -373,6 +386,67 @@ export function PostRoastHandoff({
             : "Add to Case"}
         </Button>
       </div>
+    </>
+  );
+
+  if (compact) {
+    return (
+      <section
+        aria-labelledby="handoff-heading"
+        className="rounded-ui border border-rule-soft bg-card"
+      >
+        <button
+          type="button"
+          id="handoff-heading"
+          aria-expanded={expanded}
+          className="flex w-full items-center gap-3 px-5 py-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          onClick={() => {
+            const next = !expanded;
+            setExpanded(next);
+            if (next) ensureDefaultSelection();
+          }}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-sans text-body font-semibold text-ink">
+              Add more from this review
+            </span>
+            <span className="mt-0.5 block font-sans text-sm text-ink-muted">
+              {pendingItems.length} more item{pendingItems.length === 1 ? "" : "s"}
+              {onCaseCount > 0 ? ` · ${onCaseCount} already on Case` : ""}. The proof
+              step above is the primary next action.
+            </span>
+          </span>
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none",
+              expanded && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+        {expanded ? <div className="space-y-4 border-t border-rule-soft px-5 pb-5 pt-4">{checklist}</div> : null}
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby="handoff-heading"
+      className="space-y-4 rounded-ui border border-rule-soft bg-card p-5"
+    >
+      <div>
+        <h3 id="handoff-heading" className="font-sans text-body font-semibold text-ink">
+          Recommended for Case
+        </h3>
+        <p className="mt-1 font-sans text-sm text-ink-muted">
+          Pick what to add, then work on Case. This list is a handoff, not a second
+          workbench.
+          {onCaseCount > 0
+            ? ` ${onCaseCount} already on Case — hidden from this list.`
+            : null}
+        </p>
+      </div>
+      {checklist}
     </section>
   );
 }

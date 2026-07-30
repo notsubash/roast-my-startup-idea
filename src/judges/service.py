@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 import json
+import logging
 import time
 from typing import Literal
 
@@ -21,6 +22,7 @@ from verification import JUDGE_ROLE_NAMES
 MetricsPhase = Literal["roast", "debate"]
 
 template_env = Environment(loader=FileSystemLoader(PROMPTS_DIR))
+logger = logging.getLogger(__name__)
 JUDGE_MAX_ATTEMPTS = 3
 
 INJECTION_DEFENSE = UNTRUSTED_DATA_INSTRUCTION
@@ -115,6 +117,13 @@ def invoke_structured_verdict(
         result = call_with_llm_retry(_invoke_once, label=f"{judge} {label}")
 
         if result is None:
+            logger.warning(
+                "%s %s returned None structured output (attempt %d/%d)",
+                judge,
+                label,
+                attempt + 1,
+                JUDGE_MAX_ATTEMPTS,
+            )
             continue
 
         output_parts.append(_structured_result_text(result))

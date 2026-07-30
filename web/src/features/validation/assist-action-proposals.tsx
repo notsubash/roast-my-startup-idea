@@ -78,7 +78,9 @@ export function AssistActionProposals({
           object_type: "worksheet_patch",
         }).catch(() => undefined);
         remove(index);
-        toast.message("Open the worksheet to apply this suggestion");
+        toast.message(
+          "This is a worksheet suggestion — open Pitch to edit the fields yourself. Nothing was written yet.",
+        );
         router.push(`/workspaces/${workspaceId}/worksheet`);
         return;
       }

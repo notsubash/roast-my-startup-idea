@@ -173,9 +173,8 @@ export function AdvancedSettingsPanel() {
             <Label htmlFor="settings-project-memory">Past project memory</Label>
             <p className="font-sans text-xs text-ink-muted">
               Let judges see short summaries of your earlier reviews when scoring this idea. Turn
-              off for a clean one-shot panel. Retrieval uses semantic memory when
-              ENABLE_SEMANTIC_MEMORY=true on the API; otherwise it falls back to recent reviews by
-              time (recency). Check the server .env if you need semantic matching.
+              off for a clean one-shot panel. When on, the server matches by meaning if semantic
+              memory is configured; otherwise it uses your most recent reviews.
             </p>
           </div>
           <Switch

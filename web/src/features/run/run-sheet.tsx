@@ -83,6 +83,7 @@ function RunHandoffMount({
       workspaceId={workspaceId}
       runId={runId}
       items={handoffQuery.data.items}
+      compact
     />
   );
 }

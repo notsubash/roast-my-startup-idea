@@ -41,7 +41,12 @@ def create_app(*, manager: RunManager | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        settings = get_settings()
+        return {
+            "status": "ok",
+            # Founder-facing product state for Settings / Related reviews — not .env jargon.
+            "memory_retrieval": ("semantic" if settings.enable_semantic_memory else "recency"),
+        }
 
     return app
 

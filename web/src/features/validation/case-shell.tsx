@@ -394,12 +394,22 @@ export function CaseShell({
 
         {coachResponse ? (
           <section aria-labelledby="case-coach-heading" className="space-y-2">
-            <h2
-              id="case-coach-heading"
-              className="font-sans text-section font-semibold text-ink"
-            >
-              AI coach
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="case-coach-heading"
+                className="font-sans text-section font-semibold text-ink"
+              >
+                AI coach
+              </h2>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setCoachResponse(null)}
+              >
+                Dismiss
+              </Button>
+            </div>
             <Card className="space-y-2 p-5 font-sans text-body text-ink">
               <Badge variant="heat">Coach</Badge>
               <p className="text-sm text-ink-muted">{coachResponse.narrative}</p>
@@ -422,12 +432,22 @@ export function CaseShell({
 
         {weeklyDigest ? (
           <section aria-labelledby="case-weekly-heading" className="space-y-2">
-            <h2
-              id="case-weekly-heading"
-              className="font-sans text-section font-semibold text-ink"
-            >
-              Weekly review
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="case-weekly-heading"
+                className="font-sans text-section font-semibold text-ink"
+              >
+                Weekly review
+              </h2>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setWeeklyDigest(null)}
+              >
+                Dismiss
+              </Button>
+            </div>
             <Card className="mt-1 space-y-3 p-5 font-sans text-body text-ink">
               <p>{weeklyDigest.summary}</p>
               {weeklyDigest.highlights.length > 0 ? (

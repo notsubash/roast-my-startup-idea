@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/ui/select";
 
+import { AiProvenanceNote } from "./ai-provenance-note";
 import {
   ASSUMPTION_STATUS_LABEL,
   ASSUMPTION_STATUS_STYLE,
@@ -127,6 +128,7 @@ function AssumptionCard({
       <p className="mt-1 font-sans text-xs text-ink-muted">
         Type: {humanizeEnum(assumption.type)}
       </p>
+      <AiProvenanceNote provenance={assumption.ai_provenance} />
       <AssumptionStatusControl
         assumption={assumption}
         pendingId={pendingId}

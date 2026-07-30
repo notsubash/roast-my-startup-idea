@@ -27,7 +27,7 @@ export function ExtractAssumptionsPanel({
   onDone: () => void;
 }) {
   const [rows, setRows] = useState(() =>
-    drafts.map((draft) => ({ draft, selected: true })),
+    drafts.map((draft) => ({ draft, selected: false })),
   );
   const selected = rows.filter((row) => row.selected);
 
@@ -49,7 +49,7 @@ export function ExtractAssumptionsPanel({
           Review extracted assumptions
         </h2>
         <p className="mt-1 font-sans text-sm text-ink-muted">
-          Edit or reject drafts before adding them to Case.
+          Select what to keep, edit wording, then Accept selected. Nothing is added until you do.
         </p>
       </div>
       <ul className="space-y-3">

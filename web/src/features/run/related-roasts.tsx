@@ -1,12 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 
-import { ApiError } from "@/lib/api/client";
+import { ApiError, getApiBaseUrl } from "@/lib/api/client";
 import { getSimilarRuns } from "@/lib/api/runs";
 import type { SimilarRunItem } from "@/lib/api/types-helpers";
+import { loadAdvancedSettings } from "@/lib/settings/advanced-settings";
 import { Skeleton } from "@/ui/skeleton";
 
 function formatDate(iso: string): string {
@@ -36,6 +38,31 @@ function VerdictHint({ item }: { item: SimilarRunItem }) {
   );
 }
 
+function useMemoryProductState(): string | null {
+  const [label, setLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    const settings = loadAdvancedSettings();
+    if (!settings.enable_project_memory) {
+      setLabel("Memory: off for new runs");
+      return;
+    }
+    const base = getApiBaseUrl().replace(/\/api\/?$/, "");
+    void fetch(`${base}/health`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { memory_retrieval?: string } | null) => {
+        if (data?.memory_retrieval === "semantic") {
+          setLabel("Memory: by meaning");
+        } else {
+          setLabel("Memory: most recent");
+        }
+      })
+      .catch(() => setLabel("Memory: on"));
+  }, []);
+
+  return label;
+}
+
 export function RelatedRoasts({
   runId,
   headingLevel: Heading = "h3",
@@ -43,6 +70,7 @@ export function RelatedRoasts({
   runId: string;
   headingLevel?: "h2" | "h3";
 }) {
+  const memoryLabel = useMemoryProductState();
   const query = useQuery({
     queryKey: ["run", runId, "similar"],
     queryFn: () => getSimilarRuns(runId),
@@ -81,7 +109,7 @@ export function RelatedRoasts({
 
   return (
     <aside aria-labelledby="related-roasts-heading">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Sparkles className="size-4 text-cta" aria-hidden />
         <Heading
           id="related-roasts-heading"
@@ -89,6 +117,9 @@ export function RelatedRoasts({
         >
           Related reviews
         </Heading>
+        {memoryLabel ? (
+          <span className="font-sans text-xs text-ink-subtle">{memoryLabel}</span>
+        ) : null}
       </div>
       <ul className="mt-4 space-y-3">
         {query.data.runs.map((item) => (
