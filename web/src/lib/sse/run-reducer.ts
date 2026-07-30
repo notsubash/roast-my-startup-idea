@@ -102,9 +102,9 @@ function parseAppealPanel(raw: unknown): Record<JudgeId, Verdict> | null {
 }
 
 function parseResearchFindings(payload: Record<string, unknown>): ResearchFindings | null {
-  const query = payload.query;
+  const query = typeof payload.query === "string" ? payload.query : "";
   const rawFindings = payload.findings;
-  if (typeof query !== "string" || !Array.isArray(rawFindings)) return null;
+  if (!Array.isArray(rawFindings)) return null;
   const findings = rawFindings
     .map((item) => {
       if (!item || typeof item !== "object") return null;
@@ -119,8 +119,20 @@ function parseResearchFindings(payload: Record<string, unknown>): ResearchFindin
       return null;
     })
     .filter((f): f is NonNullable<typeof f> => f !== null);
-  if (findings.length === 0) return null;
-  return { query, findings };
+  const statusRaw = payload.status;
+  const status =
+    statusRaw === "ok" ||
+    statusRaw === "not_requested" ||
+    statusRaw === "policy_skipped" ||
+    statusRaw === "unavailable" ||
+    statusRaw === "no_findings"
+      ? statusRaw
+      : findings.length > 0
+        ? "ok"
+        : undefined;
+  const detail = typeof payload.detail === "string" ? payload.detail : null;
+  if (findings.length === 0 && !status) return null;
+  return { query, findings, status, detail };
 }
 
 function parseTargetJudges(raw: unknown): JudgeId[] {

@@ -176,7 +176,7 @@ test("appeal_completed restores appeal state from replay", () => {
         {
           judge: "vc",
           evidence_ask: "Three signed LOIs would change this verdict.",
-          outcome: "Evidence met",
+          outcome: "Judge changed",
           targeted: true,
           score_delta: 3,
         },
@@ -189,7 +189,7 @@ test("appeal_completed restores appeal state from replay", () => {
   assert.equal(state.appeal?.revisedSynthesis, "Revised synthesis after appeal.");
   assert.deepEqual(state.appeal?.targetJudges, ["vc"]);
   assert.equal(state.appeal?.evidenceOutcomes.length, 1);
-  assert.equal(state.appeal?.evidenceOutcomes[0]?.outcome, "Evidence met");
+  assert.equal(state.appeal?.evidenceOutcomes[0]?.outcome, "Judge changed");
 });
 
 test("appeal_completed without evidence_outcomes computes client fallback", () => {
@@ -211,7 +211,7 @@ test("appeal_completed without evidence_outcomes computes client fallback", () =
   ];
   const state = reduceEnvelopes(events);
   assert.equal(state.appeal?.evidenceOutcomes.length, 1);
-  assert.equal(state.appeal?.evidenceOutcomes[0]?.outcome, "Evidence met");
+  assert.equal(state.appeal?.evidenceOutcomes[0]?.outcome, "Judge changed");
   assert.equal(state.appeal?.evidenceOutcomes[0]?.targeted, true);
 });
 

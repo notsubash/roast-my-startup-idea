@@ -27,14 +27,11 @@ function VerdictHint({ item }: { item: SimilarRunItem }) {
   if (summary.pass > 0) parts.push(`${summary.pass} PASS`);
   if (summary.conditional > 0) parts.push(`${summary.conditional} COND`);
   if (summary.fail > 0) parts.push(`${summary.fail} FAIL`);
-  const avg =
-    summary.avg_score != null ? ` · ${summary.avg_score.toFixed(1)}/10` : "";
 
   return (
     <p className="font-mono text-xs text-ink-subtle">
       {date}
       {parts.length > 0 ? ` · ${parts.join(" · ")}` : ""}
-      {avg}
     </p>
   );
 }

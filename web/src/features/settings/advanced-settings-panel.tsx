@@ -144,7 +144,8 @@ export function AdvancedSettingsPanel() {
               aria-label="Debate rounds"
             />
             <p className="font-sans text-xs text-ink-muted">
-              How many back-and-forth debate rounds before the final synthesis (1–5).
+              How many back-and-forth debate rounds before the final synthesis (1–5). Default is
+              one dissent pass; raise only when you need more argument for evaluation.
             </p>
           </div>
         </div>
@@ -154,7 +155,9 @@ export function AdvancedSettingsPanel() {
             <Label htmlFor="settings-web-search">Web search</Label>
             <p className="font-sans text-xs text-ink-muted">
               Let judges pull live research snippets into the review (extra latency and cost when
-              using DeepSeek).
+              using DeepSeek). Requires TAVILY_API_KEY. When this is on, the run Context panel shows
+              if search was skipped by policy, unavailable, or returned no findings. Competitor
+              scan on Case uses a separate gate and can run without this toggle.
             </p>
           </div>
           <Switch
@@ -170,7 +173,9 @@ export function AdvancedSettingsPanel() {
             <Label htmlFor="settings-project-memory">Past project memory</Label>
             <p className="font-sans text-xs text-ink-muted">
               Let judges see short summaries of your earlier reviews when scoring this idea. Turn
-              off for a clean one-shot panel.
+              off for a clean one-shot panel. Retrieval uses semantic memory when
+              ENABLE_SEMANTIC_MEMORY=true on the API; otherwise it falls back to recent reviews by
+              time (recency). Check the server .env if you need semantic matching.
             </p>
           </div>
           <Switch

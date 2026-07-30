@@ -32,7 +32,9 @@ import {
 } from "@/lib/api/workspaces";
 import { WorkspaceActionBar } from "@/features/workspace/workspace-action-bar";
 import { useWorkspaceOverviewMutations } from "@/features/workspace/use-workspace-overview-mutations";
+import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { Card } from "@/ui/card";
 import { ErrorState } from "@/ui/error-state";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -124,6 +126,13 @@ export function CaseShell({
   const workingName =
     workspaceQuery.data?.current_version.worksheet.working_name ?? "workspace";
   const overviewMutations = useWorkspaceOverviewMutations(workspaceId, workingName);
+  const [coachNarrative, setCoachNarrative] = useState<string | null>(null);
+  const [weeklyDigest, setWeeklyDigest] = useState<{
+    summary: string;
+    highlights: string[];
+    open_questions: string[];
+    evidence_count: number;
+  } | null>(null);
   const mutations = useValidationMutations(workspaceId);
 
   const [interviewOpen, setInterviewOpen] = useState(
@@ -326,16 +335,68 @@ export function CaseShell({
         actions={
           <WorkspaceActionBar
             coachMutation={{
-              mutate: () => overviewMutations.coachMutation.mutate(),
+              mutate: () =>
+                overviewMutations.coachMutation.mutate(undefined, {
+                  onSuccess: (res) => setCoachNarrative(res.narrative),
+                }),
               isPending: overviewMutations.coachMutation.isPending,
             }}
             exportMarkdownMutation={overviewMutations.exportMarkdownMutation}
             exportBriefMutation={overviewMutations.exportBriefMutation}
-            weeklyMutation={hasEvidence ? overviewMutations.weeklyMutation : null}
+            weeklyMutation={
+              hasEvidence
+                ? {
+                    mutate: () =>
+                      overviewMutations.weeklyMutation.mutate(undefined, {
+                        onSuccess: (res) => setWeeklyDigest(res),
+                      }),
+                    isPending: overviewMutations.weeklyMutation.isPending,
+                  }
+                : null
+            }
           />
         }
       >
         <CaseNav workspaceId={workspaceId} />
+
+        {coachNarrative ? (
+          <section aria-labelledby="case-coach-heading" className="space-y-2">
+            <h2 id="case-coach-heading" className="font-sans text-section font-semibold text-ink">
+              AI coach
+            </h2>
+            <Card className="space-y-2 p-5 font-sans text-body text-ink">
+              <Badge variant="heat">Coach</Badge>
+              <p className="text-sm text-ink-muted">{coachNarrative}</p>
+            </Card>
+          </section>
+        ) : null}
+
+        {weeklyDigest ? (
+          <section aria-labelledby="case-weekly-heading" className="space-y-2">
+            <h2 id="case-weekly-heading" className="font-sans text-section font-semibold text-ink">
+              Weekly review
+            </h2>
+            <Card className="mt-1 space-y-3 p-5 font-sans text-body text-ink">
+              <p>{weeklyDigest.summary}</p>
+              {weeklyDigest.highlights.length > 0 ? (
+                <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
+                  {weeklyDigest.highlights.map((h, i) => (
+                    <li key={`${i}-${h.slice(0, 32)}`}>{h}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {weeklyDigest.open_questions.length > 0 ? (
+                <p className="text-sm text-ink-muted">
+                  <span className="font-medium text-ink">Open questions: </span>
+                  {weeklyDigest.open_questions.join(" · ")}
+                </p>
+              ) : null}
+              <p className="text-meta text-ink-subtle">
+                {weeklyDigest.evidence_count} evidence item(s) in the last 7 days
+              </p>
+            </Card>
+          </section>
+        ) : null}
 
         <ValidationActionBar
           workspaceId={workspaceId}

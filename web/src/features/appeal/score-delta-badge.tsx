@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 
+/** Phase 1: re-vote / appeal movement is argument change, not numeric progress. */
 export function ScoreDeltaBadge({
   delta,
   animate = false,
@@ -11,27 +12,22 @@ export function ScoreDeltaBadge({
     return (
       <span
         className="font-sans text-xs font-medium text-ink-muted"
-        aria-label="Score unchanged"
+        aria-label="Argument unchanged"
       >
         unchanged
       </span>
     );
   }
 
-  const positive = delta > 0;
-  const display = Number.isInteger(delta) ? String(delta) : delta.toFixed(1);
-  const ariaDelta = Number.isInteger(delta) ? Math.abs(delta) : Math.abs(delta).toFixed(1);
   return (
     <span
       className={cn(
-        "inline-flex items-center border border-rule-soft px-1.5 py-0.5 font-mono text-xs font-bold leading-none",
-        positive ? "bg-pass/15 text-ink" : "bg-fail/15 text-ink",
+        "inline-flex items-center border border-rule-soft bg-paper-2 px-1.5 py-0.5 font-sans text-xs font-semibold leading-none text-ink",
         animate && "animate-delta-pop",
       )}
-      aria-label={`Score ${positive ? "increased" : "decreased"} by ${ariaDelta}`}
+      aria-label="Argument changed"
     >
-      {positive ? "+" : ""}
-      {display}
+      changed
     </span>
   );
 }

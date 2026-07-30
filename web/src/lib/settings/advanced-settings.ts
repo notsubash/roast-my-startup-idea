@@ -12,7 +12,7 @@ export type AdvancedSettings = {
 
 export const DEFAULT_ADVANCED_SETTINGS: AdvancedSettings = {
   model_runtime: "deepseek",
-  max_debate_rounds: 3,
+  max_debate_rounds: 1,
   enable_web_search: false,
   enable_project_memory: true,
 };

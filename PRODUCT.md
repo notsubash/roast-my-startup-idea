@@ -16,7 +16,7 @@ Anti-jobs: model dashboards, vanity scores, social share, enterprise observabili
 
 ## Product Purpose
 
-Gavel is a founder workbench for stress-testing startup ideas. Capture a structured Idea Validation Worksheet, log assumptions and evidence on Case, and run a five-lens review only when a readiness gate says the pitch is specific enough. Verdicts become falsifiable next steps on Case, not a one-shot roast show.
+Gavel is a founder workbench for stress-testing startup ideas. Capture a structured Idea Validation Worksheet, log assumptions and evidence on Case, and run a five-lens review only when a readiness gate says the pitch is specific enough to critique. That is not the same as evidence-ready: speculative pitches can still run with clear risk. Verdicts become falsifiable next steps on Case (proof step and experiment first), not a one-shot roast show or vanity score dashboard.
 
 Success (90-day product outcome, confirmed 2026-07-28): a solo founder ships a tighter evidence → review → proof → revise loop and uses Gavel weekly on real ideas.
 
@@ -24,7 +24,7 @@ Success (90-day product outcome, confirmed 2026-07-28): a solo founder ships a t
 
 **Validate first. Five AI judges when you're ready. Zero sugarcoating.**
 
-Meaningfully different mechanism: five independent lenses (VC, engineer, PM, customer, competitor) score, debate, re-vote, and synthesize a GO / ITERATE / NO-GO with proof asks that seed Case. The AI job is **falsification advice that seeds Case**, not roast entertainment.
+Meaningfully different mechanism: five independent lenses (VC, engineer, PM, customer, competitor) debate and synthesize a GO / ITERATE / NO-GO with proof asks that seed Case. GO means no known blocker to the next bounded step; NO-GO requires a confirmed contradiction or infeasible constraint. The AI job is **falsification advice that seeds Case**, not roast entertainment or startup grading.
 
 Authoritative unfinished work lives on Case Validation. Run and Reviews route there; they do not host a second copy of the weekly experiment.
 
@@ -32,7 +32,7 @@ Authoritative unfinished work lives on Case Validation. Run and Reviews route th
 
 Core loop (authoritative: `docs/loop-contract.md`):
 
-Draft worksheet → Case (one next validation step) → log assumptions / evidence / experiments → pass readiness → Judges review → decision + fixes + proof asks → handoff into Case → run the experiment / log proof → revise worksheet → re-run → see deltas vs prior version.
+Draft worksheet → Case (one next validation step) → log assumptions / evidence / experiments → pass readiness → Judges review → decision + proof step + experiment → handoff into Case → run the experiment / log proof → revise worksheet → re-run → see concern changes vs prior version.
 
 Surfaces in scope for the UI/UX program: Landing, Ideas, Create, Case/Validation, Pitch/Worksheet, Reviews, Run, History, Settings, Dev gallery. Streamlit is reference-only and out of redesign scope.
 

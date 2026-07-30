@@ -82,7 +82,7 @@ const appealWithMovement = {
     {
       judge: "customer",
       evidenceAsk: "Show LOIs.",
-      outcome: "Evidence met",
+      outcome: "Judge changed",
       targeted: true,
       scoreDelta: 3,
     },
@@ -94,7 +94,7 @@ const evidenceImprovement = deriveLatestImprovementFromAppeal(appealWithMovement
 assert.ok(evidenceImprovement);
 assert.equal(evidenceImprovement.kind, "evidence");
 assert.equal(evidenceImprovement.scoreDelta, 3);
-assert.ok(evidenceImprovement.summary.includes("met"));
+assert.ok(evidenceImprovement.summary.includes("changed"));
 
 const flatAppeal = {
   ...appealWithMovement,
@@ -103,7 +103,7 @@ const flatAppeal = {
     {
       judge: "customer",
       evidenceAsk: "Show LOIs.",
-      outcome: "Evidence not met",
+      outcome: "Judge unchanged",
       targeted: true,
       scoreDelta: 0,
     },

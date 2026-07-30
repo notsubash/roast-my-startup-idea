@@ -27,6 +27,18 @@ class ResearchFinding:
 class ResearchContext:
     query: str
     findings: list[ResearchFinding]
+    # not_requested | policy_skipped | unavailable | no_findings | ok
+    status: str = "ok"
+    detail: str | None = None
+
+
+@dataclass(frozen=True)
+class ResearchOutcome:
+    """Result of attempting web research for a run (including explicit skips)."""
+
+    status: str
+    context: ResearchContext | None = None
+    detail: str | None = None
 
 
 @dataclass(frozen=True)
@@ -352,14 +364,21 @@ def build_research_context(
     )
     findings = _normalize_findings(raw_results)
     if not findings:
-        return None
-    return ResearchContext(query=query, findings=findings[:max_results])
+        return ResearchContext(
+            query=query,
+            findings=[],
+            status="no_findings",
+            detail="Search ran but returned no usable sources.",
+        )
+    return ResearchContext(query=query, findings=findings[:max_results], status="ok")
 
 
 def research_context_payload(context: ResearchContext) -> dict:
     """Frontend-safe research payload for SSE / REST."""
     return {
         "query": context.query,
+        "status": context.status,
+        "detail": context.detail,
         "findings": [
             {
                 "title": finding.title,

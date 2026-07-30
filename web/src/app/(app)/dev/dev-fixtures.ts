@@ -669,7 +669,7 @@ export const MOCK_APPEAL: AppealResult = {
     {
       judge: "customer",
       evidenceAsk: "Paid pilot LOI",
-      outcome: "Evidence met",
+      outcome: "Judge changed",
       targeted: true,
       scoreDelta: 2,
     },

@@ -51,6 +51,7 @@ export const RUN_PAGE_COPY = {
   reviewInProgress: "Review in progress",
   reviewFailed: "Review failed",
   judgeScores: "Judge scores",
+  advancedModelOutput: "Advanced model output",
   topProblems: "Top problems",
   highestPriority: "Highest priority",
   recommendedExperiment: "Recommended experiment",
@@ -86,14 +87,14 @@ export const RUN_PAGE_COPY = {
   judgeReadReasoning: "Read full reasoning",
   debateConsequence: "What the debate changed",
   debateConsequenceLead:
-    "The sharpest split, score shifts after argument, and what still blocks a clear go.",
+    "The sharpest split, whether arguments changed a lens, and what still blocks a clear next step.",
   debateSharpestSplit: "Sharpest split",
-  debateAverageChange: "Average score change",
+  debateAverageChange: "Argument change",
   debateMostCommonShift: "Most common shift",
-  debateSeeScoreChanges: "See score changes →",
+  debateSeeScoreChanges: "See argument changes →",
   debateDisagreement: "Point of disagreement",
   debateWhatMoved: "What moved",
-  debateNoMovement: "No judge changed their score after hearing the full debate.",
+  debateNoMovement: "No judge changed their argument after hearing the full debate.",
   debateUnresolvedRisk: "Unresolved risk",
   judgeBeforeDebate: "Before debate",
   judgeFullRead: "Full read",
@@ -154,7 +155,7 @@ export const HISTORY_COPY = {
   eyebrow: "Gavel",
   title: "Ideas you've put on trial",
   description:
-    "Each row is one idea in Gavel — versions, score, movement, and your open next action.",
+    "Each row is one idea in Gavel — versions and your open next action.",
   emptyTitle: "No reviews yet",
   emptyDescription:
     "Start your first idea in Gavel — it shows up here when a review finishes.",
@@ -180,7 +181,7 @@ export const VERSION_COPY = {
   evidenceAdded: "Evidence noted",
   noPriorVersion:
     "No prior version to compare yet. Revise your pitch after you update it to see what changed.",
-  confidenceTitle: "Confidence by dimension",
+  confidenceTitle: "Panel agreement by dimension",
   confidenceWhy: "See why",
   confidenceNextAction: "Raise weakest dimension",
 } as const;
@@ -212,10 +213,10 @@ export const EVIDENCE_COPY = {
   submitFailedDetail: "Could not submit evidence.",
   resultTitle: "Evidence result",
   resultLead:
-    "Updated verdicts after your evidence. Outcome badges show whether each judge's ask was met.",
+    "Updated verdicts after your evidence. Outcome badges show whether each judge changed or stayed unchanged.",
   progressTitle: "Progress update",
   panelScore: "Panel score",
-  confidence: "Overall confidence",
+  confidence: "Panel agreement",
   confidenceDimensions: "Confidence by dimension",
   confidenceUnchanged: "Dimension confidence unchanged after this evidence.",
   yourEvidence: "Your evidence:",

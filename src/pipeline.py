@@ -67,7 +67,7 @@ def _pipeline_run_config(
 def stream_pipeline(
     model,
     startup_idea: str,
-    max_debate_rounds: int = 3,
+    max_debate_rounds: int = 1,
     user_id: str | None = None,
     idea_store: IdeaStore | None = None,
     memory_limit: int = 3,
@@ -173,7 +173,7 @@ def stream_pipeline(
 def run_pipeline(
     model,
     startup_idea: str,
-    max_debate_rounds: int = 3,
+    max_debate_rounds: int = 1,
     user_id: str | None = None,
     idea_store: IdeaStore | None = None,
     memory_limit: int = 3,
@@ -221,7 +221,7 @@ def run_pipeline(
 def run_deepagent_pipeline(
     model,
     startup_idea: str,
-    max_debate_rounds: int = 3,
+    max_debate_rounds: int = 1,
     research_context: str | None = None,
     web_search_enabled: bool = False,
 ) -> tuple[RoastPanel, dict]:

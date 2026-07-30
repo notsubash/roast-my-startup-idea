@@ -3,7 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp } from "lucide-react";
 
-import { ScoreDeltaBadge } from "@/features/appeal/score-delta-badge";
 import { getRunPanel, runPanelQueryKey } from "@/lib/api/runs";
 import {
   deriveLatestImprovementFromVersionDiff,
@@ -13,7 +12,6 @@ import { computeVersionDiff } from "@/lib/lineage/version-diff";
 import { parseVerdict } from "@/lib/lineage/lineage";
 import type { Verdict } from "@/lib/sse/types";
 import { cn } from "@/lib/utils";
-import { AnimatedScore } from "@/ui/animated-score";
 
 import { RUN_PAGE_COPY } from "./run-page-copy";
 
@@ -24,9 +22,6 @@ export function LatestImprovementCard({
   improvement: LatestImprovement;
   className?: string;
 }) {
-  const showScore =
-    improvement.scoreBefore != null && improvement.scoreAfter != null;
-
   return (
     <section
       className={cn(
@@ -44,27 +39,7 @@ export function LatestImprovementCard({
           >
             {RUN_PAGE_COPY.latestImprovement}
           </h2>
-          {showScore && (
-            <p className="mt-2 flex flex-wrap items-center gap-2 font-sans text-sm text-ink">
-              <AnimatedScore
-                value={improvement.scoreBefore}
-                className="font-mono font-semibold"
-              />
-              <span className="text-ink-subtle" aria-hidden>
-                →
-              </span>
-              <AnimatedScore
-                value={improvement.scoreAfter}
-                animateFrom={improvement.scoreBefore}
-                className="font-mono font-semibold"
-              />
-              <span className="font-sans text-xs text-ink-muted">panel score</span>
-              {improvement.scoreDelta != null && improvement.scoreDelta !== 0 && (
-                <ScoreDeltaBadge delta={improvement.scoreDelta} animate />
-              )}
-            </p>
-          )}
-          <p className="mt-1.5 font-sans text-sm leading-relaxed text-ink-muted">
+          <p className="mt-1.5 font-sans text-sm leading-relaxed text-ink">
             {improvement.summary}
           </p>
         </div>

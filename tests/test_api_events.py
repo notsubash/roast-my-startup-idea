@@ -62,7 +62,7 @@ class ApiSchemaTest(unittest.TestCase):
         request = CreateRunRequest.model_validate({"workspace_id": "ws-test-1"})
         self.assertEqual(request.model_runtime, "deepseek")
         self.assertEqual(request.execution_flow, "deterministic")
-        self.assertEqual(request.max_debate_rounds, 3)
+        self.assertEqual(request.max_debate_rounds, 1)
         self.assertFalse(request.enable_web_search)
 
     def test_create_run_request_requires_workspace_id(self):

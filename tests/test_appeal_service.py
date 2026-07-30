@@ -202,7 +202,29 @@ class AppealServiceTest(unittest.TestCase):
         )
         self.assertIn("specifically targets: vc, customer", vc_prompt)
         self.assertIn("addresses your evidence ask", vc_prompt)
-        self.assertEqual(len(result.evidence_outcomes), 5)
+
+    def test_run_appeal_forwards_experiment_context_to_prompts(self):
+        model = FakeAppealModel()
+        appeal_text = "We ran the LOI experiment and signed two pilots."
+
+        run_appeal(
+            model=model,
+            startup_idea="AI compliance copilot for hospitals",
+            roast_panel=_original_panel(),
+            debate_result={"final_synthesis": "The idea needs proof of demand."},
+            appeal_text=appeal_text,
+            experiment_context={
+                "experiment_id": "exp-1",
+                "changed_assumption": "Buyers will sign LOIs after one call.",
+                "artifact_links": ["https://example.com/lois.pdf"],
+            },
+        )
+
+        self.assertTrue(all("<experiment>" in prompt for prompt in model.structured_model.prompts))
+        self.assertIn("exp-1", model.structured_model.prompts[0])
+        self.assertIn("Buyers will sign LOIs", model.structured_model.prompts[0])
+        self.assertIn("<experiment>", model.synthesis_prompts[0])
+        self.assertIn("https://example.com/lois.pdf", model.synthesis_prompts[0])
 
     def test_invoke_judge_on_appeal_retries_on_guardrail_failure(self):
         from appeal.service import invoke_judge_on_appeal

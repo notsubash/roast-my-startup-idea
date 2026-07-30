@@ -248,11 +248,11 @@ export function appealEvidenceOutcome(
   original: Verdict,
   revised: Verdict,
 ): string {
+  // ponytail: Phase 1 — score movement ≠ evidence met; Phase 3 adds proof matching.
   const delta = revised.score - original.score;
-  if (delta > 0) return "Evidence met";
-  if (delta < 0) return "Not met";
+  if (delta !== 0) return "Judge changed";
   if (original.verdict === "PASS") return "Already passing";
-  return "Not met";
+  return "Judge unchanged";
 }
 
 export interface AppealJudgeOutcome {
@@ -342,17 +342,17 @@ export function deriveTargetJudgesForEvidence(
 
 export function summarizeEvidenceOutcomes(outcomes: AppealJudgeOutcome[]): string {
   const targeted = outcomes.filter((item) => item.targeted);
-  const met = targeted.filter((item) => item.outcome === "Evidence met");
-  const positive = outcomes.filter((item) => item.scoreDelta > 0);
+  const changed = targeted.filter((item) => item.outcome === "Judge changed");
+  const anyChanged = outcomes.filter((item) => item.outcome === "Judge changed");
 
-  if (met.length > 0) {
-    return `${met.length} targeted judge${met.length === 1 ? "" : "s"} marked evidence as met.`;
+  if (changed.length > 0) {
+    return `${changed.length} targeted judge${changed.length === 1 ? "" : "s"} changed after your evidence.`;
   }
-  if (positive.length > 0) {
-    return `${positive.length} judge${positive.length === 1 ? "" : "s"} raised scores after your evidence.`;
+  if (anyChanged.length > 0) {
+    return `${anyChanged.length} judge${anyChanged.length === 1 ? "" : "s"} changed after your evidence.`;
   }
   if (targeted.length > 0 && targeted.every((item) => item.scoreDelta === 0)) {
-    return "Targeted judges unchanged — your evidence did not move their scores yet.";
+    return "Targeted judges unchanged after your evidence.";
   }
   return "Panel re-evaluated your idea with the new evidence.";
 }

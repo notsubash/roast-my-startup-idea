@@ -168,20 +168,17 @@ def normalize_target_judges(judges: list[str] | None) -> tuple[str, ...]:
 
 
 def appeal_evidence_outcome(original: Verdict, revised: Verdict) -> str:
-    """Whether the original evidence ask was satisfied by the appeal."""
+    """Neutral judge movement label — score rise is not proof the ask was met."""
 
     delta = revised.score - original.score
 
-    if delta > 0:
-        return "Evidence met"
-
-    if delta < 0:
-        return "Not met"
+    if delta != 0:
+        return "Judge changed"
 
     if original.verdict == VerdictLabel.PASS:
         return "Already passing"
 
-    return "Not met"
+    return "Judge unchanged"
 
 
 @dataclass(frozen=True)

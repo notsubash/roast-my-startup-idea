@@ -72,10 +72,9 @@ export function hasAppealMovement(appeal: AppealResult): boolean {
   if (progress.scoreDelta != null && progress.scoreDelta !== 0) return true;
 
   const outcomes = appeal.evidenceOutcomes ?? [];
-  if (outcomes.some((item) => item.targeted && item.outcome === "Evidence met")) {
-    return true;
-  }
-  return outcomes.some((item) => item.scoreDelta > 0);
+  return outcomes.some(
+    (item) => item.outcome === "Judge changed" || item.scoreDelta !== 0,
+  );
 }
 
 export function deriveLatestImprovementFromAppeal(

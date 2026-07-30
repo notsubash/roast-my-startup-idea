@@ -78,11 +78,16 @@ test.describe.serial(
 
       const decision = page.getByRole("region", { name: "Review decision" });
       await expect(decision.getByRole("heading", { name: "Iterate" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Biggest blocker" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Next proof step" })).toBeVisible();
+      await expect(
+        page.getByRole("group", { name: "Advanced model output" }).or(
+          page.locator("details").filter({ hasText: "Advanced model output" }),
+        ),
+      ).toBeVisible();
       await expect(
         page.getByRole("list", { name: "Judge scores" }).getByRole("listitem"),
       ).toHaveCount(5);
-      await expect(page.getByRole("region", { name: "Biggest blocker" })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Next proof step" })).toBeVisible();
       await expect(page.getByRole("region", { name: "Debate timeline" })).toBeVisible();
       await expect(page.locator('footer[aria-label="Run metrics"]')).toContainText(
         /0 tokens|Review/i,
@@ -99,6 +104,12 @@ test.describe.serial(
       const proofBox = await page
         .getByRole("region", { name: "Next proof step" })
         .boundingBox();
+      const scoresDetails = page.locator("details").filter({ hasText: "Advanced model output" });
+      const scoresSummary = scoresDetails.locator(":scope > summary");
+      if ((await scoresSummary.count()) > 0) {
+        const isOpen = await scoresDetails.evaluate((el) => (el as HTMLDetailsElement).open);
+        if (!isOpen) await scoresSummary.click();
+      }
       const scoresBox = await page
         .getByRole("list", { name: "Judge scores" })
         .boundingBox();
@@ -108,13 +119,19 @@ test.describe.serial(
       expect(
         decisionBox && blockerBox && proofBox && scoresBox && timelineBox,
       ).toBeTruthy();
-      expect(decisionBox!.y).toBeLessThan(scoresBox!.y);
-      expect(scoresBox!.y).toBeLessThan(blockerBox!.y);
+      expect(decisionBox!.y).toBeLessThan(blockerBox!.y);
       expect(blockerBox!.y).toBeLessThanOrEqual(proofBox!.y + 1);
+      expect(proofBox!.y).toBeLessThan(scoresBox!.y);
       expect(proofBox!.y).toBeLessThan(timelineBox!.y);
     });
 
-    test("shows post-roast handoff on the judges page", async ({ page }) => {
+    test("shows post-roast handoff on the completed run and judges page", async ({ page }) => {
+      await page.goto(`/run/${completedRunId}`);
+      await waitForRunTerminalState(page, "completed");
+      await expect(
+        page.getByRole("heading", { name: "Recommended for Case" }),
+      ).toBeVisible({ timeout: 30_000 });
+
       await page.goto(`/workspaces/${workspaceId}/judges`);
       await expect(
         page.getByRole("heading", { name: "Recommended for Case" }),

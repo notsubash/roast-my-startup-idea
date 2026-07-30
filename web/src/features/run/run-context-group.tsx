@@ -28,7 +28,7 @@ export function RunContextBody({
   metrics: RunMetrics | null;
   status: RunStatus;
 }) {
-  const hasSources = Boolean(researchFindings?.findings.length);
+  const hasSources = Boolean(researchFindings);
 
   return (
     <div className="space-y-10">

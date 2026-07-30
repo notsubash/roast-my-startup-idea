@@ -2,7 +2,7 @@
 
 > **Validate first. Five AI judges when you're ready. Zero sugarcoating.**
 
-A founder workbench for stress-testing startup ideas. Capture a structured **Idea Validation Worksheet**, log assumptions and evidence, and run the roast panel only when a readiness gate says the pitch is specific enough. Five judges — VC, engineer, product manager, customer, and competitor — score independently, debate across multiple rounds, re-vote on the transcript, and a moderator delivers a structured GO / ITERATE / NO-GO call with actionable fixes. Verdicts flow back into validation as concrete next steps. Disagree? **Appeal with evidence** and make them reconsider.
+A founder workbench for stress-testing startup ideas. Capture a structured **Idea Validation Worksheet**, log assumptions and evidence, and run the roast panel only when a readiness gate says the pitch is **specific enough to critique** (not the same as evidence-ready). Five judges — VC, engineer, product manager, customer, and competitor — debate, then a moderator delivers a structured GO / ITERATE / NO-GO call with a **proof step and recommended experiment first**. Numeric scores stay in the API for evaluation and sit behind Advanced model output in the web UI. Verdicts hand off into Case as concrete next steps. Disagree? **Appeal with evidence** and make them reconsider.
 
 ![Gavel](images/Gavel.webp)
 
@@ -13,13 +13,13 @@ A founder workbench for stress-testing startup ideas. Capture a structured **Ide
 | **Validation** | Assumptions, evidence log, experiments, interviews, confidence score, and staged checklist |
 | **Readiness gate** | Deterministic pre-judge checks; optional override with an AI readiness briefing |
 | **Roast panel** | Five parallel verdicts: score, pass/fail, roast, key concern, recommended fix, evidence ask |
-| **Debate** | Multi-round LangGraph argument with token streaming and every judge on the record |
-| **Re-vote** | Post-debate re-score: judges revise verdicts after the full transcript (scores can move) |
-| **Synthesis** | Structured GO / ITERATE / NO-GO recommendation with strengths, risks, and biggest disagreement |
-| **Post-roast handoff** | Verdicts become validation tasks: assumptions, evidence targets, and experiment ideas |
-| **Appeal** | Per-judge evidence coaching, optional judge targeting, revised scores and synthesis |
-| **Iteration** | Worksheet versions plus linked judge runs; score and concern deltas vs prior versions |
-| **Memory** | Past ideas inform future roasts (compact summaries; optional semantic retrieval) |
+| **Debate** | Default one dissent pass (configurable 1–5) with token streaming and every judge on the record |
+| **Re-vote** | Post-debate re-score: judges revise after the transcript; UI shows argument changed/unchanged, not score theater |
+| **Synthesis** | Structured GO / ITERATE / NO-GO with highest priority, proof asks, and recommended experiment first |
+| **Post-roast handoff** | Full handoff selector on completed Run and Reviews: assumptions, evidence targets, experiments |
+| **Appeal** | Per-judge evidence coaching with experiment context; outcomes are judge changed/unchanged until proof matching lands |
+| **Iteration** | Worksheet versions plus linked judge runs; concern diffs vs prior versions (scores demoted) |
+| **Memory** | Past ideas inform future reviews (recency by default; optional semantic when ENABLE_SEMANTIC_MEMORY=true) |
 | **Web app** | Next.js workbench: workspace overview, validation board, judges launch, live SSE run view |
 | **Web research** | Optional Tavily lookup with cited sources in the run view (API + Streamlit) |
 | **Run metrics** | Per-phase latency (roast, debate, re-vote), token usage, and estimated cost (advanced view) |
@@ -41,7 +41,7 @@ cp .env.example .env            # optional: DeepSeek, Tavily, LangSmith, semanti
 
 ### Web app (Next.js)
 
-The `web/` frontend is the founder workbench. Start at `/workspaces/new` with the worksheet wizard (guided fields or paste notes for AI draft), then work through **Overview → Validation → Worksheet → Judges**. Log evidence and experiments, pass the readiness gate, launch a roast, watch judges debate and re-vote in real time, read structured synthesis, appeal with per-judge evidence coaching, and pull post-roast handoff items back into validation. Browse workspaces at `/workspaces` and run history at `/history`.
+The `web/` frontend is the founder workbench. Start at `/workspaces/new` with the worksheet wizard (guided fields or paste notes for AI draft), then work through **Overview → Validation → Worksheet → Judges**. Log evidence and experiments, pass the readiness gate, launch a review, watch judges debate, read the decision with proof step first, hand off into Case, and optionally appeal with experiment context. Browse workspaces at `/workspaces`.
 
 **Requirements:** Node.js 20+ · API on port 8000
 
@@ -225,7 +225,7 @@ Idea Validation Worksheet (workspace)
 - **Untrusted user input:** startup idea, memory, research, and appeal text are wrapped in tagged blocks with delimiter escaping (`src/idea_context.py`); prompts treat that content as data, not instructions.
 - **Compact memory:** SQLite stores full records, but prompts receive only short summaries (scores, concerns, synthesis). Full transcripts are never injected into judge prompts; local models drift under long context. Optional semantic retrieval (`sqlite-vector`) surfaces similar past ideas instead of only the most recent.
 - **Appeal as a third phase:** re-evaluates judges against founder evidence (post-revote baseline when re-vote ran). Does not rerun the multi-round debate. Coaching surfaces what evidence each judge needs before the founder writes.
-- **Debate that moves scores:** re-vote closes the loop so argument can change measurable outcomes, not just prose.
+- **Proof before grades:** completed reviews lead with highest priority, proof bar, and recommended experiment; scores sit under Advanced model output.
 
 ## Configuration
 
@@ -302,7 +302,7 @@ Filter by tags such as `phase:roast`, `phase:debate`, `phase:revote`, `phase:app
 5. Edit the pitch in **Worksheet**; each save creates a new version with a diff summary.
 6. When readiness passes, open **Judges**, review the readiness briefing, and launch a roast. Advanced settings (model runtime, debate rounds, web research) live under **Settings**.
 7. Watch the live run at `/run/{runId}`: roast panel, debate transcript, re-vote score changes, structured synthesis, and sources when research ran.
-8. After completion, review per-judge **recommended fixes**, pull **post-roast handoff** items into validation, use **Appeal** with the evidence checklist (optionally target specific judges), browse **Related roasts**, or revisit from **History** (`/history`, grouped by workspace/lineage).
+8. After completion, take the **next proof step**, pull **handoff** items into Case from the Run page, use **Appeal** with experiment context when you have results, or revise the pitch and re-run.
 9. Revise the worksheet and re-run judges to iterate; version comparison shows what moved.
 
 ### Streamlit

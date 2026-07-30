@@ -109,6 +109,8 @@ export interface ResearchFinding {
 export interface ResearchFindings {
   query: string;
   findings: ResearchFinding[];
+  status?: "ok" | "not_requested" | "policy_skipped" | "unavailable" | "no_findings";
+  detail?: string | null;
 }
 
 export interface RunState {

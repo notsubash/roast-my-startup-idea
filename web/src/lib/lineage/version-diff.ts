@@ -1,5 +1,4 @@
 import { panelAverageScore } from "../appeal/coaching.ts";
-import { concernAddressedStatus } from "./lineage.ts";
 import { JUDGE_ORDER } from "../sse/types.ts";
 import type { JudgeId, Verdict } from "../sse/types.ts";
 
@@ -30,33 +29,28 @@ function normalizeText(text: string): string {
 }
 
 function summarizeVersionDiff(
-  scoreDelta: number,
+  _scoreDelta: number,
   removed: VersionDiffItem[],
   added: VersionDiffItem[],
   changed: VersionDiffChange[],
 ): string {
-  if (scoreDelta > 0.3) {
-    if (removed.length > 0) {
-      return `${removed.length} prior concern${removed.length === 1 ? "" : "s"} addressed — panel score rose.`;
-    }
-    return `Panel score improved by ${scoreDelta.toFixed(1)}.`;
-  }
-  if (scoreDelta < -0.3) {
-    if (added.length > 0) {
-      return `${added.length} new concern${added.length === 1 ? "" : "s"} surfaced.`;
-    }
-    return `Panel score dropped by ${Math.abs(scoreDelta).toFixed(1)}.`;
-  }
+  // ponytail: Phase 1 — concern language only; never claim "resolved" (needs Phase 3 links).
+  const parts: string[] = [];
   if (changed.length > 0) {
-    return `${changed.length} concern${changed.length === 1 ? "" : "s"} shifted focus without a net score change.`;
-  }
-  if (removed.length > 0) {
-    return `${removed.length} concern${removed.length === 1 ? "" : "s"} cleared — scores held steady.`;
+    parts.push(
+      `${changed.length} concern${changed.length === 1 ? "" : "s"} changed`,
+    );
   }
   if (added.length > 0) {
-    return `${added.length} new note${added.length === 1 ? "" : "s"} added — scores held steady.`;
+    parts.push(`${added.length} new concern${added.length === 1 ? "" : "s"}`);
   }
-  return "No material score movement between versions.";
+  if (removed.length > 0) {
+    parts.push(
+      `${removed.length} prior concern${removed.length === 1 ? "" : "s"} no longer named`,
+    );
+  }
+  if (parts.length > 0) return `${parts.join("; ")}.`;
+  return "Concerns look unchanged between versions (relationship unknown if wording drifted).";
 }
 
 export function computeVersionDiff(prior: Verdict[], current: Verdict[]): VersionDiff | null {
@@ -78,7 +72,6 @@ export function computeVersionDiff(prior: Verdict[], current: Verdict[]): Versio
 
     const priorConcern = priorVerdict.key_concern.trim();
     const currentConcern = currentVerdict.key_concern.trim();
-    const status = concernAddressedStatus(priorVerdict, currentVerdict);
     const sameConcern =
       priorConcern &&
       currentConcern &&
@@ -89,14 +82,7 @@ export function computeVersionDiff(prior: Verdict[], current: Verdict[]): Versio
     } else if (!priorConcern && currentConcern) {
       added.push({ judge: judgeId, text: currentConcern });
     } else if (priorConcern && currentConcern && !sameConcern) {
-      if (status === "Likely addressed" && currentVerdict.score > priorVerdict.score) {
-        removed.push({ judge: judgeId, text: priorConcern });
-        if (currentConcern) {
-          added.push({ judge: judgeId, text: currentConcern });
-        }
-      } else {
-        changed.push({ judge: judgeId, before: priorConcern, after: currentConcern });
-      }
+      changed.push({ judge: judgeId, before: priorConcern, after: currentConcern });
     }
 
     const priorEvidence = (priorVerdict.evidence_to_change_verdict ?? "").trim();

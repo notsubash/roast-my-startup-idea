@@ -17,9 +17,12 @@ function scoreDelta(original: number, revised: number): number {
 }
 
 function outcomeVariant(outcome: string): "pass" | "fail" | "conditional" | "default" {
-  if (outcome === "Evidence met") return "pass";
+  if (outcome === "Judge changed") return "conditional";
   if (outcome === "Already passing") return "default";
-  return "fail";
+  if (outcome === "Judge unchanged") return "default";
+  // Legacy labels from older runs
+  if (outcome === "Evidence met") return "conditional";
+  return "default";
 }
 
 export function AppealResultView({
