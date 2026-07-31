@@ -46,6 +46,8 @@ export type Experiment = {
   status: "planned" | "active" | "completed";
   worksheet_version_id: string | null;
   ai_provenance?: AiProvenance | null;
+  created_at?: string | null;
+  completed_at?: string | null;
 };
 
 export type Evidence = {
@@ -61,6 +63,7 @@ export type Evidence = {
   experiment_id: string | null;
   worksheet_version_id: string | null;
   ai_provenance?: AiProvenance | null;
+  created_at?: string | null;
 };
 
 export type WorksheetFieldChange = {
@@ -193,8 +196,57 @@ export type ReviewEligibility = {
   meaningful_new_evidence: boolean;
   completed_experiment: boolean;
   worksheet_version_changed: boolean;
+  weekly_due: boolean;
   eligible: boolean;
   reasons: string[];
+  reason_labels: string[];
+  suggested_assist: "weekly_review" | "validation_coach" | null;
+  fingerprint: string;
+};
+
+export type FounderAccess = "customers" | "experts" | "both" | "neither";
+export type RiskTolerance = "low" | "medium" | "high";
+
+export type FounderConstraints = {
+  hours_per_week: number | null;
+  budget_dollars: number | null;
+  access: FounderAccess | null;
+  risk_tolerance: RiskTolerance | null;
+  business_model: string | null;
+  weekly_cadence: boolean;
+  cross_idea_memory: boolean;
+  excluded_memory_ids: string[];
+};
+
+export type MemoryCitation = {
+  kind:
+    | "evidence"
+    | "experiment"
+    | "belief"
+    | "assist_event"
+    | "assumption"
+    | "cross_idea";
+  id: string;
+  label: string;
+  influence: string;
+};
+
+export type MemoryInfluence = {
+  summary: string;
+  citations: MemoryCitation[];
+  excluded_ids: string[];
+};
+
+export type StageSnapshot = {
+  focus_stage: ValidationStage | null;
+  active_experiment_title: string | null;
+  untested_assumption_count: number;
+  evidence_gap_count: number;
+  recent_accepted: string[];
+  recent_rejected: string[];
+  unresolved_proof_bars: string[];
+  prompt_block: string;
+  memory: MemoryInfluence;
 };
 
 export type AssistActionProposal = {
@@ -475,6 +527,38 @@ export async function getReviewEligibility(
   );
 }
 
+export async function getFounderConstraints(
+  workspaceId: string,
+): Promise<FounderConstraints> {
+  return apiClient<FounderConstraints>(
+    `/api/workspaces/${workspaceId}/founder-constraints`,
+  );
+}
+
+export async function putFounderConstraints(
+  workspaceId: string,
+  body: FounderConstraints,
+): Promise<FounderConstraints> {
+  return apiClient<FounderConstraints>(
+    `/api/workspaces/${workspaceId}/founder-constraints`,
+    { method: "PUT", body: JSON.stringify(body) },
+  );
+}
+
+export async function excludeMemoryCitation(
+  workspaceId: string,
+  memoryId: string,
+  exclude = true,
+): Promise<FounderConstraints> {
+  return apiClient<FounderConstraints>(
+    `/api/workspaces/${workspaceId}/memory/exclude`,
+    {
+      method: "POST",
+      body: JSON.stringify({ memory_id: memoryId, exclude }),
+    },
+  );
+}
+
 export async function deleteEvidence(
   workspaceId: string,
   evidenceId: string,
@@ -579,6 +663,8 @@ export type ValidationCoachResponse = {
   suggested_actions: string[];
   focus_stage: ValidationStage | null;
   action_proposals: AssistActionProposal[];
+  memory_influence?: MemoryInfluence | null;
+  stage?: StageSnapshot | null;
 };
 
 export async function validationCoach(
@@ -737,6 +823,9 @@ export type WeeklyReviewResponse = {
   period_days: number;
   evidence_count: number;
   action_proposals: AssistActionProposal[];
+  memory_influence?: MemoryInfluence | null;
+  stage?: StageSnapshot | null;
+  state_changes?: string[];
 };
 
 export type CompetitorIntelItem = {

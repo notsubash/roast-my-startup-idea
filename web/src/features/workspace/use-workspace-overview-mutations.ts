@@ -31,7 +31,12 @@ export function useWorkspaceOverviewMutations(
 
   const weeklyMutation = useMutation({
     mutationFn: () => weeklyReview(workspaceId),
-    onSuccess: () => toast.success("Weekly review ready"),
+    onSuccess: () => {
+      toast.success("Weekly review ready");
+      void queryClient.invalidateQueries({
+        queryKey: ["review-eligibility", workspaceId],
+      });
+    },
     onError: (err) => {
       toast.error(err instanceof ApiError ? parseApiDetail(err.body) : "Weekly review unavailable");
     },

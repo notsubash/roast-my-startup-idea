@@ -53,9 +53,11 @@ from validation.schemas import (
     DraftFromNotesRequest,
     DraftFromNotesResponse,
     Evidence,
+    ExcludeMemoryRequest,
     Experiment,
     ExtractAssumptionsResponse,
     FalsificationPlanResponse,
+    FounderConstraints,
     InterviewNote,
     MapEvidenceRequest,
     MapEvidenceResponse,
@@ -85,6 +87,7 @@ from validation.schemas import (
     WorkspaceDetailResponse,
     WorkspaceListResponse,
 )
+from validation.stage_context import build_stage_snapshot, cross_idea_insight_lines
 from validation.versioning import build_change_summary, compute_worksheet_diff
 
 logger = logging.getLogger(__name__)
@@ -102,6 +105,39 @@ def _require_version(store: WorkspaceStore, workspace_id: str) -> WorksheetVersi
     if version is None:
         raise HTTPException(status_code=404, detail="worksheet version not found")
     return version
+
+
+def _load_cross_idea_lines(constraints: FounderConstraints) -> list[str]:
+    if not constraints.cross_idea_memory:
+        return []
+    try:
+        from memory.factory import build_idea_store
+        from memory.identity import LOCAL_USER
+
+        records = build_idea_store().list_recent(LOCAL_USER, limit=3)
+        return cross_idea_insight_lines(records)
+    except Exception:
+        logger.exception("cross-idea memory load failed; continuing workspace-only")
+        return []
+
+
+def _assist_stage(
+    store: WorkspaceStore,
+    workspace_id: str,
+    *,
+    focus_stage=None,
+):
+    constraints = store.get_founder_constraints(workspace_id)
+    return build_stage_snapshot(
+        assumptions=store.list_assumptions(workspace_id),
+        evidence=store.list_evidence(workspace_id),
+        experiments=store.list_experiments(workspace_id),
+        belief_updates=store.list_belief_updates(workspace_id),
+        assist_events=store.list_assist_events(workspace_id),
+        focus_stage=focus_stage,
+        constraints=constraints,
+        cross_idea_lines=_load_cross_idea_lines(constraints),
+    ), constraints
 
 
 def _detail(store: WorkspaceStore, workspace_id: str) -> WorkspaceDetailResponse:
@@ -567,12 +603,53 @@ def get_review_eligibility(
     _require_workspace(store, workspace_id)
     version = store.get_current_version(workspace_id)
     baseline = store.get_last_run_version_id(workspace_id)
+    constraints = store.get_founder_constraints(workspace_id)
     return evaluate_review_eligibility(
         evidence=store.list_evidence(workspace_id),
         experiments=store.list_experiments(workspace_id),
         current_version=version,
         baseline_version_id=baseline,
+        weekly_cadence=constraints.weekly_cadence,
+        last_weekly_review_at=store.get_last_weekly_review_at(workspace_id),
     )
+
+
+@router.get("/{workspace_id}/founder-constraints", response_model=FounderConstraints)
+def get_founder_constraints(
+    workspace_id: str,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> FounderConstraints:
+    _require_workspace(store, workspace_id)
+    return store.get_founder_constraints(workspace_id)
+
+
+@router.put("/{workspace_id}/founder-constraints", response_model=FounderConstraints)
+def put_founder_constraints(
+    workspace_id: str,
+    body: FounderConstraints,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> FounderConstraints:
+    _require_workspace(store, workspace_id)
+    return store.set_founder_constraints(workspace_id, body)
+
+
+@router.post("/{workspace_id}/memory/exclude", response_model=FounderConstraints)
+def exclude_memory_citation(
+    workspace_id: str,
+    body: ExcludeMemoryRequest,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> FounderConstraints:
+    """Quarantine or restore a memory id — never mutates belief/evidence rows."""
+    _require_workspace(store, workspace_id)
+    current = store.get_founder_constraints(workspace_id)
+    excluded = list(current.excluded_memory_ids)
+    if body.exclude:
+        if body.memory_id not in excluded:
+            excluded.append(body.memory_id)
+    else:
+        excluded = [mid for mid in excluded if mid != body.memory_id]
+    updated = current.model_copy(update={"excluded_memory_ids": excluded})
+    return store.set_founder_constraints(workspace_id, updated)
 
 
 @router.patch("/{workspace_id}/evidence/{evidence_id}", response_model=Evidence)
@@ -786,6 +863,7 @@ def assist_suggest_experiment(
             assumptions,
             focus_assumption=focus,
             checklist_stage=body.checklist_stage,
+            constraints=store.get_founder_constraints(workspace_id),
         )
     except Exception as exc:
         logger.exception("suggest-experiment failed")
@@ -808,6 +886,7 @@ def assist_falsification_plan(
             version.worksheet,
             assumptions,
             checklist_stage=body.checklist_stage,
+            constraints=store.get_founder_constraints(workspace_id),
         )
     except Exception as exc:
         logger.exception("falsification-plan failed")
@@ -880,12 +959,18 @@ def assist_validation_coach(
     if overview is None:
         raise HTTPException(status_code=404, detail="workspace not found")
     version = _require_version(store, workspace_id)
+    stage, _ = _assist_stage(
+        store,
+        workspace_id,
+        focus_stage=overview.checklist.next_stage,
+    )
     try:
         return validation_coach(
             version.worksheet,
             overview.checklist,
             overview.confidence,
             overview.readiness,
+            stage=stage,
         )
     except Exception as exc:
         logger.exception("validation-coach failed")
@@ -1005,11 +1090,26 @@ def assist_weekly_review(
     store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
 ) -> WeeklyReviewResponse:
     version, assumptions, evidence, experiments, _ = _validation_state(store, workspace_id)
+    overview = build_validation_overview(store, workspace_id)
+    stage, _ = _assist_stage(
+        store,
+        workspace_id,
+        focus_stage=overview.checklist.next_stage if overview else None,
+    )
     try:
-        return weekly_review(version.worksheet, assumptions, evidence, experiments)
+        result = weekly_review(
+            version.worksheet,
+            assumptions,
+            evidence,
+            experiments,
+            stage=stage,
+            belief_updates=store.list_belief_updates(workspace_id),
+        )
     except Exception as exc:
         logger.exception("weekly-review failed")
         raise HTTPException(status_code=503, detail="AI weekly review unavailable") from exc
+    store.touch_weekly_review(workspace_id)
+    return result
 
 
 @router.post("/{workspace_id}/assist/competitor-scan", response_model=CompetitorScanResponse)

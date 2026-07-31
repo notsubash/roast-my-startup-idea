@@ -41,6 +41,7 @@ export function useValidationMutations(workspaceId: string) {
     });
     void queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) });
     void queryClient.invalidateQueries({ queryKey: ["belief-updates", workspaceId] });
+    void queryClient.invalidateQueries({ queryKey: ["review-eligibility", workspaceId] });
   };
 
   const mutationError = (fallback: string) => (err: unknown) => {

@@ -1,4 +1,4 @@
-"""LLM: validation coach narrative."""
+"""LLM: validation coach narrative (stage-, constraint-, and memory-aware)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from validation.schemas import (
     ConfidenceResponse,
     IdeaWorksheet,
     ReadinessResponse,
+    StageSnapshot,
     ValidationCoachResponse,
     ValidationStage,
 )
@@ -30,6 +31,8 @@ def validation_coach(
     checklist: ChecklistResponse,
     confidence: ConfidenceResponse,
     readiness: ReadinessResponse,
+    *,
+    stage: StageSnapshot | None = None,
 ) -> ValidationCoachResponse:
     model = build_assist_model()
     structured = model.with_structured_output(_CoachResult)
@@ -47,6 +50,9 @@ def validation_coach(
                 checklist=wrap_worksheet_context(checklist_lines),
                 confidence=wrap_worksheet_context(confidence_lines),
                 readiness_level=readiness.level,
+                stage_context=wrap_worksheet_context(
+                    stage.prompt_block if stage else "No stage memory yet."
+                ),
             )
         ),
     ]
@@ -65,6 +71,10 @@ def validation_coach(
     return ValidationCoachResponse(
         narrative=out.narrative,
         suggested_actions=out.suggested_actions,
-        focus_stage=out.focus_stage or checklist.next_stage,
+        focus_stage=out.focus_stage
+        or (stage.focus_stage if stage else None)
+        or checklist.next_stage,
         action_proposals=proposals,
+        memory_influence=stage.memory if stage else None,
+        stage=stage,
     )

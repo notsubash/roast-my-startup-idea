@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
+  getReviewEligibility,
   getValidationOverview,
   getWorkspace,
   listAssumptions,
@@ -48,6 +49,8 @@ import { caseChromeForPath } from "./case-tab";
 import { EvidenceDialog } from "./evidence-dialog";
 import { ExtractAssumptionsPanel } from "./extract-assumptions-panel";
 import { EMPTY_EXPERIMENT_DRAFT, ExperimentDialog } from "./experiment-dialog";
+import { MemoryInfluencePanel } from "./memory-influence-panel";
+import { ReviewTriggerBanner } from "./review-trigger-banner";
 import { InterviewDialog } from "./interview-dialog";
 import {
   useValidationMutations,
@@ -138,7 +141,20 @@ export function CaseShell({
     null,
   );
   const [weeklyDigest, setWeeklyDigest] = useState<WeeklyReviewResponse | null>(null);
+  const [dismissedEligibilityKey, setDismissedEligibilityKey] = useState<string | null>(
+    null,
+  );
   const mutations = useValidationMutations(workspaceId);
+
+  const eligibilityQuery = useQuery({
+    queryKey: ["review-eligibility", workspaceId],
+    queryFn: () => getReviewEligibility(workspaceId),
+  });
+  const eligibilityKey = eligibilityQuery.data?.fingerprint ?? "";
+  const showEligibilityBanner = Boolean(
+    eligibilityQuery.data?.eligible && eligibilityKey !== dismissedEligibilityKey,
+  );
+
 
   const [interviewOpen, setInterviewOpen] = useState(
     () => searchParams.get("log_interview") === "1",
@@ -392,6 +408,35 @@ export function CaseShell({
       >
         <CaseNav workspaceId={workspaceId} />
 
+        {showEligibilityBanner && eligibilityQuery.data ? (
+          <ReviewTriggerBanner
+            eligibility={eligibilityQuery.data}
+            isPending={
+              overviewMutations.weeklyMutation.isPending ||
+              overviewMutations.coachMutation.isPending
+            }
+            onReview={() =>
+              overviewMutations.weeklyMutation.mutate(undefined, {
+                onSuccess: async (res) => {
+                  setWeeklyDigest(res);
+                  const next = await eligibilityQuery.refetch();
+                  setDismissedEligibilityKey(next.data?.fingerprint ?? eligibilityKey);
+                },
+              })
+            }
+            onCoach={() =>
+              overviewMutations.coachMutation.mutate(undefined, {
+                onSuccess: async (res) => {
+                  setCoachResponse(res);
+                  const next = await eligibilityQuery.refetch();
+                  setDismissedEligibilityKey(next.data?.fingerprint ?? eligibilityKey);
+                },
+              })
+            }
+            onDismiss={() => setDismissedEligibilityKey(eligibilityKey)}
+          />
+        ) : null}
+
         {coachResponse ? (
           <section aria-labelledby="case-coach-heading" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -426,6 +471,10 @@ export function CaseShell({
                   )
                 }
               />
+              <MemoryInfluencePanel
+                workspaceId={workspaceId}
+                influence={coachResponse.memory_influence}
+              />
             </Card>
           </section>
         ) : null}
@@ -449,6 +498,18 @@ export function CaseShell({
               </Button>
             </div>
             <Card className="mt-1 space-y-3 p-5 font-sans text-body text-ink">
+              {weeklyDigest.state_changes && weeklyDigest.state_changes.length > 0 ? (
+                <div className="space-y-1">
+                  <p className="font-sans text-label font-medium text-ink">
+                    What changed
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
+                    {weeklyDigest.state_changes.map((line, i) => (
+                      <li key={`${i}-${line.slice(0, 32)}`}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <p>{weeklyDigest.summary}</p>
               {weeklyDigest.highlights.length > 0 ? (
                 <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
@@ -478,6 +539,10 @@ export function CaseShell({
                       : current,
                   )
                 }
+              />
+              <MemoryInfluencePanel
+                workspaceId={workspaceId}
+                influence={weeklyDigest.memory_influence}
               />
             </Card>
           </section>

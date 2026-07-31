@@ -50,6 +50,13 @@ ConfidenceLabel = Literal[
 # Phase 3: durable evidence↔assumption edge + belief events.
 SupportDirection = Literal["supports", "contradicts", "mixed", "irrelevant", "unclear"]
 BeliefKind = Literal["strengthened", "weakened", "unchanged", "reframed"]
+# Phase 4: founder prefs + inspectable memory influence.
+FounderAccess = Literal["customers", "experts", "both", "neither"]
+RiskTolerance = Literal["low", "medium", "high"]
+MemoryCitationKind = Literal[
+    "evidence", "experiment", "belief", "assist_event", "assumption", "cross_idea"
+]
+SuggestedAssist = Literal["weekly_review", "validation_coach"]
 
 
 class IdeaWorksheet(BaseModel):
@@ -211,6 +218,8 @@ class Experiment(BaseModel):
     status: ExperimentStatus = "planned"
     worksheet_version_id: str | None = None
     ai_provenance: AiProvenance | None = None
+    created_at: datetime | None = None
+    completed_at: datetime | None = None
 
 
 class AssumptionLinkProposal(BaseModel):
@@ -236,6 +245,7 @@ class Evidence(BaseModel):
     experiment_id: str | None = None
     worksheet_version_id: str | None = None
     ai_provenance: AiProvenance | None = None
+    created_at: datetime | None = None
 
 
 class InterviewNote(BaseModel):
@@ -539,11 +549,65 @@ class AssistActionProposal(BaseModel):
     worksheet_patch: WorksheetFieldPatch | None = None
 
 
+class FounderConstraints(BaseModel):
+    """Opt-in founder prefs that personalize effort/method; never auto-applied to Case."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hours_per_week: float | None = Field(default=None, ge=0, le=80)
+    budget_dollars: float | None = Field(default=None, ge=0, le=1_000_000)
+    access: FounderAccess | None = None
+    risk_tolerance: RiskTolerance | None = None
+    business_model: str | None = Field(default=None, max_length=200)
+    weekly_cadence: bool = False
+    cross_idea_memory: bool = False
+    excluded_memory_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class MemoryCitation(BaseModel):
+    """One prior state item that influenced an assist recommendation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: MemoryCitationKind
+    id: str = Field(min_length=1, max_length=80)
+    label: str = Field(min_length=1, max_length=240)
+    influence: str = Field(min_length=1, max_length=300)
+
+
+class MemoryInfluence(BaseModel):
+    """Inspectable Case memory: summary + citations the founder can exclude next time."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str = Field(default="", max_length=2000)
+    citations: list[MemoryCitation] = Field(default_factory=list, max_length=20)
+    excluded_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class StageSnapshot(BaseModel):
+    """Deterministic stage/state block fed to coach and weekly review."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    focus_stage: ValidationStage | None = None
+    active_experiment_title: str | None = None
+    untested_assumption_count: int = 0
+    evidence_gap_count: int = 0
+    recent_accepted: list[str] = Field(default_factory=list, max_length=10)
+    recent_rejected: list[str] = Field(default_factory=list, max_length=10)
+    unresolved_proof_bars: list[str] = Field(default_factory=list, max_length=8)
+    prompt_block: str = Field(default="", max_length=4000)
+    memory: MemoryInfluence = Field(default_factory=MemoryInfluence)
+
+
 class ValidationCoachResponse(BaseModel):
     narrative: str
     suggested_actions: list[str] = Field(default_factory=list)
     focus_stage: ValidationStage | None = None
     action_proposals: list[AssistActionProposal] = Field(default_factory=list)
+    memory_influence: MemoryInfluence | None = None
+    stage: StageSnapshot | None = None
 
 
 class ReviseFromEvidenceRequest(BaseModel):
@@ -564,6 +628,9 @@ class WeeklyReviewResponse(BaseModel):
     period_days: int = 7
     evidence_count: int = 0
     action_proposals: list[AssistActionProposal] = Field(default_factory=list)
+    memory_influence: MemoryInfluence | None = None
+    stage: StageSnapshot | None = None
+    state_changes: list[str] = Field(default_factory=list, max_length=8)
 
 
 class AssistEventRequest(BaseModel):
@@ -665,5 +732,19 @@ class ReviewEligibility(BaseModel):
     meaningful_new_evidence: bool = False
     completed_experiment: bool = False
     worksheet_version_changed: bool = False
+    weekly_due: bool = False
     eligible: bool = False
     reasons: list[str] = Field(default_factory=list)
+    reason_labels: list[str] = Field(default_factory=list)
+    suggested_assist: SuggestedAssist | None = None
+    # Concrete event markers so dismiss survives same-reason re-triggers.
+    fingerprint: str = ""
+
+
+class ExcludeMemoryRequest(BaseModel):
+    """Founder quarantines a memory citation so it stops influencing assists."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    memory_id: str = Field(min_length=1, max_length=80)
+    exclude: bool = True

@@ -13,10 +13,12 @@ from validation.schemas import (
     Assumption,
     CreateExperimentRequest,
     FalsificationPlanResponse,
+    FounderConstraints,
     IdeaWorksheet,
     RankedAssumption,
     ValidationStage,
 )
+from validation.stage_context import constraints_prompt_block
 
 
 class _ExperimentDraft(BaseModel):
@@ -54,6 +56,7 @@ def suggest_experiment(
     *,
     focus_assumption: Assumption | None = None,
     checklist_stage: ValidationStage | None = None,
+    constraints: FounderConstraints | None = None,
 ) -> CreateExperimentRequest:
     model = build_assist_model()
     structured = model.with_structured_output(_ExperimentDraft)
@@ -66,6 +69,7 @@ def suggest_experiment(
                 worksheet=wrap_worksheet_context(worksheet.model_dump_json(indent=2)),
                 focus_assumption=focus.statement if focus else worksheet.top_risky_assumption,
                 checklist_stage=checklist_stage or "problem_evidence",
+                constraints=constraints_prompt_block(constraints),
             )
         ),
     ]
@@ -94,10 +98,16 @@ def plan_falsification(
     assumptions: list[Assumption],
     *,
     checklist_stage: ValidationStage | None = None,
+    constraints: FounderConstraints | None = None,
 ) -> FalsificationPlanResponse:
     """Rank assumptions by consequence/uncertainty/testability, then one experiment."""
     if not assumptions:
-        experiment = suggest_experiment(worksheet, assumptions, checklist_stage=checklist_stage)
+        experiment = suggest_experiment(
+            worksheet,
+            assumptions,
+            checklist_stage=checklist_stage,
+            constraints=constraints,
+        )
         return FalsificationPlanResponse(ranked=[], experiment=experiment)
 
     model = build_assist_model()
@@ -111,6 +121,7 @@ def plan_falsification(
                 worksheet=wrap_worksheet_context(worksheet.model_dump_json(indent=2)),
                 assumptions=catalog,
                 checklist_stage=checklist_stage or "problem_evidence",
+                constraints=constraints_prompt_block(constraints),
             )
         ),
     ]

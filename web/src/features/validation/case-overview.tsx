@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useCase } from "./case-shell";
 import { CaseLatestReview } from "./case-latest-review";
 import { BeliefUpdatesPanel } from "./belief-updates-panel";
+import { FounderConstraintsPanel } from "./founder-constraints-panel";
 import { ValidationProgressChecklist } from "./validation-progress-checklist";
 
 function clip(text: string, max = 110): string {
@@ -53,6 +54,8 @@ export function CaseOverview() {
       <CaseLatestReview workspaceId={workspaceId} />
 
       <BeliefUpdatesPanel workspaceId={workspaceId} assumptions={assumptions} />
+
+      <FounderConstraintsPanel workspaceId={workspaceId} />
 
       <section aria-labelledby="case-summary-heading" className="space-y-3">
         <h2 id="case-summary-heading" className="font-sans text-section font-semibold text-ink">

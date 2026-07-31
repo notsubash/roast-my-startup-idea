@@ -1,4 +1,4 @@
-"""LLM: on-demand weekly validation review digest."""
+"""LLM: on-demand weekly validation review digest (state-change first)."""
 
 from __future__ import annotations
 
@@ -16,8 +16,10 @@ from validation.schemas import (
     Evidence,
     Experiment,
     IdeaWorksheet,
+    StageSnapshot,
     WeeklyReviewResponse,
 )
+from validation.stage_context import state_change_lines
 
 
 class _WeeklyReviewResult(BaseModel):
@@ -42,6 +44,8 @@ def weekly_review(
     experiments: list[Experiment],
     *,
     days: int = 7,
+    stage: StageSnapshot | None = None,
+    belief_updates: list | None = None,
 ) -> WeeklyReviewResponse:
     model = build_assist_model()
     structured = model.with_structured_output(_WeeklyReviewResult)
@@ -49,6 +53,12 @@ def weekly_review(
     recent_evidence = _recent_evidence(evidence, days=days)
     completed = [e for e in experiments if e.status == "completed"]
     active = [e for e in experiments if e.status == "active"]
+    changes = state_change_lines(
+        evidence=evidence,
+        experiments=experiments,
+        belief_updates=list(belief_updates or []),
+        days=days,
+    )
 
     assumption_lines = "\n".join(f"- [{a.status}/{a.type}] {a.statement}" for a in assumptions[:15])
     evidence_lines = (
@@ -59,6 +69,7 @@ def weekly_review(
         "\n".join(f"- {e.title} ({e.status}, {e.decision})" for e in [*active, *completed][:10])
         or "No experiments."
     )
+    change_lines = "\n".join(f"- {c}" for c in changes) or "No durable state changes this period."
 
     messages = [
         SystemMessage(content=render_validation_prompt("validation_weekly_review_system.jinja2")),
@@ -70,6 +81,10 @@ def weekly_review(
                 assumptions=wrap_worksheet_context(assumption_lines),
                 evidence=wrap_worksheet_context(evidence_lines),
                 experiments=wrap_worksheet_context(experiment_lines),
+                state_changes=wrap_worksheet_context(change_lines),
+                stage_context=wrap_worksheet_context(
+                    stage.prompt_block if stage else "No stage memory yet."
+                ),
             )
         ),
     ]
@@ -93,4 +108,7 @@ def weekly_review(
         period_days=days,
         evidence_count=len(recent_evidence),
         action_proposals=proposals,
+        memory_influence=stage.memory if stage else None,
+        stage=stage,
+        state_changes=changes,
     )

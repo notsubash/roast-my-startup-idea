@@ -26,6 +26,7 @@ from validation.schemas import (
     CreateInterviewRequest,
     Evidence,
     Experiment,
+    FounderConstraints,
     IdeaWorksheet,
     InterviewNote,
     InterviewQuestion,
@@ -202,6 +203,7 @@ class WorkspaceStore:
         self._migrate_created_at_columns()
         self._migrate_phase2_columns()
         self._migrate_phase3_columns()
+        self._migrate_phase4_columns()
         self._conn.commit()
 
     def _migrate_experiments_version_column(self) -> None:
@@ -231,6 +233,20 @@ class WorkspaceStore:
     def _migrate_phase3_columns(self) -> None:
         try:
             self._conn.execute("ALTER TABLE evidence ADD COLUMN assumption_links_json TEXT")
+        except sqlite3.OperationalError:
+            pass
+
+    def _migrate_phase4_columns(self) -> None:
+        for col, decl in (
+            ("founder_constraints_json", "TEXT"),
+            ("last_weekly_review_at", "TEXT"),
+        ):
+            try:
+                self._conn.execute(f"ALTER TABLE workspaces ADD COLUMN {col} {decl}")
+            except sqlite3.OperationalError:
+                pass
+        try:
+            self._conn.execute("ALTER TABLE experiments ADD COLUMN completed_at TEXT")
         except sqlite3.OperationalError:
             pass
 
@@ -290,6 +306,88 @@ class WorkspaceStore:
             )
             self._conn.commit()
         return event_id
+
+    def list_assist_events(
+        self,
+        workspace_id: str,
+        *,
+        limit: int = 40,
+    ) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT id, assist_type, outcome, object_type, object_id, created_at
+                FROM assist_events
+                WHERE workspace_id = ?
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (workspace_id, limit),
+            ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "assist_type": row[1],
+                "outcome": row[2],
+                "object_type": row[3],
+                "object_id": row[4],
+                "created_at": row[5],
+            }
+            for row in rows
+        ]
+
+    def get_founder_constraints(self, workspace_id: str) -> FounderConstraints:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT founder_constraints_json FROM workspaces WHERE id = ?",
+                (workspace_id,),
+            ).fetchone()
+        if row is None or not row[0]:
+            return FounderConstraints()
+        return FounderConstraints.model_validate_json(row[0])
+
+    def set_founder_constraints(
+        self, workspace_id: str, constraints: FounderConstraints
+    ) -> FounderConstraints:
+        now = datetime.now(UTC).isoformat()
+        payload = constraints.model_dump_json()
+        with self._lock:
+            cur = self._conn.execute(
+                """
+                UPDATE workspaces
+                SET founder_constraints_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (payload, now, workspace_id),
+            )
+            if cur.rowcount == 0:
+                raise ValueError("workspace not found")
+            self._conn.commit()
+        return constraints
+
+    def get_last_weekly_review_at(self, workspace_id: str) -> datetime | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT last_weekly_review_at FROM workspaces WHERE id = ?",
+                (workspace_id,),
+            ).fetchone()
+        if row is None or not row[0]:
+            return None
+        return datetime.fromisoformat(row[0])
+
+    def touch_weekly_review(self, workspace_id: str) -> datetime:
+        now = datetime.now(UTC)
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE workspaces
+                SET last_weekly_review_at = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (now.isoformat(), now.isoformat(), workspace_id),
+            )
+            self._conn.commit()
+        return now
 
     def create_workspace(
         self, worksheet: IdeaWorksheet
@@ -965,7 +1063,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, title, hypothesis, assumption_id, method, target,
                        pass_fail_threshold, start_date, due_date, result, decision, status,
-                       worksheet_version_id, ai_provenance_json
+                       worksheet_version_id, ai_provenance_json, created_at, completed_at
                 FROM experiments WHERE workspace_id = ?
                 ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
                          title
@@ -980,7 +1078,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, title, hypothesis, assumption_id, method, target,
                        pass_fail_threshold, start_date, due_date, result, decision, status,
-                       worksheet_version_id, ai_provenance_json
+                       worksheet_version_id, ai_provenance_json, created_at, completed_at
                 FROM experiments WHERE id = ? AND workspace_id = ?
                 """,
                 (experiment_id, workspace_id),
@@ -1025,8 +1123,8 @@ class WorkspaceStore:
                 INSERT INTO experiments
                     (id, workspace_id, title, hypothesis, assumption_id, method, target,
                      pass_fail_threshold, start_date, due_date, result, decision, status,
-                     worksheet_version_id, created_at, ai_provenance_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'pending', ?, ?, ?, ?)
+                     worksheet_version_id, created_at, ai_provenance_json, completed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'pending', ?, ?, ?, ?, ?)
                 """,
                 (
                     experiment_id,
@@ -1043,6 +1141,7 @@ class WorkspaceStore:
                     version_id,
                     now,
                     self._dump_provenance(provenance),
+                    now if body.status == "completed" else None,
                 ),
             )
             self._conn.commit()
@@ -1061,7 +1160,7 @@ class WorkspaceStore:
             workspace_id=workspace_id,
             title=body.title,
             hypothesis=body.hypothesis,
-            assumption_id=body.assumption_id,
+            assumption_id=assumption_id,
             method=body.method,
             target=body.target,
             pass_fail_threshold=body.pass_fail_threshold,
@@ -1070,6 +1169,8 @@ class WorkspaceStore:
             status=body.status,
             worksheet_version_id=version_id,
             ai_provenance=provenance,
+            created_at=datetime.fromisoformat(now),
+            completed_at=datetime.fromisoformat(now) if body.status == "completed" else None,
         )
 
     def update_experiment(
@@ -1085,6 +1186,12 @@ class WorkspaceStore:
             )
         if "ai_provenance" in patch:
             patch["ai_provenance"] = finalize_writeback_provenance(body.ai_provenance)
+        # Stamp completion time when status flips to completed; clear on reopen.
+        if "status" in patch:
+            if patch["status"] == "completed" and current.status != "completed":
+                patch["completed_at"] = datetime.now(UTC)
+            elif patch["status"] != "completed":
+                patch["completed_at"] = None
         updated = current.model_copy(update=patch)
         with self._lock:
             self._conn.execute(
@@ -1092,7 +1199,7 @@ class WorkspaceStore:
                 UPDATE experiments
                 SET title = ?, hypothesis = ?, assumption_id = ?, method = ?, target = ?,
                     pass_fail_threshold = ?, start_date = ?, due_date = ?, result = ?,
-                    decision = ?, status = ?, ai_provenance_json = ?
+                    decision = ?, status = ?, ai_provenance_json = ?, completed_at = ?
                 WHERE id = ? AND workspace_id = ?
                 """,
                 (
@@ -1108,6 +1215,7 @@ class WorkspaceStore:
                     updated.decision,
                     updated.status,
                     self._dump_provenance(updated.ai_provenance),
+                    updated.completed_at.isoformat() if updated.completed_at else None,
                     experiment_id,
                     workspace_id,
                 ),
@@ -1137,9 +1245,9 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
                        assumption_ids_json, experiment_id, worksheet_version_id,
-                       ai_provenance_json, assumption_links_json
+                       ai_provenance_json, assumption_links_json, created_at
                 FROM evidence WHERE workspace_id = ?
-                ORDER BY occurred_at DESC, rowid DESC
+                ORDER BY COALESCE(occurred_at, created_at) DESC, rowid DESC
                 """,
                 (workspace_id,),
             ).fetchall()
@@ -1151,7 +1259,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
                        assumption_ids_json, experiment_id, worksheet_version_id,
-                       ai_provenance_json, assumption_links_json
+                       ai_provenance_json, assumption_links_json, created_at
                 FROM evidence WHERE id = ? AND workspace_id = ?
                 """,
                 (evidence_id, workspace_id),
@@ -1168,8 +1276,10 @@ class WorkspaceStore:
         evidence_id = str(uuid4())
         version = self.get_current_version(workspace_id)
         version_id = body.worksheet_version_id or (version.id if version else None)
-        occurred = body.occurred_at.isoformat() if body.occurred_at else None
-        now = datetime.now(UTC).isoformat()
+        now_dt = datetime.now(UTC)
+        now = now_dt.isoformat()
+        occurred_at = body.occurred_at or now_dt
+        occurred = occurred_at.isoformat()
         provenance = finalize_writeback_provenance(body.ai_provenance)
         with self._lock:
             self._conn.execute(
@@ -1214,12 +1324,13 @@ class WorkspaceStore:
             strength=body.strength,
             source=body.source,
             content=body.content,
-            occurred_at=body.occurred_at,
+            occurred_at=occurred_at,
             assumption_ids=assumption_ids,
             assumption_links=links,
             experiment_id=body.experiment_id,
             worksheet_version_id=version_id,
             ai_provenance=provenance,
+            created_at=now_dt,
         )
         # Founder already confirmed links by saving evidence → emit belief events.
         for draft in belief_drafts_from_links(
@@ -1614,6 +1725,8 @@ class WorkspaceStore:
 
     @staticmethod
     def _row_to_experiment(row: tuple) -> Experiment:
+        created = datetime.fromisoformat(row[15]) if len(row) > 15 and row[15] else None
+        completed = datetime.fromisoformat(row[16]) if len(row) > 16 and row[16] else None
         return Experiment(
             id=row[0],
             workspace_id=row[1],
@@ -1630,6 +1743,8 @@ class WorkspaceStore:
             status=row[12],
             worksheet_version_id=row[13] if len(row) > 13 else None,
             ai_provenance=WorkspaceStore._load_provenance(row[14] if len(row) > 14 else None),
+            created_at=created,
+            completed_at=completed,
         )
 
     @staticmethod
@@ -1639,6 +1754,7 @@ class WorkspaceStore:
         assumption_ids = json.loads(row[7] or "[]")
         if not assumption_ids and links:
             assumption_ids = [link.assumption_id for link in links]
+        created = datetime.fromisoformat(row[12]) if len(row) > 12 and row[12] else None
         return Evidence(
             id=row[0],
             workspace_id=row[1],
@@ -1652,6 +1768,7 @@ class WorkspaceStore:
             worksheet_version_id=row[9],
             ai_provenance=WorkspaceStore._load_provenance(row[10] if len(row) > 10 else None),
             assumption_links=links,
+            created_at=created,
         )
 
     @staticmethod
