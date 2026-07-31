@@ -70,7 +70,7 @@ def build_memory_context(records: list[IdeaRecord], *, max_chars: int = 1800) ->
     """Build compact prior-idea context for judge prompts.
 
     Full debate transcripts intentionally stay out of prompts; local models need
-    concise signals like prior ideas, score trends, and recurring concerns.
+    concise signals like prior ideas, recurring concerns, and prior synthesis.
     """
     if not records:
         return ""
@@ -80,8 +80,6 @@ def build_memory_context(records: list[IdeaRecord], *, max_chars: int = 1800) ->
     ]
 
     for idx, record in enumerate(records, start=1):
-        scores = [verdict.score for verdict in record.roast_panel.verdicts]
-        average = sum(scores) / len(scores)
         concerns = "; ".join(
             f"{verdict.judge.value}: {verdict.key_concern}"
             for verdict in record.roast_panel.verdicts[:3]
@@ -90,7 +88,7 @@ def build_memory_context(records: list[IdeaRecord], *, max_chars: int = 1800) ->
 
         lines.extend(
             [
-                f"{idx}. {record.created_at.date()} | avg {average:.1f}/10 | {_truncate(unwrap_user_idea(record.idea_text), 220)}",
+                f"{idx}. {record.created_at.date()} | {_truncate(unwrap_user_idea(record.idea_text), 220)}",
                 f"   Key concerns: {_truncate(concerns, 420)}",
                 f"   Prior synthesis: {_truncate(synthesis, 300)}",
             ]

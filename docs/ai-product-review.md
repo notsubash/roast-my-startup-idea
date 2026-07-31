@@ -402,10 +402,11 @@ Phase 2-3:
 - Make appeal outcome depend on whether the submitted artifact matches the requested proof and changes the evidence state.
 - Stop injecting average scores into future memory summaries.
 
-Phase 5 decision:
+Trust / eval decision:
 
-- If hidden scores predict output regressions or help calibration, retain them for eval only.
-- If they do not, remove them from prompts and schemas with a versioned migration.
+- **Retained for internal eval** (2026-07-31): score bands and appeal score deltas still catch regressions qualitative invariants miss. See `evals/SCORES_DECISION.md`.
+- Removed average-score injection from memory prior summaries.
+- Removal from schemas remains a versioned migration only after trust scorers + human labels supersede score gates for two monthly audits.
 
 **Tradeoffs**
 

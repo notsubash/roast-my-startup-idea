@@ -107,6 +107,9 @@ class RunMetrics:
     debate_calls: list[dict]
     revote_seconds: float = 0.0
     revote_calls: list[dict] = field(default_factory=list)
+    provider: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -119,6 +122,9 @@ class RunMetrics:
             "total_tokens": self.total_tokens,
             "estimated_cost_usd": self.estimated_cost_usd,
             "model_runtime": self.model_runtime,
+            "provider": self.provider,
+            "model": self.model,
+            "prompt_version": self.prompt_version,
             "judge_calls": self.judge_calls,
             "debate_calls": self.debate_calls,
             "revote_calls": self.revote_calls,

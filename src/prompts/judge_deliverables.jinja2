@@ -8,7 +8,10 @@ Write fields in this order of importance. Critique is last and shortest.
 4. evidence_quality — weak / moderate / strong for submitted evidence from YOUR lens only.
 5. roast — brief rationale only (1-2 sentences). Optional color; never dunk without a testable claim.
 6. citations — optional. When a factual claim is backed by research findings, list up to 5
-   {claim, url, title?} pairs. Leave empty when no research URL supports the claim.
+   {claim, url?, title?, support?} objects. support is supported|unsupported|stale|unknown
+   (default unknown). For supported/stale, url is required. For unsupported, omit url and set
+   support=unsupported when a factual claim has no research URL. Leave the list empty when
+   research itself is empty.
 
 Tone: blunt and specific, evidence-gated. Never entertainment dunking or performative cruelty.
 Ban empty wit that does not name a falsifiable claim.

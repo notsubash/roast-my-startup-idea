@@ -14,6 +14,7 @@ from validation.fixtures import SAMPLE_WORKSHEET
 from validation.provenance import (
     build_assist_provenance,
     finalize_writeback_provenance,
+    prompt_bundle_id,
     proposals_from_action_strings,
 )
 from validation.schemas import (
@@ -44,7 +45,7 @@ class Phase2WritebackTest(unittest.TestCase):
         assert finalized is not None
         self.assertEqual(finalized.provider, "deepseek")
         self.assertTrue(finalized.model)
-        self.assertEqual(finalized.prompt_version, "v1")
+        self.assertEqual(finalized.prompt_version, prompt_bundle_id())
         self.assertIsNotNone(finalized.founder_confirmed_at)
         self.assertEqual(finalized.source_run_id, "run-1")
 

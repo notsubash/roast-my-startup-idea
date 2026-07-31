@@ -45,12 +45,19 @@ function parseVerdict(raw: unknown): Verdict | null {
         ? v.citations.flatMap((item) => {
             if (!item || typeof item !== "object") return [];
             const c = item as Record<string, unknown>;
-            if (typeof c.claim !== "string" || typeof c.url !== "string") return [];
+            if (typeof c.claim !== "string") return [];
             return [
               {
                 claim: c.claim,
-                url: c.url,
+                url: typeof c.url === "string" ? c.url : null,
                 title: typeof c.title === "string" ? c.title : null,
+                support:
+                  c.support === "supported" ||
+                  c.support === "unsupported" ||
+                  c.support === "stale" ||
+                  c.support === "unknown"
+                    ? c.support
+                    : "unknown",
               },
             ];
           })

@@ -28,7 +28,7 @@ export const GLOSSARY = {
   bannedRefine: "refine",
 } as const;
 
-/** Dialog footer contract (P2-1 / Phase 5). */
+/** Dialog footer contract. */
 export const DIALOG_COPY = {
   cancel: "Cancel",
   save: "Save",
@@ -182,8 +182,8 @@ export const VERSION_COPY = {
   noPriorVersion:
     "No prior version to compare yet. Revise your pitch after you update it to see what changed.",
   confidenceTitle: "Panel agreement by dimension",
-  confidenceWhy: "See why",
-  confidenceNextAction: "Raise weakest dimension",
+  confidenceWhy: "See why panel agreement looks like this",
+  confidenceNextAction: "Address weakest panel-agreement dimension",
 } as const;
 
 export const EVIDENCE_COPY = {
@@ -217,8 +217,8 @@ export const EVIDENCE_COPY = {
   progressTitle: "Progress update",
   panelScore: "Panel score",
   confidence: "Panel agreement",
-  confidenceDimensions: "Confidence by dimension",
-  confidenceUnchanged: "Dimension confidence unchanged after this evidence.",
+  confidenceDimensions: "Panel agreement by dimension",
+  confidenceUnchanged: "Panel agreement by dimension unchanged after this evidence.",
   yourEvidence: "Your evidence:",
   minLengthError: (min: number) => `Evidence must be at least ${min} characters.`,
   maxLengthError: (max: number) => `Evidence must be at most ${max} characters.`,

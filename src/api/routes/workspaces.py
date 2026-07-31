@@ -1145,5 +1145,8 @@ def record_assist_funnel_event(
         outcome=body.outcome,
         object_type=body.object_type,
         object_id=body.object_id,
+        source_run_id=body.source_run_id,
+        estimated_cost_usd=body.estimated_cost_usd,
+        total_seconds=body.total_seconds,
     )
     return Response(status_code=204)

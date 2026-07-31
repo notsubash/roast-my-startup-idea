@@ -91,7 +91,15 @@ def stream_pipeline(
         max_debate_rounds=max_debate_rounds,
     )
 
-    metrics = RunMetricsCollector(model_runtime=model_runtime)
+    from validation.provenance import run_provenance_stamp
+
+    stamp = run_provenance_stamp(model_runtime)
+    metrics = RunMetricsCollector(
+        model_runtime=model_runtime,  # type: ignore[arg-type]
+        model=stamp["model"],
+        provider=stamp["provider"],
+        prompt_version=stamp["prompt_version"],
+    )
     timer = PhaseTimer()
     in_debate = False
 

@@ -332,7 +332,7 @@ function LowConfidenceBanner({
       <AlertTriangle className="mt-0.5 size-5 shrink-0 text-conditional" aria-hidden />
       <div>
         <p className="font-sans text-sm font-semibold text-ink">
-          Low-confidence decision
+          Low panel-agreement decision
         </p>
         <p className="mt-1 font-sans text-sm text-ink-muted">
           {proseFallback

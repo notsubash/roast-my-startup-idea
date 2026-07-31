@@ -216,7 +216,7 @@ export function assessVerdictOutputQuality(
   }
 
   if (synthesis?.confidence === ("LOW" satisfies ConfidenceLevel)) {
-    reasons.push("Moderator reported low confidence in the recommendation.");
+    reasons.push("Moderator reported low panel agreement on the recommendation.");
   }
 
   const experiment = synthesis?.recommended_experiment ?? null;

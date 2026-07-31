@@ -137,7 +137,8 @@ class MemoryTest(unittest.TestCase):
         context = build_memory_context(records)
 
         self.assertIn("AI privacy policy summarizer", context)
-        self.assertIn("avg 3.0/10", context)
+        self.assertNotIn("avg 3.0/10", context)
+        self.assertNotIn("/10", context)
         self.assertIn("Users will ignore passive summaries.", context)
         self.assertIn("The panel agreed passive summaries are too weak.", context)
         self.assertNotIn("long transcript that should not leak", context)

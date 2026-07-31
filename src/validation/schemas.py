@@ -642,6 +642,9 @@ class AssistEventRequest(BaseModel):
     outcome: Literal["proposed", "accepted", "edited", "rejected", "ignored"]
     object_type: str | None = Field(default=None, max_length=40)
     object_id: str | None = Field(default=None, max_length=80)
+    source_run_id: str | None = Field(default=None, max_length=80)
+    estimated_cost_usd: float | None = Field(default=None, ge=0)
+    total_seconds: float | None = Field(default=None, ge=0)
 
 
 class CompetitorFinding(BaseModel):

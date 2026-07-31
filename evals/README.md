@@ -52,7 +52,7 @@ Choose the pipeline LLM with `--runtime`:
 python -m evals.run_eval --runtime local
 python -m evals.run_eval --runtime deepseek
 
-# Full golden set — all 12 ideas + appeals
+# Full golden set — all ideas + appeals
 python -m evals.run_eval --runtime local --full
 python -m evals.run_eval --runtime deepseek --full
 
@@ -169,9 +169,15 @@ Changed code?
 
 ---
 
-## Human calibration (optional, quarterly)
+## Human calibration (decision quality)
 
-See [HUMAN_REVIEW.md](HUMAN_REVIEW.md). Spot-check 5 audit outputs; store labels in `evals/results/human_labels.jsonl`.
+See [HUMAN_REVIEW.md](HUMAN_REVIEW.md). Label **decision quality** axes (best next decision, proof specificity, source support, evidence direction, experiment feasibility). Store labels in `evals/results/human_labels.jsonl`.
+
+Hidden-score policy: [SCORES_DECISION.md](SCORES_DECISION.md).
+
+Debate cost/lift: `python -m evals.compare_debate --runtime local --ideas smartpatch,metrics_strong`
+
+Prompt provenance: runs stamp `prompt_version` as a content hash of `src/prompts/*.jinja2` (`prompt_bundle_id()`). No manual bumps.
 
 ---
 
@@ -180,16 +186,12 @@ See [HUMAN_REVIEW.md](HUMAN_REVIEW.md). Spot-check 5 audit outputs; store labels
 ```
 evals/
   dataset/
-    golden_ideas.jsonl       # 12 test ideas + expected topics
+    golden_ideas.jsonl       # Facets: stage, evidence_profile, business_model, adversarial
     baselines/latest/        # Committed outputs for CI + monthly audit
+  compare_debate.py          # One-pass vs multi-round debate comparison
   run_eval.py                # Tier 1 CLI
   run_audit.py               # Tier 2 CLI
-  grader/deepseek_judge.py   # Single-call LLM grader
-  scorers/reliability.py     # Tier 1 structural checks only
-  scorers/lens.py            # Judge lens overlap gate (Feature 2 Phase 3)
-  scorers/appeal.py          # Appeal discrimination gate
-  results/                   # Local + audit reports (gitignored)
-src/prompts/
-  eval_grader_system.jinja2  # Grader system prompt
-  eval_grader_user.jinja2    # Grader user prompt (all phases in one)
+  scorers/trust.py           # Proof/citation/counterfactual invariants
+  SCORES_DECISION.md         # Keep scores for eval; demote from memory/UI
+  HUMAN_REVIEW.md            # Decision-quality human label rubric
 ```

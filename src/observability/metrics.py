@@ -104,6 +104,9 @@ class CallMetrics:
 @dataclass
 class RunMetricsCollector:
     model_runtime: ModelRuntime = "local"
+    model: str | None = None
+    prompt_version: str | None = None
+    provider: str | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _calls: list[CallMetrics] = field(default_factory=list)
 
@@ -215,6 +218,9 @@ class RunMetricsCollector:
             "total_tokens": total_tokens,
             "estimated_cost_usd": estimated_cost_usd,
             "model_runtime": self.model_runtime,
+            "provider": self.provider,
+            "model": self.model,
+            "prompt_version": self.prompt_version,
             "judge_calls": roast_calls,
             "debate_calls": debate_calls_ex_revote,
             "revote_calls": revote_calls,

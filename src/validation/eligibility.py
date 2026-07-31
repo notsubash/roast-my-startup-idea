@@ -1,6 +1,6 @@
 """Deterministic review-eligibility guards for Phase 4 triggers.
 
-ponytail: boolean predicates only; Phase 5 calibrates thresholds (age, strength, count).
+ponytail: boolean predicates only; thresholds (age, strength, count) calibrate against human labels later.
 """
 
 from __future__ import annotations

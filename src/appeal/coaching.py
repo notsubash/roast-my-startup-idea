@@ -189,7 +189,7 @@ def criterion_artifact_match(
     ask = (evidence_ask or "").strip()
     if not corpus or not ask:
         return "no_artifacts"
-    # ponytail: Jaccard thresholds are heuristic; Phase 5 calibrates against human labels.
+    # ponytail: Jaccard thresholds are heuristic; calibrate against human labels later.
     best = max(_token_jaccard(ask, item) for item in corpus)
     if best >= 0.35:
         return "matched"

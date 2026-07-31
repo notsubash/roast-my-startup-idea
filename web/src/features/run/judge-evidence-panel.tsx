@@ -212,20 +212,50 @@ export function JudgeEvidencePanel({
                   Sources
                 </p>
                 <ul className="mt-2 space-y-1.5">
-                  {verdict.citations.map((cite) => (
-                    <li key={`${cite.url}-${cite.claim}`} className="font-sans text-sm text-ink">
-                      <span>{cite.claim}</span>
-                      {" — "}
-                      <a
-                        href={cite.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-info underline underline-offset-2"
-                      >
-                        {cite.title?.trim() || cite.url}
-                      </a>
-                    </li>
-                  ))}
+                  {verdict.citations.map((cite) => {
+                    const support = cite.support ?? "unknown";
+                    const supportLabel =
+                      support === "supported"
+                        ? "Supported"
+                        : support === "unsupported"
+                          ? "Unsupported"
+                          : support === "stale"
+                            ? "Stale source"
+                            : null;
+                    const href = cite.url?.trim();
+                    return (
+                      <li key={`${href || "no-url"}-${cite.claim}`} className="font-sans text-sm text-ink">
+                        <span>{cite.claim}</span>
+                        {href ? (
+                          <>
+                            {" — "}
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-info underline underline-offset-2"
+                            >
+                              {cite.title?.trim() || href}
+                            </a>
+                          </>
+                        ) : null}
+                        {supportLabel ? (
+                          <span
+                            className={cn(
+                              "ml-2 text-xs font-medium",
+                              support === "supported"
+                                ? "text-pass"
+                                : support === "stale"
+                                  ? "text-conditional"
+                                  : "text-fail",
+                            )}
+                          >
+                            {supportLabel}
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ) : null}
