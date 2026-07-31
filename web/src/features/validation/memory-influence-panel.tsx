@@ -9,7 +9,7 @@
  * FORM: Operate extension inside Case assist panels.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -34,10 +34,12 @@ export function MemoryInfluencePanel({
   const [excludedIds, setExcludedIds] = useState<string[]>(
     () => influence?.excluded_ids ?? [],
   );
-
-  useEffect(() => {
+  const [prevInfluence, setPrevInfluence] = useState(influence);
+  // ponytail: adjust local mirror when server influence identity changes (React render sync).
+  if (influence !== prevInfluence) {
+    setPrevInfluence(influence);
     setExcludedIds(influence?.excluded_ids ?? []);
-  }, [influence]);
+  }
 
   const excludeMutation = useMutation({
     mutationFn: ({ id, exclude }: { id: string; exclude: boolean }) =>

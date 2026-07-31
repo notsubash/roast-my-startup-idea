@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -144,6 +144,7 @@ export function PostRoastHandoff({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [selectionSeeded, setSelectionSeeded] = useState(false);
   const [focusExperimentId, setFocusExperimentId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(!compact);
   const caseHref = caseValidationHref(workspaceId, focusExperimentId);
@@ -195,13 +196,16 @@ export function PostRoastHandoff({
     });
   };
 
-  useEffect(() => {
-    if (!compact && !caseQuery.isLoading && pendingItems.length > 0) {
-      ensureDefaultSelection();
-    }
-    // ponytail: only seed once when Case match loads; user can clear selection after.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot seed
-  }, [compact, caseQuery.isLoading, pendingItems.length]);
+  // ponytail: one-shot seed when Case match loads; user can clear selection after.
+  if (
+    !selectionSeeded &&
+    !compact &&
+    !caseQuery.isLoading &&
+    pendingItems.length > 0
+  ) {
+    setSelectionSeeded(true);
+    ensureDefaultSelection();
+  }
 
   const mutation = useMutation({
     mutationFn: async (indices: number[]) => {

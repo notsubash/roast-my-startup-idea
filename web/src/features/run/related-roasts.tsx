@@ -42,22 +42,33 @@ function useMemoryProductState(): string | null {
   const [label, setLabel] = useState<string | null>(null);
 
   useEffect(() => {
-    const settings = loadAdvancedSettings();
-    if (!settings.enable_project_memory) {
-      setLabel("Memory: off for new runs");
-      return;
-    }
-    const base = getApiBaseUrl().replace(/\/api\/?$/, "");
-    void fetch(`${base}/health`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { memory_retrieval?: string } | null) => {
+    let cancelled = false;
+    // Async so setState is not synchronous inside the effect body (react-hooks/set-state-in-effect).
+    void (async () => {
+      const settings = loadAdvancedSettings();
+      if (!settings.enable_project_memory) {
+        if (!cancelled) setLabel("Memory: off for new runs");
+        return;
+      }
+      const base = getApiBaseUrl().replace(/\/api\/?$/, "");
+      try {
+        const res = await fetch(`${base}/health`);
+        const data: { memory_retrieval?: string } | null = res.ok
+          ? await res.json()
+          : null;
+        if (cancelled) return;
         if (data?.memory_retrieval === "semantic") {
           setLabel("Memory: by meaning");
         } else {
           setLabel("Memory: most recent");
         }
-      })
-      .catch(() => setLabel("Memory: on"));
+      } catch {
+        if (!cancelled) setLabel("Memory: on");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return label;

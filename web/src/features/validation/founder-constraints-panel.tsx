@@ -8,7 +8,7 @@
  * FORM: Operate settings strip, not a modal.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,19 +56,22 @@ export function FounderConstraintsPanel({ workspaceId }: FounderConstraintsPanel
   });
   const [draft, setDraft] = useState<FounderConstraints>(EMPTY);
   const [dirty, setDirty] = useState(false);
-
-  useEffect(() => {
-    if (!query.data) return;
-    if (!dirty) {
-      setDraft(query.data);
-      return;
+  const [prevData, setPrevData] = useState(query.data);
+  // ponytail: mirror server constraints into draft without an effect (set-state-in-effect).
+  if (query.data !== prevData) {
+    setPrevData(query.data);
+    if (query.data) {
+      if (!dirty) {
+        setDraft(query.data);
+      } else {
+        // Keep local edits; only sync exclusion list from server (memory panel writes).
+        setDraft((current) => ({
+          ...current,
+          excluded_memory_ids: query.data.excluded_memory_ids,
+        }));
+      }
     }
-    // Keep local edits; only sync exclusion list from server (memory panel writes).
-    setDraft((current) => ({
-      ...current,
-      excluded_memory_ids: query.data.excluded_memory_ids,
-    }));
-  }, [query.data, dirty]);
+  }
 
   const saveMutation = useMutation({
     mutationFn: async () => {

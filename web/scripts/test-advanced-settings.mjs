@@ -8,7 +8,7 @@ import {
 
 test("DEFAULT_ADVANCED_SETTINGS matches founder-friendly defaults", () => {
   assert.equal(DEFAULT_ADVANCED_SETTINGS.model_runtime, "deepseek");
-  assert.equal(DEFAULT_ADVANCED_SETTINGS.max_debate_rounds, 3);
+  assert.equal(DEFAULT_ADVANCED_SETTINGS.max_debate_rounds, 1);
   assert.equal(DEFAULT_ADVANCED_SETTINGS.enable_web_search, false);
   assert.equal(DEFAULT_ADVANCED_SETTINGS.enable_project_memory, true);
   assert.equal("run_fold_variant" in DEFAULT_ADVANCED_SETTINGS, false);

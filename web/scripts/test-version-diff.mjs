@@ -72,10 +72,16 @@ const current = [
 const diff = computeVersionDiff(prior, current);
 assert.ok(diff);
 assert.ok(diff.scoreDelta > 0);
-assert.ok(diff.removed.some((item) => item.text.includes("willingness")));
-assert.ok(diff.added.some((item) => item.judge === "pm" && item.text.includes("SMB")));
+assert.ok(
+  diff.changed.some(
+    (item) => item.judge === "customer" && item.before.includes("willingness"),
+  ),
+);
+assert.ok(
+  diff.changed.some((item) => item.judge === "pm" && item.after.includes("SMB")),
+);
 assert.ok(diff.evidenceAdded.some((item) => item.text.includes("pilot")));
-assert.match(diff.reasonSummary, /improved|addressed/i);
+assert.match(diff.reasonSummary, /reframed|proof ask/i);
 
 const sameConcernPrior = [
   {

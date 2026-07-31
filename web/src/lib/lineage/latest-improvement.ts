@@ -37,13 +37,13 @@ export function deriveLatestImprovementFromVersionDiff(
   diff: VersionDiff,
 ): LatestImprovement | null {
   // Phase 3: founder progress is concern/evidence/decision change, not score delta.
+  // Unchanged blockers are noise here — they are not movement.
   const hasMovement =
     diff.removed.length > 0 ||
     diff.added.length > 0 ||
     diff.changed.length > 0 ||
     diff.evidenceAdded.length > 0 ||
     diff.resolved.length > 0 ||
-    diff.unchangedBlockers.length > 0 ||
     diff.decisionChanged;
 
   if (!hasMovement) return null;

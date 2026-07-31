@@ -32,6 +32,7 @@ export function stubValidationMutations(
     mapEvidenceMutation: noop,
     saveEvidenceMutation: noop,
     suggestExperimentMutation: noop,
+    planFalsificationMutation: noop,
     competitorScanMutation: noop,
     extractAssumptionsMutation: noop,
     persistAssumptionsMutation: noop,

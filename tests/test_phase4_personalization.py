@@ -168,7 +168,9 @@ class Phase4PersonalizationTest(unittest.TestCase):
             current_version=version,
             baseline_version_id=version.id if version else None,
         )
-        self.assertIn(second.id, after.fingerprint)
+        # Fingerprint keeps lexicographically-last evidence id + count (ev:{id}:{n}).
+        self.assertRegex(after.fingerprint, r"^ev:[0-9a-f-]+:2$")
+        self.assertIn(max(first.id, second.id), after.fingerprint)
         self.assertNotEqual(before.fingerprint, after.fingerprint)
 
     def test_evidence_defaults_occurred_at(self):

@@ -111,10 +111,10 @@ def compare_debate_results(
         metrics_b = by_id_b[idea_id].get("run_metrics") or {}
         cost_a, cost_b = metrics_a.get("estimated_cost_usd"), metrics_b.get("estimated_cost_usd")
         lat_a, lat_b = metrics_a.get("total_seconds"), metrics_b.get("total_seconds")
-        if isinstance(cost_a, (int, float)) and isinstance(cost_b, (int, float)):
+        if isinstance(cost_a, int | float) and isinstance(cost_b, int | float):
             measured_costs_a.append(float(cost_a))
             measured_costs_b.append(float(cost_b))
-        if isinstance(lat_a, (int, float)) and isinstance(lat_b, (int, float)):
+        if isinstance(lat_a, int | float) and isinstance(lat_b, int | float):
             measured_latency_a.append(float(lat_a))
             measured_latency_b.append(float(lat_b))
         per_idea.append(
