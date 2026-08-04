@@ -3,6 +3,7 @@ import { test, expect } from "../fixtures/test";
 import { createLaunchReadyWorkspace } from "../fixtures/readiness";
 import {
   createStubRun,
+  expandJudgeDetail,
   expectStubJudgeVerdicts,
   fetchRunEvents,
   getRunStatus,
@@ -85,6 +86,8 @@ test.describe.serial(
           page.locator("details").filter({ hasText: "Advanced model output" }),
         ),
       ).toBeVisible();
+      // Completed runs hide scores behind Advanced model output (a11y tree).
+      await expandJudgeDetail(page);
       await expect(
         page.getByRole("list", { name: "Judge scores" }).getByRole("listitem"),
       ).toHaveCount(5);
@@ -104,12 +107,6 @@ test.describe.serial(
       const proofBox = await page
         .getByRole("region", { name: "Next proof step" })
         .boundingBox();
-      const scoresDetails = page.locator("details").filter({ hasText: "Advanced model output" });
-      const scoresSummary = scoresDetails.locator(":scope > summary");
-      if ((await scoresSummary.count()) > 0) {
-        const isOpen = await scoresDetails.evaluate((el) => (el as HTMLDetailsElement).open);
-        if (!isOpen) await scoresSummary.click();
-      }
       const scoresBox = await page
         .getByRole("list", { name: "Judge scores" })
         .boundingBox();
