@@ -12,6 +12,7 @@ from idea_context import idea_display_summary
 from modeling import build_chat_model
 from research.service import (
     ResearchContext,
+    ResearchOutcome,
     TavilyHttpClient,
     build_research_context,
     decide_web_search_usage,
@@ -120,13 +121,22 @@ def build_research_context_for_run(
     startup_idea: str,
     settings: Settings,
     model,
-) -> ResearchContext | None:
+) -> ResearchOutcome:
     if not request.enable_web_search:
-        return None
+        return ResearchOutcome(status="not_requested")
 
     tavily_key = os.getenv("TAVILY_API_KEY")
     if not tavily_key:
-        return None
+        return ResearchOutcome(
+            status="unavailable",
+            detail="Web search was requested but TAVILY_API_KEY is not configured.",
+            context=ResearchContext(
+                query="",
+                findings=[],
+                status="unavailable",
+                detail="Web search was requested but TAVILY_API_KEY is not configured.",
+            ),
+        )
 
     try:
         search_decision = decide_web_search_usage(
@@ -134,18 +144,51 @@ def build_research_context_for_run(
             startup_idea=startup_idea,
         )
         if not search_decision.use_search:
-            return None
+            detail = "Policy skipped live search for this idea."
+            return ResearchOutcome(
+                status="policy_skipped",
+                detail=detail,
+                context=ResearchContext(
+                    query=search_decision.query or "",
+                    findings=[],
+                    status="policy_skipped",
+                    detail=detail,
+                ),
+            )
 
-        return build_research_context(
+        context = build_research_context(
             startup_idea=startup_idea,
             tavily_client=TavilyHttpClient(tavily_key),
             max_results=settings.web_search_max_results,
             enabled=True,
             decision=search_decision,
         )
+        if context is None:
+            detail = "Web research unavailable."
+            return ResearchOutcome(
+                status="unavailable",
+                detail=detail,
+                context=ResearchContext(
+                    query="",
+                    findings=[],
+                    status="unavailable",
+                    detail=detail,
+                ),
+            )
+        return ResearchOutcome(status=context.status, context=context, detail=context.detail)
     except Exception as exc:
         logger.warning("Web research skipped for API run: %s", exc)
-        return None
+        detail = f"Web research failed: {exc}"
+        return ResearchOutcome(
+            status="unavailable",
+            detail=detail,
+            context=ResearchContext(
+                query="",
+                findings=[],
+                status="unavailable",
+                detail=detail,
+            ),
+        )
 
 
 _idea_store = None

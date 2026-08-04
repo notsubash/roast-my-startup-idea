@@ -36,12 +36,15 @@ export function deriveEvidenceProgress(appeal: AppealResult) {
 export function deriveLatestImprovementFromVersionDiff(
   diff: VersionDiff,
 ): LatestImprovement | null {
+  // Phase 3: founder progress is concern/evidence/decision change, not score delta.
+  // Unchanged blockers are noise here — they are not movement.
   const hasMovement =
-    diff.scoreDelta !== 0 ||
     diff.removed.length > 0 ||
     diff.added.length > 0 ||
     diff.changed.length > 0 ||
-    diff.evidenceAdded.length > 0;
+    diff.evidenceAdded.length > 0 ||
+    diff.resolved.length > 0 ||
+    diff.decisionChanged;
 
   if (!hasMovement) return null;
 
@@ -51,9 +54,10 @@ export function deriveLatestImprovementFromVersionDiff(
     parts.push(`${n} proof ask${n === 1 ? "" : "s"} updated.`);
   }
   const topConcern =
+    diff.resolved[0]?.text ??
     diff.changed[0]?.after ??
     diff.added[0]?.text ??
-    (diff.removed[0] ? `Cleared: ${diff.removed[0].text}` : null);
+    (diff.removed[0] ? `No longer named: ${diff.removed[0].text}` : null);
   if (topConcern) {
     parts.push(`Top concern: ${topConcern}`);
   }
@@ -68,14 +72,14 @@ export function deriveLatestImprovementFromVersionDiff(
 }
 
 export function hasAppealMovement(appeal: AppealResult): boolean {
-  const progress = deriveEvidenceProgress(appeal);
-  if (progress.scoreDelta != null && progress.scoreDelta !== 0) return true;
-
   const outcomes = appeal.evidenceOutcomes ?? [];
-  if (outcomes.some((item) => item.targeted && item.outcome === "Evidence met")) {
-    return true;
-  }
-  return outcomes.some((item) => item.scoreDelta > 0);
+  return outcomes.some(
+    (item) =>
+      item.outcome === "Ask matched" ||
+      item.outcome === "Ask partially matched" ||
+      item.outcome === "Ask unmatched" ||
+      item.outcome === "Judge changed",
+  );
 }
 
 export function deriveLatestImprovementFromAppeal(

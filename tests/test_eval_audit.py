@@ -66,7 +66,8 @@ def _sample_grade() -> IdeaAuditGrade:
 class EvalAuditTest(unittest.TestCase):
     def test_load_and_filter_golden_ideas(self):
         ideas = load_golden_ideas()
-        self.assertEqual(len(ideas), 12)
+        # Dataset grew past the original 12; guard size + filter, not a frozen count.
+        self.assertGreaterEqual(len(ideas), 12)
         filtered = filter_ideas(ideas, idea_ids=["smartpatch", "metrics_strong"])
         self.assertEqual(len(filtered), 2)
 

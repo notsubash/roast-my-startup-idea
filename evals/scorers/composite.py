@@ -8,6 +8,7 @@ from evals.scorers.appeal import score_appeal_discrimination
 from evals.scorers.debate_readability import score_debate_readability
 from evals.scorers.lens import score_lens_differentiation
 from evals.scorers.reliability import score_reliability
+from evals.scorers.trust import score_trust
 
 
 def score_idea_result(
@@ -30,6 +31,7 @@ def score_idea_result(
     )
     lens = score_lens_differentiation(verdicts)
     debate_readability = score_debate_readability(debate_result, verdicts=verdicts)
+    trust = score_trust(result)
 
     legacy_output = reliability.get("fix_fields_legacy") or reliability.get("synthesis_legacy")
     revote_legacy = reliability.get("revote_legacy", True)
@@ -76,5 +78,6 @@ def score_idea_result(
         "lens": lens,
         "debate_readability": debate_readability,
         "appeal": appeal,
+        "trust": trust,
         "passed": passed,
     }

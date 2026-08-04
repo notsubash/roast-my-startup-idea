@@ -31,11 +31,11 @@ test("normalizeTargetJudges keeps panel order and drops unknown ids", () => {
 test("appealEvidenceOutcome follows score delta", () => {
   assert.equal(
     appealEvidenceOutcome(BASELINE, { ...BASELINE, score: 6 }),
-    "Evidence met",
+    "Judge changed",
   );
   assert.equal(
     appealEvidenceOutcome(BASELINE, { ...BASELINE, score: 4 }),
-    "Not met",
+    "Judge unchanged",
   );
   assert.equal(
     appealEvidenceOutcome(
@@ -51,7 +51,7 @@ test("appealJudgeOutcomes marks targeted judges", () => {
   const outcomes = appealJudgeOutcomes([BASELINE], [revised], ["vc"]);
   assert.equal(outcomes.length, 1);
   assert.equal(outcomes[0]?.targeted, true);
-  assert.equal(outcomes[0]?.outcome, "Evidence met");
+  assert.equal(outcomes[0]?.outcome, "Judge changed");
 });
 
 test("assessAppealCoaching flags generic and duplicate asks", () => {
@@ -130,5 +130,5 @@ test("summarizeEvidenceOutcomes describes targeted outcomes", () => {
     [{ ...BASELINE, score: 6 }],
     ["vc"],
   );
-  assert.match(summarizeEvidenceOutcomes(outcomes), /targeted judge.*met/i);
+  assert.match(summarizeEvidenceOutcomes(outcomes), /targeted judge.*changed/i);
 });

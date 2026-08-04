@@ -9,7 +9,12 @@ import {
   parseCompetitorEvidenceContent,
 } from "@/features/validation/competitor-evidence";
 import { CompetitorIntelCards } from "@/features/validation/competitor-intel-cards";
-import type { CompetitorIntelItem } from "@/lib/api/workspaces";
+import {
+  updateAssumption,
+  type Assumption,
+  type AssumptionLinkProposal,
+  type CompetitorIntelItem,
+} from "@/lib/api/workspaces";
 import { Button } from "@/ui/button";
 import {
   Dialog,
@@ -22,17 +27,24 @@ import {
 import { Label } from "@/ui/label";
 import { Textarea } from "@/ui/textarea";
 
+import {
+  AssumptionLinkReview,
+  type ReviewableAssumptionLink,
+} from "./assumption-link-review";
+import { competitorEvidenceSource, confirmProvenance, toastUndoDelete } from "./assist-writeback";
 import type { ValidationMutations } from "./use-validation-mutations";
 
 const EVIDENCE_TYPES = Object.entries(EVIDENCE_TYPE_LABEL);
 
 export function EvidenceDialog({
+  workspaceId,
   open,
   onOpenChange,
   mutations,
   evidenceType,
   evidenceContent,
-  mappedAssumptionIds,
+  assumptions,
+  linkProposals,
   mapRationale,
   competitorIntel,
   competitorScanResult,
@@ -42,14 +54,17 @@ export function EvidenceDialog({
   onEvidenceContentChange,
   onEvidenceEditToggle,
   onMapSuccess,
+  onLinkProposalsChange,
   onReset,
 }: {
+  workspaceId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mutations: ValidationMutations;
   evidenceType: string;
   evidenceContent: string;
-  mappedAssumptionIds: string[];
+  assumptions: Assumption[];
+  linkProposals: ReviewableAssumptionLink[];
   mapRationale: string | null;
   competitorIntel: CompetitorIntelItem[];
   competitorScanResult: string | null;
@@ -58,7 +73,12 @@ export function EvidenceDialog({
   onEvidenceTypeChange: (value: string) => void;
   onEvidenceContentChange: (value: string) => void;
   onEvidenceEditToggle: () => void;
-  onMapSuccess: (res: { suggested_assumption_ids: string[]; rationale: string | null }) => void;
+  onMapSuccess: (res: {
+    suggested_assumption_ids: string[];
+    rationale: string | null;
+    link_proposals: AssumptionLinkProposal[];
+  }) => void;
+  onLinkProposalsChange: (links: ReviewableAssumptionLink[]) => void;
   onReset: () => void;
 }) {
   const { mapEvidenceMutation, saveEvidenceMutation } = mutations;
@@ -112,8 +132,8 @@ export function EvidenceDialog({
 
         {competitorScanResult ? (
           <p className="font-sans text-xs text-ink-muted">
-            Competitor research draft for Case evidence — Pitch keeps the short alternatives list.
-            Confirm links and strength before saving.
+            Competitor research draft for Case evidence — Pitch keeps the short
+            alternatives list. Confirm links and strength before saving.
           </p>
         ) : null}
 
@@ -163,12 +183,18 @@ export function EvidenceDialog({
           )}
         </div>
 
-        {mappedAssumptionIds.length > 0 && (
+        {linkProposals.length > 0 && (
           <p className="font-sans text-sm text-ink-muted">
-            Suggested links: {mappedAssumptionIds.length} assumption(s)
+            Suggested links: {linkProposals.length} assumption(s)
             {mapRationale ? ` — ${mapRationale}` : ""}
           </p>
         )}
+
+        <AssumptionLinkReview
+          assumptions={assumptions}
+          links={linkProposals}
+          onChange={onLinkProposalsChange}
+        />
 
         <Button
           type="button"
@@ -203,20 +229,79 @@ export function EvidenceDialog({
           </Button>
           <Button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              const acceptedLinks = linkProposals.filter((link) => link.accepted);
+              const competitorSource = competitorEvidenceSource(competitorIntel);
               saveEvidenceMutation.mutate(
                 {
                   type: evidenceType,
                   content: evidenceContent,
                   strength: evidenceType === "ai_research" ? "weak" : "moderate",
-                  source: null,
-                  occurred_at: null,
-                  assumption_ids: mappedAssumptionIds,
+                  source: competitorSource,
+                  occurred_at:
+                    competitorIntel.length > 0 ? new Date().toISOString() : null,
+                  assumption_ids: acceptedLinks.map((link) => link.assumption_id),
+                  assumption_links: acceptedLinks.map((link) => ({
+                    assumption_id: link.assumption_id,
+                    direction: link.direction,
+                    rationale: link.rationale ?? null,
+                  })),
                   experiment_id: null,
+                  ai_provenance:
+                    competitorIntel.length > 0
+                      ? confirmProvenance({ assist_type: "competitor_scan" })
+                      : acceptedLinks.length > 0
+                        ? confirmProvenance({ assist_type: "map_evidence" })
+                        : null,
                 },
-                { onSuccess: discardAndClose },
-              )
-            }
+                {
+                  onSuccess: async () => {
+                    const directed = acceptedLinks.filter(
+                      (link) =>
+                        link.direction === "supports" ||
+                        link.direction === "contradicts",
+                    );
+                    const priorStatuses = new Map(
+                      directed.map((link) => {
+                        const match = assumptions.find((a) => a.id === link.assumption_id);
+                        return [link.assumption_id, match?.status ?? "untested"] as const;
+                      }),
+                    );
+                    try {
+                      await Promise.all(
+                        directed.map((link) =>
+                          updateAssumption(workspaceId, link.assumption_id, {
+                            status:
+                              link.direction === "supports"
+                                ? "supported"
+                                : "contradicted",
+                            ai_provenance: confirmProvenance({
+                              assist_type: "map_evidence",
+                            }),
+                          }),
+                        ),
+                      );
+                      if (directed.length > 0) {
+                        toastUndoDelete("Evidence logged", async () => {
+                          await Promise.all(
+                            [...priorStatuses.entries()].map(([id, status]) =>
+                              updateAssumption(workspaceId, id, { status }),
+                            ),
+                          );
+                          mutations.invalidate();
+                        });
+                      }
+                    } catch {
+                      toast.error(
+                        "Evidence saved, but an assumption status could not update",
+                      );
+                    }
+                    mutations.invalidate();
+                    discardAndClose();
+                  },
+                },
+              );
+            }}
             disabled={evidenceContent.length < 1 || saveEvidenceMutation.isPending}
           >
             {saveEvidenceMutation.isPending && (

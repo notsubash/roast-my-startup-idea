@@ -89,6 +89,19 @@ class ModeratorNodeTest(unittest.TestCase):
         self.assertIn("VC (FAIL, 3/10)", prompt)
         self.assertIn("VC (CONDITIONAL, 5/10)", prompt)
 
+    def test_moderator_prompt_template_is_evidence_aware(self):
+        from config import PROMPTS_DIR
+
+        text = (PROMPTS_DIR / "moderator_node_prompt.jinja2").read_text(encoding="utf-8")
+        self.assertIn("missing proof alone is not a blocker", text.lower())
+        self.assertIn(
+            "never choose no-go merely because two or more judges are fail",
+            text.lower(),
+        )
+        self.assertIn("absence of proof alone", text.lower())
+        self.assertIn("contradictory evidence", text.lower())
+        self.assertIn("not a startup grade", text.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

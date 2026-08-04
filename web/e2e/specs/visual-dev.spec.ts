@@ -17,33 +17,25 @@ test.describe("visual regression — /dev states", { tag: ["@core", "@visual"] }
   test("ErrorState panel", async ({ page }) => {
     const panel = page.getByTestId("dev-error-state");
     await panel.scrollIntoViewIfNeeded();
-    await expect(panel).toHaveScreenshot("dev-error-state.png", {
-      maxDiffPixelRatio: 0.02,
-    });
+    await expect(panel).toHaveScreenshot("dev-error-state.png");
   });
 
   test("EmptyState panel", async ({ page }) => {
     const panel = page.getByTestId("dev-empty-state");
     await panel.scrollIntoViewIfNeeded();
-    await expect(panel).toHaveScreenshot("dev-empty-state.png", {
-      maxDiffPixelRatio: 0.02,
-    });
+    await expect(panel).toHaveScreenshot("dev-empty-state.png");
   });
 
   test("Skeleton panel", async ({ page }) => {
     const panel = page.getByTestId("dev-skeleton");
     await panel.scrollIntoViewIfNeeded();
-    await expect(panel).toHaveScreenshot("dev-skeleton.png", {
-      maxDiffPixelRatio: 0.02,
-    });
+    await expect(panel).toHaveScreenshot("dev-skeleton.png");
   });
 
   test("Offline banner panel", async ({ page }) => {
     const panel = page.getByTestId("dev-offline-banner");
     await panel.scrollIntoViewIfNeeded();
-    await expect(panel).toHaveScreenshot("dev-offline-banner.png", {
-      maxDiffPixelRatio: 0.02,
-    });
+    await expect(panel).toHaveScreenshot("dev-offline-banner.png");
   });
 
   for (const id of [
@@ -58,9 +50,7 @@ test.describe("visual regression — /dev states", { tag: ["@core", "@visual"] }
       await panel.scrollIntoViewIfNeeded();
       // Baselines are Linux Chromium. Refresh via Actions "Update visual snapshots"
       // — do not `--update-snapshots` on Windows (font AA drifts on tall panels).
-      await expect(panel).toHaveScreenshot(`${id}.png`, {
-        maxDiffPixelRatio: 0.02,
-      });
+      await expect(panel).toHaveScreenshot(`${id}.png`);
     });
   }
 });

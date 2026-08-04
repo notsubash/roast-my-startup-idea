@@ -12,10 +12,12 @@ from api.routes.runs import _run_list_item
 from api.run_manager import RunManager, get_run_manager
 from api.schemas import RunListResponse
 from api.workspace_store import WorkspaceStore, get_workspace_store
+from observability.assist_events import log_assist_event
 from validation.checklist import build_checklist
 from validation.competitor_scan import competitor_scan
 from validation.confidence import compute_confidence
 from validation.context import build_validation_overview
+from validation.eligibility import evaluate_review_eligibility
 from validation.export import export_judge_brief, export_workspace_markdown, sanitize_export_slug
 from validation.fixtures import seed_sample_workspace
 from validation.llm.assumptions import extract_assumptions
@@ -23,21 +25,25 @@ from validation.llm.clarify import clarify_field
 from validation.llm.coach import validation_coach
 from validation.llm.draft import draft_from_notes
 from validation.llm.evidence_map import map_evidence_to_assumptions
-from validation.llm.experiments import suggest_experiment
+from validation.llm.experiments import plan_falsification, suggest_experiment
 from validation.llm.interviews import suggest_interview_questions
 from validation.llm.readiness import readiness_briefing
 from validation.llm.revise import revise_from_evidence
 from validation.llm.summarize import summarize_interview
 from validation.llm.weekly_review import weekly_review
+from validation.provenance import build_assist_provenance
 from validation.readiness import evaluate_readiness
 from validation.schemas import (
+    AssistEventRequest,
     Assumption,
+    BeliefUpdate,
     ChecklistResponse,
     ClarifyFieldRequest,
     ClarifyFieldResponse,
     CompetitorScanResponse,
     ConfidenceResponse,
     CreateAssumptionRequest,
+    CreateBeliefUpdateRequest,
     CreateEvidenceRequest,
     CreateExperimentRequest,
     CreateInterviewRequest,
@@ -47,14 +53,18 @@ from validation.schemas import (
     DraftFromNotesRequest,
     DraftFromNotesResponse,
     Evidence,
+    ExcludeMemoryRequest,
     Experiment,
     ExtractAssumptionsResponse,
+    FalsificationPlanResponse,
+    FounderConstraints,
     InterviewNote,
     MapEvidenceRequest,
     MapEvidenceResponse,
     PersistAssumptionsRequest,
     ReadinessBriefingResponse,
     ReadinessResponse,
+    ReviewEligibility,
     ReviseFromEvidenceRequest,
     ReviseFromEvidenceResponse,
     SuggestExperimentRequest,
@@ -77,6 +87,7 @@ from validation.schemas import (
     WorkspaceDetailResponse,
     WorkspaceListResponse,
 )
+from validation.stage_context import build_stage_snapshot, cross_idea_insight_lines
 from validation.versioning import build_change_summary, compute_worksheet_diff
 
 logger = logging.getLogger(__name__)
@@ -94,6 +105,39 @@ def _require_version(store: WorkspaceStore, workspace_id: str) -> WorksheetVersi
     if version is None:
         raise HTTPException(status_code=404, detail="worksheet version not found")
     return version
+
+
+def _load_cross_idea_lines(constraints: FounderConstraints) -> list[str]:
+    if not constraints.cross_idea_memory:
+        return []
+    try:
+        from memory.factory import build_idea_store
+        from memory.identity import LOCAL_USER
+
+        records = build_idea_store().list_recent(LOCAL_USER, limit=3)
+        return cross_idea_insight_lines(records)
+    except Exception:
+        logger.exception("cross-idea memory load failed; continuing workspace-only")
+        return []
+
+
+def _assist_stage(
+    store: WorkspaceStore,
+    workspace_id: str,
+    *,
+    focus_stage=None,
+):
+    constraints = store.get_founder_constraints(workspace_id)
+    return build_stage_snapshot(
+        assumptions=store.list_assumptions(workspace_id),
+        evidence=store.list_evidence(workspace_id),
+        experiments=store.list_experiments(workspace_id),
+        belief_updates=store.list_belief_updates(workspace_id),
+        assist_events=store.list_assist_events(workspace_id),
+        focus_stage=focus_stage,
+        constraints=constraints,
+        cross_idea_lines=_load_cross_idea_lines(constraints),
+    ), constraints
 
 
 def _detail(store: WorkspaceStore, workspace_id: str) -> WorkspaceDetailResponse:
@@ -429,7 +473,24 @@ def persist_assumptions(
     store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
 ) -> ExtractAssumptionsResponse:
     _require_workspace(store, workspace_id)
-    saved = store.insert_assumptions(workspace_id, body.assumptions)
+    confirmed = build_assist_provenance("extract_assumptions", confirmed=True)
+    stamped = [item.model_copy(update={"ai_provenance": confirmed}) for item in body.assumptions]
+    saved = store.insert_assumptions(workspace_id, stamped)
+    for item in saved:
+        store.record_assist_event(
+            workspace_id,
+            assist_type="extract_assumptions",
+            outcome="accepted",
+            object_type="assumption",
+            object_id=item.id,
+        )
+        log_assist_event(
+            workspace_id=workspace_id,
+            assist_type="extract_assumptions",
+            outcome="accepted",
+            object_type="assumption",
+            object_id=item.id,
+        )
     return ExtractAssumptionsResponse(assumptions=saved)
 
 
@@ -510,6 +571,85 @@ def create_evidence(
         return store.create_evidence(workspace_id, body)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{workspace_id}/belief-updates", response_model=list[BeliefUpdate])
+def list_belief_updates(
+    workspace_id: str,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> list[BeliefUpdate]:
+    _require_workspace(store, workspace_id)
+    return store.list_belief_updates(workspace_id)
+
+
+@router.post("/{workspace_id}/belief-updates", response_model=BeliefUpdate, status_code=201)
+def create_belief_update(
+    workspace_id: str,
+    body: CreateBeliefUpdateRequest,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> BeliefUpdate:
+    _require_workspace(store, workspace_id)
+    try:
+        return store.create_belief_update(workspace_id, body)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{workspace_id}/review-eligibility", response_model=ReviewEligibility)
+def get_review_eligibility(
+    workspace_id: str,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> ReviewEligibility:
+    _require_workspace(store, workspace_id)
+    version = store.get_current_version(workspace_id)
+    baseline = store.get_last_run_version_id(workspace_id)
+    constraints = store.get_founder_constraints(workspace_id)
+    return evaluate_review_eligibility(
+        evidence=store.list_evidence(workspace_id),
+        experiments=store.list_experiments(workspace_id),
+        current_version=version,
+        baseline_version_id=baseline,
+        weekly_cadence=constraints.weekly_cadence,
+        last_weekly_review_at=store.get_last_weekly_review_at(workspace_id),
+    )
+
+
+@router.get("/{workspace_id}/founder-constraints", response_model=FounderConstraints)
+def get_founder_constraints(
+    workspace_id: str,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> FounderConstraints:
+    _require_workspace(store, workspace_id)
+    return store.get_founder_constraints(workspace_id)
+
+
+@router.put("/{workspace_id}/founder-constraints", response_model=FounderConstraints)
+def put_founder_constraints(
+    workspace_id: str,
+    body: FounderConstraints,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> FounderConstraints:
+    _require_workspace(store, workspace_id)
+    return store.set_founder_constraints(workspace_id, body)
+
+
+@router.post("/{workspace_id}/memory/exclude", response_model=FounderConstraints)
+def exclude_memory_citation(
+    workspace_id: str,
+    body: ExcludeMemoryRequest,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> FounderConstraints:
+    """Quarantine or restore a memory id — never mutates belief/evidence rows."""
+    _require_workspace(store, workspace_id)
+    current = store.get_founder_constraints(workspace_id)
+    excluded = list(current.excluded_memory_ids)
+    if body.exclude:
+        if body.memory_id not in excluded:
+            excluded.append(body.memory_id)
+    else:
+        excluded = [mid for mid in excluded if mid != body.memory_id]
+    updated = current.model_copy(update={"excluded_memory_ids": excluded})
+    return store.set_founder_constraints(workspace_id, updated)
 
 
 @router.patch("/{workspace_id}/evidence/{evidence_id}", response_model=Evidence)
@@ -672,7 +812,13 @@ def assist_extract_assumptions(
     except Exception as exc:
         logger.exception("extract-assumptions failed")
         raise HTTPException(status_code=503, detail="AI extract unavailable") from exc
-    return ExtractAssumptionsResponse(assumptions=assumptions)
+    draft = build_assist_provenance("extract_assumptions", confirmed=False)
+    stamped = [a.model_copy(update={"ai_provenance": draft}) for a in assumptions]
+    store.record_assist_event(workspace_id, assist_type="extract_assumptions", outcome="proposed")
+    log_assist_event(
+        workspace_id=workspace_id, assist_type="extract_assumptions", outcome="proposed"
+    )
+    return ExtractAssumptionsResponse(assumptions=stamped)
 
 
 @router.post(
@@ -717,11 +863,34 @@ def assist_suggest_experiment(
             assumptions,
             focus_assumption=focus,
             checklist_stage=body.checklist_stage,
+            constraints=store.get_founder_constraints(workspace_id),
         )
     except Exception as exc:
         logger.exception("suggest-experiment failed")
         raise HTTPException(status_code=503, detail="AI assist unavailable") from exc
     return SuggestExperimentResponse(experiment=experiment)
+
+
+@router.post(
+    "/{workspace_id}/assist/falsification-plan",
+    response_model=FalsificationPlanResponse,
+)
+def assist_falsification_plan(
+    workspace_id: str,
+    body: SuggestExperimentRequest,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> FalsificationPlanResponse:
+    version, assumptions, _, _, _ = _validation_state(store, workspace_id)
+    try:
+        return plan_falsification(
+            version.worksheet,
+            assumptions,
+            checklist_stage=body.checklist_stage,
+            constraints=store.get_founder_constraints(workspace_id),
+        )
+    except Exception as exc:
+        logger.exception("falsification-plan failed")
+        raise HTTPException(status_code=503, detail="AI assist unavailable") from exc
 
 
 @router.post(
@@ -735,7 +904,7 @@ def assist_summarize_interview(
 ) -> SummarizeInterviewResponse:
     _, assumptions, _, _, _ = _validation_state(store, workspace_id)
     try:
-        summary, quotes, suggested_ids = summarize_interview(
+        summary, quotes, suggested_ids, link_proposals = summarize_interview(
             body.notes,
             assumptions,
             person_label=body.person_label,
@@ -748,6 +917,7 @@ def assist_summarize_interview(
         summary=summary,
         extracted_quotes=quotes,
         suggested_assumption_ids=suggested_ids,
+        link_proposals=link_proposals,
     )
 
 
@@ -759,7 +929,7 @@ def assist_map_evidence(
 ) -> MapEvidenceResponse:
     _, assumptions, _, _, _ = _validation_state(store, workspace_id)
     try:
-        suggested_ids, rationale = map_evidence_to_assumptions(
+        suggested_ids, rationale, link_proposals = map_evidence_to_assumptions(
             body.content,
             body.type,
             assumptions,
@@ -768,7 +938,11 @@ def assist_map_evidence(
     except Exception as exc:
         logger.exception("map-evidence failed")
         raise HTTPException(status_code=503, detail="AI assist unavailable") from exc
-    return MapEvidenceResponse(suggested_assumption_ids=suggested_ids, rationale=rationale)
+    return MapEvidenceResponse(
+        suggested_assumption_ids=suggested_ids,
+        rationale=rationale,
+        link_proposals=link_proposals,
+    )
 
 
 @router.post("/{workspace_id}/assist/validation-coach", response_model=ValidationCoachResponse)
@@ -785,12 +959,18 @@ def assist_validation_coach(
     if overview is None:
         raise HTTPException(status_code=404, detail="workspace not found")
     version = _require_version(store, workspace_id)
+    stage, _ = _assist_stage(
+        store,
+        workspace_id,
+        focus_stage=overview.checklist.next_stage,
+    )
     try:
         return validation_coach(
             version.worksheet,
             overview.checklist,
             overview.confidence,
             overview.readiness,
+            stage=stage,
         )
     except Exception as exc:
         logger.exception("validation-coach failed")
@@ -910,11 +1090,26 @@ def assist_weekly_review(
     store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
 ) -> WeeklyReviewResponse:
     version, assumptions, evidence, experiments, _ = _validation_state(store, workspace_id)
+    overview = build_validation_overview(store, workspace_id)
+    stage, _ = _assist_stage(
+        store,
+        workspace_id,
+        focus_stage=overview.checklist.next_stage if overview else None,
+    )
     try:
-        return weekly_review(version.worksheet, assumptions, evidence, experiments)
+        result = weekly_review(
+            version.worksheet,
+            assumptions,
+            evidence,
+            experiments,
+            stage=stage,
+            belief_updates=store.list_belief_updates(workspace_id),
+        )
     except Exception as exc:
         logger.exception("weekly-review failed")
         raise HTTPException(status_code=503, detail="AI weekly review unavailable") from exc
+    store.touch_weekly_review(workspace_id)
+    return result
 
 
 @router.post("/{workspace_id}/assist/competitor-scan", response_model=CompetitorScanResponse)
@@ -928,3 +1123,30 @@ def assist_competitor_scan(
     except Exception as exc:
         logger.exception("competitor-scan failed")
         raise HTTPException(status_code=503, detail="Competitor scan unavailable") from exc
+
+
+@router.post("/{workspace_id}/assist/events", status_code=204)
+def record_assist_funnel_event(
+    workspace_id: str,
+    body: AssistEventRequest,
+    store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
+) -> Response:
+    _require_workspace(store, workspace_id)
+    store.record_assist_event(
+        workspace_id,
+        assist_type=body.assist_type,
+        outcome=body.outcome,
+        object_type=body.object_type,
+        object_id=body.object_id,
+    )
+    log_assist_event(
+        workspace_id=workspace_id,
+        assist_type=body.assist_type,
+        outcome=body.outcome,
+        object_type=body.object_type,
+        object_id=body.object_id,
+        source_run_id=body.source_run_id,
+        estimated_cost_usd=body.estimated_cost_usd,
+        total_seconds=body.total_seconds,
+    )
+    return Response(status_code=204)

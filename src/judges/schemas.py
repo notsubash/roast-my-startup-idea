@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # ponytail: critique stays short; wire key remains "roast" for API/SSE compat.
 # 600 leaves room for one dense technical sentence without mid-word "...".
@@ -40,6 +40,31 @@ class judgeLabel(StrEnum):
     PM = "pm"
     CUSTOMER = "customer"
     COMPETITOR = "competitor"
+
+
+class ClaimCitation(BaseModel):
+    """Claim-level research citation for research-backed judge claims."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    claim: str = Field(min_length=5, max_length=400)
+    url: str | None = Field(default=None, max_length=2000)
+    title: str | None = Field(default=None, max_length=300)
+    support: Literal["supported", "unsupported", "stale", "unknown"] = Field(
+        default="unknown",
+        description=(
+            "supported = URL backs the claim; unsupported = claim lacks backing; "
+            "stale = source is outdated; unknown = not assessed."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def url_matches_support(self) -> "ClaimCitation":
+        if self.url is not None and len(self.url) < 8:
+            raise ValueError("url must be at least 8 characters when provided")
+        if self.support in {"supported", "stale"} and (not self.url or len(self.url) < 8):
+            raise ValueError("url is required when support is supported or stale")
+        return self
 
 
 class Verdict(BaseModel):
@@ -83,6 +108,14 @@ class Verdict(BaseModel):
         description=(
             "Brief rationale (1-2 sentences) explaining the score. Optional color only — "
             "not the primary deliverable. Plain prose; no dunking without a testable claim."
+        ),
+    )
+    citations: list[ClaimCitation] = Field(
+        default_factory=list,
+        max_length=5,
+        description=(
+            "Optional claim-level citations when research findings support a factual claim. "
+            "Each entry pairs a short claim with a source URL."
         ),
     )
 

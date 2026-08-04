@@ -155,7 +155,14 @@ def _run_revote_panel(
             try:
                 verdict = future.result()
             except Exception as exc:
-                raise ValueError(f"{judge} judge failed during re-vote: {exc}") from exc
+                # ponytail: one flaky structured parse must not kill a finished roast+debate.
+                # Keep the pre-debate verdict; product progress is the proof step, not re-vote.
+                logger.warning(
+                    "%s judge failed during re-vote (%s); keeping original verdict",
+                    judge,
+                    exc,
+                )
+                verdict = originals[judge]
             results[judge] = verdict
             completed += 1
             original = originals[judge]

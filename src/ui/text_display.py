@@ -84,9 +84,9 @@ def write_status_badge(status: str, *, tone: str = "neutral") -> None:
 def write_appeal_outcome_badge(outcome: str) -> None:
     """Compact outcome label for post-appeal evidence asks."""
     tone = "neutral"
-    if outcome == "Evidence met":
+    if outcome in {"Judge changed", "Evidence met"}:
         tone = "positive"
-    elif outcome == "Not met":
+    elif outcome in {"Judge unchanged", "Not met"}:
         tone = "negative"
     write_status_badge(outcome, tone=tone)
 

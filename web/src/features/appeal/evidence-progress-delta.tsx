@@ -123,22 +123,10 @@ export function EvidenceProgressDelta({
       <dl className="grid gap-4 px-5 py-4 sm:grid-cols-2">
         <div>
           <dt className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">
-            {EVIDENCE_COPY.panelScore}
+            Judge response
           </dt>
-          <dd className="mt-2 flex flex-wrap items-center gap-2 font-sans text-sm text-ink">
-            <AnimatedScore
-              value={progress.scoreBefore}
-              className="font-mono font-semibold"
-            />
-            <ArrowRight className="size-4 text-ink-subtle" aria-hidden />
-            <AnimatedScore
-              value={progress.scoreAfter}
-              animateFrom={progress.scoreBefore}
-              className="font-mono font-semibold"
-            />
-            {progress.scoreDelta != null && progress.scoreDelta !== 0 && (
-              <ScoreDeltaBadge delta={progress.scoreDelta} animate />
-            )}
+          <dd className="mt-2 font-sans text-sm text-ink">
+            {progress.reasonSummary}
           </dd>
         </div>
         <div>
@@ -152,6 +140,29 @@ export function EvidenceProgressDelta({
           </dd>
         </div>
       </dl>
+      <details className="border-t border-rule-soft px-5 py-3">
+        <summary className="cursor-pointer font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta">
+          Advanced model output
+        </summary>
+        <div className="mt-3 flex flex-wrap items-center gap-2 font-sans text-sm text-ink">
+          <span className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">
+            {EVIDENCE_COPY.panelScore}
+          </span>
+          <AnimatedScore
+            value={progress.scoreBefore}
+            className="font-mono font-semibold"
+          />
+          <ArrowRight className="size-4 text-ink-subtle" aria-hidden />
+          <AnimatedScore
+            value={progress.scoreAfter}
+            animateFrom={progress.scoreBefore}
+            className="font-mono font-semibold"
+          />
+          {progress.scoreDelta != null && progress.scoreDelta !== 0 && (
+            <ScoreDeltaBadge delta={progress.scoreDelta} animate />
+          )}
+        </div>
+      </details>
 
       {showDimensionMovement && (
         <div className="border-t border-rule-soft px-5 py-4">

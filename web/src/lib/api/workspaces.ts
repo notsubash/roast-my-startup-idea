@@ -2,19 +2,20 @@ import { apiClient, ApiError, getApiBaseUrl } from "./client";
 import type { WorksheetValues } from "@/features/worksheet/worksheet-schema";
 
 export type WorkspaceLifecycle =
-  | "draft"
-  | "discovery"
-  | "testing"
-  | "evidence_ready"
-  | "judged"
-  | "iterating";
+  "draft" | "discovery" | "testing" | "evidence_ready" | "judged" | "iterating";
 
 export type AssumptionStatus =
-  | "untested"
-  | "testing"
-  | "supported"
-  | "contradicted"
-  | "retired";
+  "untested" | "testing" | "supported" | "contradicted" | "retired";
+
+export type AiProvenance = {
+  assist_type: string;
+  source_run_id?: string | null;
+  source_evidence_ids?: string[];
+  provider?: string | null;
+  model?: string | null;
+  prompt_version?: string | null;
+  founder_confirmed_at?: string | null;
+};
 
 export type Assumption = {
   id: string;
@@ -26,6 +27,7 @@ export type Assumption = {
   disconfirming_criteria: string | null;
   worksheet_version_id: string | null;
   sort_order: number;
+  ai_provenance?: AiProvenance | null;
 };
 
 export type Experiment = {
@@ -43,6 +45,9 @@ export type Experiment = {
   decision: string;
   status: "planned" | "active" | "completed";
   worksheet_version_id: string | null;
+  ai_provenance?: AiProvenance | null;
+  created_at?: string | null;
+  completed_at?: string | null;
 };
 
 export type Evidence = {
@@ -54,8 +59,11 @@ export type Evidence = {
   content: string;
   occurred_at: string | null;
   assumption_ids: string[];
+  assumption_links?: AssumptionLinkProposal[];
   experiment_id: string | null;
   worksheet_version_id: string | null;
+  ai_provenance?: AiProvenance | null;
+  created_at?: string | null;
 };
 
 export type WorksheetFieldChange = {
@@ -99,6 +107,8 @@ export type InterviewNote = {
   objections: string | null;
   assumption_ids: string[];
   ai_summary: string | null;
+  planned_questions?: InterviewQuestion[];
+  ai_provenance?: AiProvenance | null;
 };
 
 export type ValidationStage =
@@ -142,6 +152,118 @@ export type ValidationOverview = {
 export type InterviewQuestion = {
   question: string;
   rationale: string;
+};
+
+export type AssumptionLinkProposal = {
+  assumption_id: string;
+  direction: "supports" | "contradicts" | "mixed" | "irrelevant" | "unclear";
+  rationale?: string | null;
+};
+
+export type BeliefKind = "strengthened" | "weakened" | "unchanged" | "reframed";
+
+export type BeliefUpdate = {
+  id: string;
+  workspace_id: string;
+  assumption_id: string;
+  kind: BeliefKind;
+  rationale: string;
+  evidence_ids: string[];
+  experiment_id: string | null;
+  worksheet_version_id: string | null;
+  run_id: string | null;
+  ai_provenance?: AiProvenance | null;
+  created_at: string;
+};
+
+export type RankedAssumption = {
+  assumption_id: string;
+  consequence: "high" | "medium" | "low";
+  uncertainty: "high" | "medium" | "low";
+  testability: "high" | "medium" | "low";
+  rationale: string;
+};
+
+export type FalsificationPlan = {
+  ranked: RankedAssumption[];
+  experiment: Omit<
+    Experiment,
+    "id" | "workspace_id" | "result" | "decision" | "worksheet_version_id"
+  >;
+};
+
+export type ReviewEligibility = {
+  meaningful_new_evidence: boolean;
+  completed_experiment: boolean;
+  worksheet_version_changed: boolean;
+  weekly_due: boolean;
+  eligible: boolean;
+  reasons: string[];
+  reason_labels: string[];
+  suggested_assist: "weekly_review" | "validation_coach" | null;
+  fingerprint: string;
+};
+
+export type FounderAccess = "customers" | "experts" | "both" | "neither";
+export type RiskTolerance = "low" | "medium" | "high";
+
+export type FounderConstraints = {
+  hours_per_week: number | null;
+  budget_dollars: number | null;
+  access: FounderAccess | null;
+  risk_tolerance: RiskTolerance | null;
+  business_model: string | null;
+  weekly_cadence: boolean;
+  cross_idea_memory: boolean;
+  excluded_memory_ids: string[];
+};
+
+export type MemoryCitation = {
+  kind:
+    | "evidence"
+    | "experiment"
+    | "belief"
+    | "assist_event"
+    | "assumption"
+    | "cross_idea";
+  id: string;
+  label: string;
+  influence: string;
+};
+
+export type MemoryInfluence = {
+  summary: string;
+  citations: MemoryCitation[];
+  excluded_ids: string[];
+};
+
+export type StageSnapshot = {
+  focus_stage: ValidationStage | null;
+  active_experiment_title: string | null;
+  untested_assumption_count: number;
+  evidence_gap_count: number;
+  recent_accepted: string[];
+  recent_rejected: string[];
+  unresolved_proof_bars: string[];
+  prompt_block: string;
+  memory: MemoryInfluence;
+};
+
+export type AssistActionProposal = {
+  kind: "assumption" | "experiment" | "worksheet_patch";
+  title: string;
+  assumption?: {
+    statement: string;
+    type?: string;
+    disconfirming_criteria?: string | null;
+    worksheet_version_id?: string | null;
+    ai_provenance?: AiProvenance | null;
+  } | null;
+  experiment?: Omit<
+    Experiment,
+    "id" | "workspace_id" | "result" | "decision" | "worksheet_version_id"
+  > | null;
+  worksheet_patch?: WorksheetFieldPatch | null;
 };
 
 export type Workspace = {
@@ -226,11 +348,15 @@ export async function listWorkspaces(params?: {
   return apiClient<WorkspaceListResponse>(`/api/workspaces${qs ? `?${qs}` : ""}`);
 }
 
-export async function getWorkspace(workspaceId: string): Promise<WorkspaceDetailResponse> {
+export async function getWorkspace(
+  workspaceId: string,
+): Promise<WorkspaceDetailResponse> {
   return apiClient<WorkspaceDetailResponse>(`/api/workspaces/${workspaceId}`);
 }
 
-export async function getValidationOverview(workspaceId: string): Promise<ValidationOverview> {
+export async function getValidationOverview(
+  workspaceId: string,
+): Promise<ValidationOverview> {
   return apiClient<ValidationOverview>(`/api/workspaces/${workspaceId}/overview`);
 }
 
@@ -253,13 +379,28 @@ export async function persistAssumptions(
   });
 }
 
+export async function extractAssumptions(
+  workspaceId: string,
+): Promise<{ assumptions: Assumption[] }> {
+  return apiClient(`/api/workspaces/${workspaceId}/assist/extract-assumptions`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
 export async function listAssumptions(workspaceId: string): Promise<Assumption[]> {
   return apiClient<Assumption[]>(`/api/workspaces/${workspaceId}/assumptions`);
 }
 
 export async function createAssumption(
   workspaceId: string,
-  body: { statement: string; type?: string; disconfirming_criteria?: string | null },
+  body: {
+    statement: string;
+    type?: string;
+    disconfirming_criteria?: string | null;
+    worksheet_version_id?: string | null;
+    ai_provenance?: AiProvenance | null;
+  },
 ): Promise<Assumption> {
   return apiClient<Assumption>(`/api/workspaces/${workspaceId}/assumptions`, {
     method: "POST",
@@ -270,11 +411,34 @@ export async function createAssumption(
 export async function updateAssumption(
   workspaceId: string,
   assumptionId: string,
-  body: Partial<Pick<Assumption, "statement" | "type" | "status" | "confidence">>,
+  body: Partial<
+    Pick<
+      Assumption,
+      | "statement"
+      | "type"
+      | "status"
+      | "confidence"
+      | "disconfirming_criteria"
+      | "sort_order"
+      | "ai_provenance"
+    >
+  >,
 ): Promise<Assumption> {
-  return apiClient<Assumption>(`/api/workspaces/${workspaceId}/assumptions/${assumptionId}`, {
-    method: "PATCH",
-    body: JSON.stringify(body),
+  return apiClient<Assumption>(
+    `/api/workspaces/${workspaceId}/assumptions/${assumptionId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export async function deleteAssumption(
+  workspaceId: string,
+  assumptionId: string,
+): Promise<void> {
+  return apiClient(`/api/workspaces/${workspaceId}/assumptions/${assumptionId}`, {
+    method: "DELETE",
   });
 }
 
@@ -284,7 +448,10 @@ export async function listExperiments(workspaceId: string): Promise<Experiment[]
 
 export async function createExperiment(
   workspaceId: string,
-  body: Omit<Experiment, "id" | "workspace_id" | "result" | "decision" | "worksheet_version_id">,
+  body: Omit<
+    Experiment,
+    "id" | "workspace_id" | "result" | "decision" | "worksheet_version_id"
+  >,
 ): Promise<Experiment> {
   return apiClient<Experiment>(`/api/workspaces/${workspaceId}/experiments`, {
     method: "POST",
@@ -297,9 +464,21 @@ export async function updateExperiment(
   experimentId: string,
   body: Partial<Experiment>,
 ): Promise<Experiment> {
-  return apiClient<Experiment>(`/api/workspaces/${workspaceId}/experiments/${experimentId}`, {
-    method: "PATCH",
-    body: JSON.stringify(body),
+  return apiClient<Experiment>(
+    `/api/workspaces/${workspaceId}/experiments/${experimentId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export async function deleteExperiment(
+  workspaceId: string,
+  experimentId: string,
+): Promise<void> {
+  return apiClient(`/api/workspaces/${workspaceId}/experiments/${experimentId}`, {
+    method: "DELETE",
   });
 }
 
@@ -317,6 +496,78 @@ export async function createEvidence(
   });
 }
 
+export async function listBeliefUpdates(workspaceId: string): Promise<BeliefUpdate[]> {
+  return apiClient<BeliefUpdate[]>(`/api/workspaces/${workspaceId}/belief-updates`);
+}
+
+export async function createBeliefUpdate(
+  workspaceId: string,
+  body: {
+    assumption_id: string;
+    kind: BeliefKind;
+    rationale: string;
+    evidence_ids?: string[];
+    experiment_id?: string | null;
+    worksheet_version_id?: string | null;
+    run_id?: string | null;
+    ai_provenance?: AiProvenance | null;
+  },
+): Promise<BeliefUpdate> {
+  return apiClient<BeliefUpdate>(`/api/workspaces/${workspaceId}/belief-updates`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getReviewEligibility(
+  workspaceId: string,
+): Promise<ReviewEligibility> {
+  return apiClient<ReviewEligibility>(
+    `/api/workspaces/${workspaceId}/review-eligibility`,
+  );
+}
+
+export async function getFounderConstraints(
+  workspaceId: string,
+): Promise<FounderConstraints> {
+  return apiClient<FounderConstraints>(
+    `/api/workspaces/${workspaceId}/founder-constraints`,
+  );
+}
+
+export async function putFounderConstraints(
+  workspaceId: string,
+  body: FounderConstraints,
+): Promise<FounderConstraints> {
+  return apiClient<FounderConstraints>(
+    `/api/workspaces/${workspaceId}/founder-constraints`,
+    { method: "PUT", body: JSON.stringify(body) },
+  );
+}
+
+export async function excludeMemoryCitation(
+  workspaceId: string,
+  memoryId: string,
+  exclude = true,
+): Promise<FounderConstraints> {
+  return apiClient<FounderConstraints>(
+    `/api/workspaces/${workspaceId}/memory/exclude`,
+    {
+      method: "POST",
+      body: JSON.stringify({ memory_id: memoryId, exclude }),
+    },
+  );
+}
+
+export async function deleteEvidence(
+  workspaceId: string,
+  evidenceId: string,
+): Promise<void> {
+  return apiClient(`/api/workspaces/${workspaceId}/evidence/${evidenceId}`, {
+    method: "DELETE",
+  });
+}
+
 export async function listInterviews(workspaceId: string): Promise<InterviewNote[]> {
   return apiClient<InterviewNote[]>(`/api/workspaces/${workspaceId}/interviews`);
 }
@@ -331,21 +582,48 @@ export async function createInterview(
   });
 }
 
+export async function deleteInterview(
+  workspaceId: string,
+  interviewId: string,
+): Promise<void> {
+  return apiClient(`/api/workspaces/${workspaceId}/interviews/${interviewId}`, {
+    method: "DELETE",
+  });
+}
+
 export async function suggestInterviewQuestions(
   workspaceId: string,
   assumptionId?: string,
 ): Promise<{ questions: InterviewQuestion[] }> {
-  return apiClient(`/api/workspaces/${workspaceId}/assist/suggest-interview-questions`, {
-    method: "POST",
-    body: JSON.stringify({ assumption_id: assumptionId ?? null }),
-  });
+  return apiClient(
+    `/api/workspaces/${workspaceId}/assist/suggest-interview-questions`,
+    {
+      method: "POST",
+      body: JSON.stringify({ assumption_id: assumptionId ?? null }),
+    },
+  );
 }
 
 export async function suggestExperiment(
   workspaceId: string,
   body?: { assumption_id?: string; checklist_stage?: ValidationStage },
-): Promise<{ experiment: Omit<Experiment, "id" | "workspace_id" | "result" | "decision" | "worksheet_version_id"> }> {
+): Promise<{
+  experiment: Omit<
+    Experiment,
+    "id" | "workspace_id" | "result" | "decision" | "worksheet_version_id"
+  >;
+}> {
   return apiClient(`/api/workspaces/${workspaceId}/assist/suggest-experiment`, {
+    method: "POST",
+    body: JSON.stringify(body ?? {}),
+  });
+}
+
+export async function planFalsification(
+  workspaceId: string,
+  body?: { checklist_stage?: ValidationStage },
+): Promise<FalsificationPlan> {
+  return apiClient(`/api/workspaces/${workspaceId}/assist/falsification-plan`, {
     method: "POST",
     body: JSON.stringify(body ?? {}),
   });
@@ -358,6 +636,7 @@ export async function summarizeInterview(
   summary: string;
   extracted_quotes: string[];
   suggested_assumption_ids: string[];
+  link_proposals: AssumptionLinkProposal[];
 }> {
   return apiClient(`/api/workspaces/${workspaceId}/assist/summarize-interview`, {
     method: "POST",
@@ -368,23 +647,38 @@ export async function summarizeInterview(
 export async function mapEvidence(
   workspaceId: string,
   body: { content: string; type: string; assumption_ids?: string[] },
-): Promise<{ suggested_assumption_ids: string[]; rationale: string | null }> {
+): Promise<{
+  suggested_assumption_ids: string[];
+  rationale: string | null;
+  link_proposals: AssumptionLinkProposal[];
+}> {
   return apiClient(`/api/workspaces/${workspaceId}/assist/map-evidence`, {
     method: "POST",
     body: JSON.stringify(body),
   });
 }
 
+export type ValidationCoachResponse = {
+  narrative: string;
+  suggested_actions: string[];
+  focus_stage: ValidationStage | null;
+  action_proposals: AssistActionProposal[];
+  memory_influence?: MemoryInfluence | null;
+  stage?: StageSnapshot | null;
+};
+
 export async function validationCoach(
   workspaceId: string,
-): Promise<{ narrative: string; suggested_actions: string[]; focus_stage: ValidationStage | null }> {
+): Promise<ValidationCoachResponse> {
   return apiClient(`/api/workspaces/${workspaceId}/assist/validation-coach`, {
     method: "POST",
     body: JSON.stringify({}),
   });
 }
 
-export async function listWorksheetVersions(workspaceId: string): Promise<WorksheetVersion[]> {
+export async function listWorksheetVersions(
+  workspaceId: string,
+): Promise<WorksheetVersion[]> {
   return apiClient<WorksheetVersion[]>(`/api/workspaces/${workspaceId}/versions`);
 }
 
@@ -392,7 +686,9 @@ export async function getWorksheetVersion(
   workspaceId: string,
   versionId: string,
 ): Promise<WorksheetVersion> {
-  return apiClient<WorksheetVersion>(`/api/workspaces/${workspaceId}/versions/${versionId}`);
+  return apiClient<WorksheetVersion>(
+    `/api/workspaces/${workspaceId}/versions/${versionId}`,
+  );
 }
 
 export async function getWorksheetVersionDiff(
@@ -415,10 +711,13 @@ export async function saveWorksheetVersion(
     base_version_id?: string | null;
   },
 ): Promise<CreateWorksheetVersionResponse> {
-  return apiClient<CreateWorksheetVersionResponse>(`/api/workspaces/${workspaceId}/versions`, {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  return apiClient<CreateWorksheetVersionResponse>(
+    `/api/workspaces/${workspaceId}/versions`,
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+    },
+  );
 }
 
 export async function reviseFromEvidence(
@@ -523,6 +822,10 @@ export type WeeklyReviewResponse = {
   open_questions: string[];
   period_days: number;
   evidence_count: number;
+  action_proposals: AssistActionProposal[];
+  memory_influence?: MemoryInfluence | null;
+  stage?: StageSnapshot | null;
+  state_changes?: string[];
 };
 
 export type CompetitorIntelItem = {
@@ -556,15 +859,35 @@ export async function weeklyReview(workspaceId: string): Promise<WeeklyReviewRes
   );
 }
 
-export async function competitorScan(workspaceId: string): Promise<CompetitorScanResponse> {
+export async function competitorScan(
+  workspaceId: string,
+): Promise<CompetitorScanResponse> {
   return apiClient<CompetitorScanResponse>(
     `/api/workspaces/${workspaceId}/assist/competitor-scan`,
     { method: "POST", body: JSON.stringify({}) },
   );
 }
 
+export async function recordAssistEvent(
+  workspaceId: string,
+  body: {
+    assist_type: string;
+    outcome: "proposed" | "accepted" | "edited" | "rejected" | "ignored";
+    object_type?: string;
+    object_id?: string;
+  },
+): Promise<void> {
+  return apiClient(`/api/workspaces/${workspaceId}/assist/events`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 function exportSlug(name: string): string {
-  const slug = name.trim().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+  const slug = name
+    .trim()
+    .replace(/[^\w-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
   return (slug || "workspace").slice(0, 80);
 }
 

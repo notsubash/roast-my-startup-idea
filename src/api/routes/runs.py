@@ -306,6 +306,7 @@ async def appeal_run(
                 outcome=item.outcome,
                 targeted=item.targeted,
                 score_delta=item.score_delta,
+                criterion_match=item.criterion_match,
             )
             for item in outcomes
         ],

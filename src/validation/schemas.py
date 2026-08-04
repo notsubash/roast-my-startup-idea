@@ -1,5 +1,7 @@
 """Workspace and validation domain models."""
 
+from __future__ import annotations
+
 from datetime import datetime
 from typing import Literal
 
@@ -45,6 +47,16 @@ ConfidenceLabel = Literal[
     "claimed",
     "evidence_backed",
 ]
+# Phase 3: durable evidence↔assumption edge + belief events.
+SupportDirection = Literal["supports", "contradicts", "mixed", "irrelevant", "unclear"]
+BeliefKind = Literal["strengthened", "weakened", "unchanged", "reframed"]
+# Phase 4: founder prefs + inspectable memory influence.
+FounderAccess = Literal["customers", "experts", "both", "neither"]
+RiskTolerance = Literal["low", "medium", "high"]
+MemoryCitationKind = Literal[
+    "evidence", "experiment", "belief", "assist_event", "assumption", "cross_idea"
+]
+SuggestedAssist = Literal["weekly_review", "validation_coach"]
 
 
 class IdeaWorksheet(BaseModel):
@@ -83,6 +95,20 @@ class WorksheetVersion(BaseModel):
     created_at: datetime
 
 
+class AiProvenance(BaseModel):
+    """Attribution for founder-confirmed AI writeback (Phase 2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assist_type: str = Field(min_length=1, max_length=80)
+    source_run_id: str | None = None
+    source_evidence_ids: list[str] = Field(default_factory=list)
+    provider: str | None = Field(default=None, max_length=80)
+    model: str | None = Field(default=None, max_length=120)
+    prompt_version: str | None = Field(default=None, max_length=80)
+    founder_confirmed_at: datetime | None = None
+
+
 class Assumption(BaseModel):
     id: str
     workspace_id: str
@@ -93,6 +119,7 @@ class Assumption(BaseModel):
     disconfirming_criteria: str | None = None
     worksheet_version_id: str | None = None
     sort_order: int = 0
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateWorkspaceRequest(BaseModel):
@@ -190,6 +217,19 @@ class Experiment(BaseModel):
     decision: ExperimentDecision = "pending"
     status: ExperimentStatus = "planned"
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
+    created_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+class AssumptionLinkProposal(BaseModel):
+    """Founder-reviewed link from evidence/interview → assumption (Phase 2/3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assumption_id: str
+    direction: SupportDirection = "unclear"
+    rationale: str | None = Field(default=None, max_length=500)
 
 
 class Evidence(BaseModel):
@@ -201,8 +241,11 @@ class Evidence(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
     occurred_at: datetime | None = None
     assumption_ids: list[str] = Field(default_factory=list)
+    assumption_links: list[AssumptionLinkProposal] = Field(default_factory=list)
     experiment_id: str | None = None
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
+    created_at: datetime | None = None
 
 
 class InterviewNote(BaseModel):
@@ -219,6 +262,8 @@ class InterviewNote(BaseModel):
     objections: str | None = Field(default=None, max_length=2000)
     assumption_ids: list[str] = Field(default_factory=list)
     ai_summary: str | None = Field(default=None, max_length=4000)
+    planned_questions: list[InterviewQuestion] = Field(default_factory=list)
+    ai_provenance: AiProvenance | None = None
 
 
 class ValidationChecklistItem(BaseModel):
@@ -276,6 +321,7 @@ class CreateAssumptionRequest(BaseModel):
     type: AssumptionType = "demand"
     disconfirming_criteria: str | None = Field(default=None, max_length=500)
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateAssumptionRequest(BaseModel):
@@ -287,6 +333,7 @@ class UpdateAssumptionRequest(BaseModel):
     confidence: float | None = None
     disconfirming_criteria: str | None = None
     sort_order: int | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateExperimentRequest(BaseModel):
@@ -301,6 +348,7 @@ class CreateExperimentRequest(BaseModel):
     start_date: str | None = None
     due_date: str | None = None
     status: ExperimentStatus = "planned"
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateExperimentRequest(BaseModel):
@@ -317,6 +365,7 @@ class UpdateExperimentRequest(BaseModel):
     result: str | None = None
     decision: ExperimentDecision | None = None
     status: ExperimentStatus | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateEvidenceRequest(BaseModel):
@@ -328,8 +377,10 @@ class CreateEvidenceRequest(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
     occurred_at: datetime | None = None
     assumption_ids: list[str] = Field(default_factory=list)
+    assumption_links: list[AssumptionLinkProposal] = Field(default_factory=list)
     experiment_id: str | None = None
     worksheet_version_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateEvidenceRequest(BaseModel):
@@ -341,7 +392,9 @@ class UpdateEvidenceRequest(BaseModel):
     content: str | None = Field(default=None, min_length=1, max_length=8000)
     occurred_at: datetime | None = None
     assumption_ids: list[str] | None = None
+    assumption_links: list[AssumptionLinkProposal] | None = None
     experiment_id: str | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class CreateInterviewRequest(BaseModel):
@@ -358,6 +411,8 @@ class CreateInterviewRequest(BaseModel):
     objections: str | None = Field(default=None, max_length=2000)
     assumption_ids: list[str] = Field(default_factory=list)
     ai_summary: str | None = Field(default=None, max_length=4000)
+    planned_questions: list[InterviewQuestion] = Field(default_factory=list)
+    ai_provenance: AiProvenance | None = None
 
 
 class UpdateInterviewRequest(BaseModel):
@@ -374,6 +429,8 @@ class UpdateInterviewRequest(BaseModel):
     objections: str | None = None
     assumption_ids: list[str] | None = None
     ai_summary: str | None = None
+    planned_questions: list[InterviewQuestion] | None = None
+    ai_provenance: AiProvenance | None = None
 
 
 class SuggestInterviewQuestionsRequest(BaseModel):
@@ -383,8 +440,8 @@ class SuggestInterviewQuestionsRequest(BaseModel):
 
 
 class InterviewQuestion(BaseModel):
-    question: str
-    rationale: str
+    question: str = Field(min_length=1, max_length=500)
+    rationale: str = Field(default="", max_length=500)
 
 
 class SuggestInterviewQuestionsResponse(BaseModel):
@@ -414,6 +471,7 @@ class SummarizeInterviewResponse(BaseModel):
     summary: str
     extracted_quotes: list[str] = Field(default_factory=list)
     suggested_assumption_ids: list[str] = Field(default_factory=list)
+    link_proposals: list[AssumptionLinkProposal] = Field(default_factory=list)
 
 
 class MapEvidenceRequest(BaseModel):
@@ -427,12 +485,7 @@ class MapEvidenceRequest(BaseModel):
 class MapEvidenceResponse(BaseModel):
     suggested_assumption_ids: list[str] = Field(default_factory=list)
     rationale: str | None = None
-
-
-class ValidationCoachResponse(BaseModel):
-    narrative: str
-    suggested_actions: list[str] = Field(default_factory=list)
-    focus_stage: ValidationStage | None = None
+    link_proposals: list[AssumptionLinkProposal] = Field(default_factory=list)
 
 
 PatchableFieldName = Literal[
@@ -484,6 +537,79 @@ class WorksheetFieldPatch(BaseModel):
     rationale: str = Field(min_length=10, max_length=1000)
 
 
+class AssistActionProposal(BaseModel):
+    """Typed coach/weekly action the founder can accept into Case CRUD."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["assumption", "experiment", "worksheet_patch"]
+    title: str = Field(min_length=1, max_length=200)
+    assumption: CreateAssumptionRequest | None = None
+    experiment: CreateExperimentRequest | None = None
+    worksheet_patch: WorksheetFieldPatch | None = None
+
+
+class FounderConstraints(BaseModel):
+    """Opt-in founder prefs that personalize effort/method; never auto-applied to Case."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hours_per_week: float | None = Field(default=None, ge=0, le=80)
+    budget_dollars: float | None = Field(default=None, ge=0, le=1_000_000)
+    access: FounderAccess | None = None
+    risk_tolerance: RiskTolerance | None = None
+    business_model: str | None = Field(default=None, max_length=200)
+    weekly_cadence: bool = False
+    cross_idea_memory: bool = False
+    excluded_memory_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class MemoryCitation(BaseModel):
+    """One prior state item that influenced an assist recommendation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: MemoryCitationKind
+    id: str = Field(min_length=1, max_length=80)
+    label: str = Field(min_length=1, max_length=240)
+    influence: str = Field(min_length=1, max_length=300)
+
+
+class MemoryInfluence(BaseModel):
+    """Inspectable Case memory: summary + citations the founder can exclude next time."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str = Field(default="", max_length=2000)
+    citations: list[MemoryCitation] = Field(default_factory=list, max_length=20)
+    excluded_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class StageSnapshot(BaseModel):
+    """Deterministic stage/state block fed to coach and weekly review."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    focus_stage: ValidationStage | None = None
+    active_experiment_title: str | None = None
+    untested_assumption_count: int = 0
+    evidence_gap_count: int = 0
+    recent_accepted: list[str] = Field(default_factory=list, max_length=10)
+    recent_rejected: list[str] = Field(default_factory=list, max_length=10)
+    unresolved_proof_bars: list[str] = Field(default_factory=list, max_length=8)
+    prompt_block: str = Field(default="", max_length=4000)
+    memory: MemoryInfluence = Field(default_factory=MemoryInfluence)
+
+
+class ValidationCoachResponse(BaseModel):
+    narrative: str
+    suggested_actions: list[str] = Field(default_factory=list)
+    focus_stage: ValidationStage | None = None
+    action_proposals: list[AssistActionProposal] = Field(default_factory=list)
+    memory_influence: MemoryInfluence | None = None
+    stage: StageSnapshot | None = None
+
+
 class ReviseFromEvidenceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -501,6 +627,24 @@ class WeeklyReviewResponse(BaseModel):
     open_questions: list[str] = Field(default_factory=list)
     period_days: int = 7
     evidence_count: int = 0
+    action_proposals: list[AssistActionProposal] = Field(default_factory=list)
+    memory_influence: MemoryInfluence | None = None
+    stage: StageSnapshot | None = None
+    state_changes: list[str] = Field(default_factory=list, max_length=8)
+
+
+class AssistEventRequest(BaseModel):
+    """Client/server funnel event for assist → durable object conversion."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assist_type: str = Field(min_length=1, max_length=80)
+    outcome: Literal["proposed", "accepted", "edited", "rejected", "ignored"]
+    object_type: str | None = Field(default=None, max_length=40)
+    object_id: str | None = Field(default=None, max_length=80)
+    source_run_id: str | None = Field(default=None, max_length=80)
+    estimated_cost_usd: float | None = Field(default=None, ge=0)
+    total_seconds: float | None = Field(default=None, ge=0)
 
 
 class CompetitorFinding(BaseModel):
@@ -531,3 +675,79 @@ class CompetitorScanResponse(BaseModel):
     intel: list[CompetitorIntelItem] = Field(default_factory=list)
     suggested_evidence: str = Field(min_length=1, max_length=8000)
     available: bool = True
+
+
+class BeliefUpdate(BaseModel):
+    """Immutable belief-change event. Latest state is derived by listing newest-first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    workspace_id: str
+    assumption_id: str
+    kind: BeliefKind
+    rationale: str = Field(min_length=10, max_length=1000)
+    evidence_ids: list[str] = Field(default_factory=list)
+    experiment_id: str | None = None
+    worksheet_version_id: str | None = None
+    run_id: str | None = None
+    ai_provenance: AiProvenance | None = None
+    created_at: datetime
+
+
+class CreateBeliefUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assumption_id: str
+    kind: BeliefKind
+    rationale: str = Field(min_length=10, max_length=1000)
+    evidence_ids: list[str] = Field(default_factory=list)
+    experiment_id: str | None = None
+    worksheet_version_id: str | None = None
+    run_id: str | None = None
+    ai_provenance: AiProvenance | None = None
+
+
+class RankedAssumption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assumption_id: str
+    consequence: Literal["high", "medium", "low"] = "medium"
+    uncertainty: Literal["high", "medium", "low"] = "medium"
+    testability: Literal["high", "medium", "low"] = "medium"
+    rationale: str = Field(min_length=10, max_length=500)
+
+
+class FalsificationPlanResponse(BaseModel):
+    """Rank assumptions, then propose one thresholded experiment on the top risk."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ranked: list[RankedAssumption] = Field(default_factory=list, max_length=10)
+    experiment: CreateExperimentRequest
+
+
+class ReviewEligibility(BaseModel):
+    """Deterministic Phase 4 trigger guards (thresholds calibrated later)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    meaningful_new_evidence: bool = False
+    completed_experiment: bool = False
+    worksheet_version_changed: bool = False
+    weekly_due: bool = False
+    eligible: bool = False
+    reasons: list[str] = Field(default_factory=list)
+    reason_labels: list[str] = Field(default_factory=list)
+    suggested_assist: SuggestedAssist | None = None
+    # Concrete event markers so dismiss survives same-reason re-triggers.
+    fingerprint: str = ""
+
+
+class ExcludeMemoryRequest(BaseModel):
+    """Founder quarantines a memory citation so it stops influencing assists."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    memory_id: str = Field(min_length=1, max_length=80)
+    exclude: bool = True

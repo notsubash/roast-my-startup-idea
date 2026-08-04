@@ -23,7 +23,7 @@ class LegacyCreateRunRequest(BaseModel):
     competitors: list[str] = Field(default_factory=list)
     model_runtime: str = "deepseek"
     execution_flow: str = "deterministic"
-    max_debate_rounds: int = 3
+    max_debate_rounds: int = 1
     enable_web_search: bool = False
     parent_run_id: str | None = None
     version: int = 1

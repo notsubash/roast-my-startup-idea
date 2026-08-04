@@ -152,8 +152,8 @@ class AppealCoachingPhase2Tests(unittest.TestCase):
         )
         raised = original.model_copy(update={"score": 6})
         unchanged = original.model_copy(update={"score": 4})
-        self.assertEqual(appeal_evidence_outcome(original, raised), "Evidence met")
-        self.assertEqual(appeal_evidence_outcome(original, unchanged), "Not met")
+        self.assertEqual(appeal_evidence_outcome(original, raised), "Judge changed")
+        self.assertEqual(appeal_evidence_outcome(original, unchanged), "Judge unchanged")
 
     def test_evidence_outcome_for_pass_and_negative_delta(self):
         passing = _verdict(
@@ -167,7 +167,7 @@ class AppealCoachingPhase2Tests(unittest.TestCase):
             "Already passing",
         )
         lowered = passing.model_copy(update={"score": 7})
-        self.assertEqual(appeal_evidence_outcome(passing, lowered), "Not met")
+        self.assertEqual(appeal_evidence_outcome(passing, lowered), "Judge changed")
 
     def test_appeal_judge_outcomes_include_targeting(self):
         baseline = RoastPanel(
@@ -216,7 +216,7 @@ class AppealCoachingPhase2Tests(unittest.TestCase):
         outcomes = appeal_judge_outcomes(baseline, revised, ("vc",))
         vc_outcome = next(item for item in outcomes if item.judge == "vc")
         self.assertTrue(vc_outcome.targeted)
-        self.assertEqual(vc_outcome.outcome, "Evidence met")
+        self.assertEqual(vc_outcome.outcome, "Judge changed")
         self.assertEqual(vc_outcome.evidence_ask, SAMPLE_EVIDENCE)
 
 

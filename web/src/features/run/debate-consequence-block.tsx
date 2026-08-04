@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
+import { Minus } from "lucide-react";
 
 import {
   deriveDebateConsequence,
@@ -16,10 +16,8 @@ import { cn } from "@/lib/utils";
 import { RUN_PAGE_COPY } from "./run-page-copy";
 import { sameCopy } from "./same-copy";
 
-function MovementIcon({ delta }: { delta: number }) {
-  if (delta > 0) return <ArrowUp className="size-3.5 shrink-0 text-pass" aria-hidden />;
-  if (delta < 0)
-    return <ArrowDown className="size-3.5 shrink-0 text-fail" aria-hidden />;
+function MovementIcon({ changed }: { changed: boolean }) {
+  if (changed) return <Minus className="size-3.5 shrink-0 text-ink" aria-hidden />;
   return <Minus className="size-3.5 shrink-0 text-ink-subtle" aria-hidden />;
 }
 
@@ -49,11 +47,6 @@ function ConsequenceSection({
       <div className="font-sans text-sm leading-relaxed text-ink">{children}</div>
     </section>
   );
-}
-
-function formatDelta(delta: number): string {
-  if (delta > 0) return `+${delta.toFixed(delta % 1 === 0 ? 0 : 1)}`;
-  return delta.toFixed(delta % 1 === 0 ? 0 : 1);
 }
 
 function SplitPair({ left, right }: { left: ScoreMovement | null; right: ScoreMovement | null }) {
@@ -121,8 +114,7 @@ export function DebateConsequenceView({
 }) {
   if (compact) {
     const stats = summarizeDebateChanges(consequence);
-    const avg = stats.averageDelta;
-    const common = stats.mostCommonDelta;
+    const changedCount = consequence.movements.length;
 
     return (
       <article
@@ -141,7 +133,7 @@ export function DebateConsequenceView({
           </h3>
         </div>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="rounded-ui border border-rule-soft bg-paper-2/80 px-3 py-3">
             <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
               {RUN_PAGE_COPY.debateSharpestSplit}
@@ -167,53 +159,21 @@ export function DebateConsequenceView({
             <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
               {RUN_PAGE_COPY.debateAverageChange}
             </p>
-            {avg != null ? (
+            {changedCount > 0 ? (
               <>
-                <p
-                  className={cn(
-                    "mt-2 font-mono text-3xl font-semibold tabular-nums",
-                    avg < 0 && "text-fail",
-                    avg > 0 && "text-pass",
-                    avg === 0 && "text-ink",
-                  )}
-                >
-                  {formatDelta(avg)}
+                <p className="mt-2 font-sans text-3xl font-semibold tabular-nums text-ink">
+                  {changedCount}
                 </p>
                 <p className="mt-1 font-sans text-xs text-ink-muted">
-                  {avg < 0
-                    ? "Judges moved down on average"
-                    : avg > 0
-                      ? "Judges moved up on average"
-                      : "Net score change was flat"}
+                  {changedCount === 1
+                    ? "lens argument changed after debate"
+                    : "lens arguments changed after debate"}
                 </p>
               </>
             ) : (
-              <p className="mt-2 font-sans text-sm text-ink-muted">No score shifts</p>
-            )}
-          </div>
-
-          <div className="rounded-ui border border-rule-soft bg-paper-2/80 px-3 py-3">
-            <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
-              {RUN_PAGE_COPY.debateMostCommonShift}
-            </p>
-            {common ? (
-              <>
-                <p
-                  className={cn(
-                    "mt-2 font-mono text-3xl font-semibold tabular-nums",
-                    common.delta < 0 && "text-fail",
-                    common.delta > 0 && "text-pass",
-                    common.delta === 0 && "text-ink",
-                  )}
-                >
-                  {formatDelta(common.delta)}
-                </p>
-                <p className="mt-1 font-sans text-xs text-ink-muted">
-                  {common.count} of {common.total} judges
-                </p>
-              </>
-            ) : (
-              <p className="mt-2 font-sans text-sm text-ink-muted">No score shifts</p>
+              <p className="mt-2 font-sans text-sm text-ink-muted">
+                {RUN_PAGE_COPY.debateNoMovement}
+              </p>
             )}
           </div>
         </div>
@@ -285,14 +245,14 @@ function DebateConsequenceDetail({
                 key={movement.judge}
                 className="flex gap-2 rounded-ui border border-rule-soft bg-card px-3 py-2"
               >
-                <MovementIcon delta={movement.delta} />
+                <MovementIcon changed />
                 <div>
                   <p className="inline-flex flex-wrap items-center gap-1.5 font-medium text-ink">
                     <JudgeDot judge={movement.judge} />
                     <span>
                       {movement.alias}{" "}
-                      <span className="font-mono text-ink-muted">
-                        {movement.fromScore}→{movement.toScore}
+                      <span className="font-sans text-xs font-semibold text-ink-muted">
+                        argument changed
                       </span>
                       <span className="ml-1 font-mono text-xs text-ink-subtle">
                         ({movement.lensTag})

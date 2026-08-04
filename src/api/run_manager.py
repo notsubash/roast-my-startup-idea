@@ -521,6 +521,7 @@ class RunManager:
                 appeal_text,
                 memory_context=memory_context,
                 target_judges=target_judges,
+                experiment_context=experiment_context,
             )
 
         outcomes = result.evidence_outcomes
@@ -553,6 +554,7 @@ class RunManager:
                                 "outcome": item.outcome,
                                 "targeted": item.targeted,
                                 "score_delta": item.score_delta,
+                                "criterion_match": item.criterion_match,
                             }
                             for item in outcomes
                         ],
@@ -688,11 +690,29 @@ class RunManager:
             # ponytail: research has no mid-call abort; check around it so cancel/budget
             # aren't ignored for the whole Tavily + policy-LLM stretch.
             check_abort(abort_check)
-            research = build_research_context_for_run(record.request, startup_idea, settings, model)
+            from research.service import ResearchContext, ResearchOutcome
+
+            research_outcome = build_research_context_for_run(
+                record.request, startup_idea, settings, model
+            )
             check_abort(abort_check)
+            # ponytail: tests may still patch this to None / bare ResearchContext.
+            if research_outcome is None:
+                research = None
+            elif isinstance(research_outcome, ResearchContext):
+                research = research_outcome
+            elif isinstance(research_outcome, ResearchOutcome):
+                research = research_outcome.context
+            else:
+                research = None
+            # Emit whenever research was requested so skipped/empty states are visible.
             if research is not None:
                 emit(research_findings_envelope(run_id=run_id, sequence=0, context=research))
-            research_context = format_research_context(research) if research is not None else None
+            research_context = (
+                format_research_context(research)
+                if research is not None and research.findings
+                else None
+            )
             idea_store = get_idea_store()
             # None = auto-load prior ideas; "" = founder disabled project memory in settings.
             # Parent-linked runs always inject prior concerns + Case delta (loop contract).

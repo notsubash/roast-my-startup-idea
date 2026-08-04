@@ -247,12 +247,29 @@ export function normalizeTargetJudges(judges: JudgeId[] | undefined): JudgeId[] 
 export function appealEvidenceOutcome(
   original: Verdict,
   revised: Verdict,
+  options?: {
+    artifactLinks?: string[];
+    changedAssumption?: string | null;
+  },
 ): string {
+  const links = options?.artifactLinks ?? [];
+  const changed = options?.changedAssumption ?? null;
+  if (links.length > 0 || (changed && changed.trim())) {
+    const ask = appealCoachingHint(original);
+    const corpus = [...links, ...(changed?.trim() ? [changed.trim()] : [])];
+    let best = 0;
+    for (const item of corpus) {
+      best = Math.max(best, sentenceSimilarity(ask, item));
+    }
+    // ponytail: mirrors Python thresholds in appeal/coaching.py.
+    if (best >= 0.35) return "Ask matched";
+    if (best >= 0.15) return "Ask partially matched";
+    return "Ask unmatched";
+  }
   const delta = revised.score - original.score;
-  if (delta > 0) return "Evidence met";
-  if (delta < 0) return "Not met";
+  if (delta !== 0) return "Judge changed";
   if (original.verdict === "PASS") return "Already passing";
-  return "Not met";
+  return "Judge unchanged";
 }
 
 export interface AppealJudgeOutcome {
@@ -261,6 +278,7 @@ export interface AppealJudgeOutcome {
   outcome: string;
   targeted: boolean;
   scoreDelta: number;
+  criterionMatch?: string | null;
 }
 
 export function appealJudgeOutcomes(
@@ -342,17 +360,29 @@ export function deriveTargetJudgesForEvidence(
 
 export function summarizeEvidenceOutcomes(outcomes: AppealJudgeOutcome[]): string {
   const targeted = outcomes.filter((item) => item.targeted);
-  const met = targeted.filter((item) => item.outcome === "Evidence met");
-  const positive = outcomes.filter((item) => item.scoreDelta > 0);
+  const matched = targeted.filter((item) => item.outcome === "Ask matched");
+  const partial = targeted.filter((item) => item.outcome === "Ask partially matched");
+  const unmatched = targeted.filter((item) => item.outcome === "Ask unmatched");
+  const changed = targeted.filter((item) => item.outcome === "Judge changed");
+  const anyChanged = outcomes.filter((item) => item.outcome === "Judge changed");
 
-  if (met.length > 0) {
-    return `${met.length} targeted judge${met.length === 1 ? "" : "s"} marked evidence as met.`;
+  if (matched.length > 0) {
+    return `${matched.length} targeted ask${matched.length === 1 ? "" : "s"} matched your artifact.`;
   }
-  if (positive.length > 0) {
-    return `${positive.length} judge${positive.length === 1 ? "" : "s"} raised scores after your evidence.`;
+  if (partial.length > 0) {
+    return `${partial.length} targeted ask${partial.length === 1 ? "" : "s"} partially matched.`;
+  }
+  if (unmatched.length > 0) {
+    return `${unmatched.length} targeted ask${unmatched.length === 1 ? "" : "s"} did not match the submitted artifact.`;
+  }
+  if (changed.length > 0) {
+    return `${changed.length} targeted judge${changed.length === 1 ? "" : "s"} changed after your evidence.`;
+  }
+  if (anyChanged.length > 0) {
+    return `${anyChanged.length} judge${anyChanged.length === 1 ? "" : "s"} changed after your evidence.`;
   }
   if (targeted.length > 0 && targeted.every((item) => item.scoreDelta === 0)) {
-    return "Targeted judges unchanged — your evidence did not move their scores yet.";
+    return "Targeted judges unchanged after your evidence.";
   }
   return "Panel re-evaluated your idea with the new evidence.";
 }

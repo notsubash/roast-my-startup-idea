@@ -20,6 +20,7 @@ import {
 } from "@/ui/select";
 import { Textarea } from "@/ui/textarea";
 
+import { AiProvenanceNote } from "./ai-provenance-note";
 import {
   EXPERIMENT_DECISION_LABEL,
   EXPERIMENT_STATUS_LABEL,
@@ -148,6 +149,7 @@ function ExperimentRow({
           {detail ? (
             <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">{detail}</p>
           ) : null}
+          <AiProvenanceNote provenance={experiment.ai_provenance} />
         </div>
         <div className="flex flex-wrap gap-2">
           {experiment.status === "planned" ? (

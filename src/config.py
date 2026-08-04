@@ -71,7 +71,7 @@ def get_settings() -> Settings:
         embedding_model=os.getenv("EMBEDDING_MODEL", "ollama:nomic-embed-text"),
         embedding_dimension=int(os.getenv("EMBEDDING_DIMENSION", "768")),
         enable_semantic_memory=_read_bool("ENABLE_SEMANTIC_MEMORY", False),
-        max_debate_rounds=int(os.getenv("MAX_DEBATE_ROUNDS", "3")),
+        max_debate_rounds=int(os.getenv("MAX_DEBATE_ROUNDS", "1")),
         enable_web_search=_read_bool("ENABLE_WEB_SEARCH", False),
         web_search_max_results=int(os.getenv("WEB_SEARCH_MAX_RESULTS", "3")),
         sse_heartbeat_seconds=float(os.getenv("SSE_HEARTBEAT_SECONDS", "15")),

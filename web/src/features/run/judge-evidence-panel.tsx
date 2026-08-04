@@ -206,6 +206,60 @@ export function JudgeEvidencePanel({
               </blockquote>
             ) : null}
 
+            {verdict.citations && verdict.citations.length > 0 ? (
+              <div>
+                <p className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  Sources
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {verdict.citations.map((cite) => {
+                    const support = cite.support ?? "unknown";
+                    const supportLabel =
+                      support === "supported"
+                        ? "Supported"
+                        : support === "unsupported"
+                          ? "Unsupported"
+                          : support === "stale"
+                            ? "Stale source"
+                            : null;
+                    const href = cite.url?.trim();
+                    return (
+                      <li key={`${href || "no-url"}-${cite.claim}`} className="font-sans text-sm text-ink">
+                        <span>{cite.claim}</span>
+                        {href ? (
+                          <>
+                            {" — "}
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-info underline underline-offset-2"
+                            >
+                              {cite.title?.trim() || href}
+                            </a>
+                          </>
+                        ) : null}
+                        {supportLabel ? (
+                          <span
+                            className={cn(
+                              "ml-2 text-xs font-medium",
+                              support === "supported"
+                                ? "text-pass"
+                                : support === "stale"
+                                  ? "text-conditional"
+                                  : "text-fail",
+                            )}
+                          >
+                            {supportLabel}
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+
             {lensNext.nextAction &&
             !(quote && sameCopy(lensNext.nextAction, quote)) ? (
               <div>

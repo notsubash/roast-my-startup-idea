@@ -127,7 +127,10 @@ function VersionComparisonContent({
     diff.removed.length > 0 ||
     diff.added.length > 0 ||
     diff.changed.length > 0 ||
-    diff.evidenceAdded.length > 0;
+    diff.evidenceAdded.length > 0 ||
+    diff.resolved.length > 0 ||
+    diff.unchangedBlockers.length > 0 ||
+    diff.decisionChanged;
 
   return (
     <>
@@ -136,35 +139,52 @@ function VersionComparisonContent({
       </p>
 
       <div className="mt-6 rounded-md border border-rule-soft bg-paper-2 px-5 py-4">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <span className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">
-            Panel score
-          </span>
-          <span className="font-mono text-2xl font-bold tabular-nums text-ink">
-            <AnimatedScore
-              value={diff.scoreAfter}
-              decimals={1}
-              suffix="/10"
-              animateFrom={diff.scoreBefore}
-            />
-          </span>
-          {diff.scoreDelta !== 0 ? (
-            <ScoreDeltaBadge delta={diff.scoreDelta} animate />
-          ) : (
-            <span className="font-sans text-xs text-ink-muted">unchanged</span>
-          )}
-          <span className="font-sans text-sm text-ink-subtle">
-            was <AnimatedScore value={diff.scoreBefore} decimals={1} suffix="/10" className="font-mono" />
-          </span>
-        </div>
-        <p className="mt-3 font-sans text-sm text-ink-muted">
-          <span className="font-semibold text-ink">{VERSION_COPY.scoreDeltaReason}:</span>{" "}
+        <p className="font-sans text-sm text-ink">
+          <span className="font-semibold text-ink">What changed:</span>{" "}
           {diff.reasonSummary}
         </p>
+        <details className="mt-3">
+          <summary className="cursor-pointer font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta">
+            Advanced model output
+          </summary>
+          <div className="mt-3 flex flex-wrap items-baseline gap-3">
+            <span className="font-sans text-xs font-semibold uppercase tracking-widest text-ink-muted">
+              Panel score
+            </span>
+            <span className="font-mono text-lg font-bold tabular-nums text-ink">
+              <AnimatedScore
+                value={diff.scoreAfter}
+                decimals={1}
+                suffix="/10"
+                animateFrom={diff.scoreBefore}
+              />
+            </span>
+            {diff.scoreDelta !== 0 ? (
+              <ScoreDeltaBadge delta={diff.scoreDelta} animate />
+            ) : (
+              <span className="font-sans text-xs text-ink-muted">unchanged</span>
+            )}
+            <span className="font-sans text-sm text-ink-subtle">
+              was{" "}
+              <AnimatedScore
+                value={diff.scoreBefore}
+                decimals={1}
+                suffix="/10"
+                className="font-mono"
+              />
+            </span>
+          </div>
+        </details>
       </div>
 
       {hasDiffItems ? (
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
+          <DiffList title="Resolved risks" items={diff.resolved} variant="removed" />
+          <DiffList
+            title="Unchanged blockers"
+            items={diff.unchangedBlockers}
+            variant="evidence"
+          />
           <DiffList title={VERSION_COPY.removed} items={diff.removed} variant="removed" />
           <DiffList title={VERSION_COPY.added} items={diff.added} variant="added" />
           {diff.changed.length > 0 && (
@@ -196,10 +216,19 @@ function VersionComparisonContent({
             items={diff.evidenceAdded}
             variant="evidence"
           />
+          {diff.decisionChanged ? (
+            <p className="lg:col-span-2 font-sans text-sm text-ink">
+              Decision changed
+              {diff.decisionBefore && diff.decisionAfter
+                ? `: ${diff.decisionBefore} → ${diff.decisionAfter}`
+                : "."}
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="mt-6 font-sans text-sm text-ink-muted">
-          Judge concerns are unchanged between versions — only scores moved.
+          Concern wording looks unchanged between versions. Relationship is
+          unknown if concerns were reframed without new evidence.
         </p>
       )}
 
@@ -213,7 +242,7 @@ function VersionComparisonContent({
 
       <details className="group mt-8 border-t border-rule-soft pt-6">
         <summary className="cursor-pointer font-sans text-sm font-semibold text-ink-muted hover:text-ink">
-          Per-judge score breakdown
+          Per-judge breakdown
         </summary>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {JUDGE_ORDER.map((judgeId) => {
@@ -233,18 +262,21 @@ function VersionComparisonContent({
                   {JUDGE_META[judgeId].lensTag}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xl font-bold tabular-nums text-ink">
-                    {current.score}/10
-                  </span>
+                  <span className="font-sans text-sm font-semibold text-ink">{status}</span>
                   <ScoreDeltaBadge delta={delta} />
                 </div>
-                <p className="mt-1 font-sans text-xs text-ink-subtle">
-                  was {prior.score}/10 · {status}
-                </p>
+                <details className="mt-2">
+                  <summary className="cursor-pointer font-sans text-xs text-ink-subtle">
+                    Advanced model output
+                  </summary>
+                  <p className="mt-1 font-mono text-sm tabular-nums text-ink-muted">
+                    {current.score}/10 · was {prior.score}/10
+                  </p>
+                </details>
                 {prior.recommended_fix?.trim() && (
                   <p className="mt-3 font-sans text-xs leading-relaxed text-ink-muted">
                     <span className="font-semibold text-ink">
-                      Prior fix ({fixStatusLabel(fixStatus ?? "Concern shifted")}):
+                      Prior fix ({fixStatusLabel(fixStatus ?? "Concern changed")}):
                     </span>{" "}
                     {prior.recommended_fix.trim()}
                   </p>

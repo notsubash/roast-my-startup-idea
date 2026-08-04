@@ -203,7 +203,7 @@ export function VerdictCard({
             </h3>
             <div className="mt-3">
               <p className="font-sans text-meta font-semibold uppercase tracking-wide text-ink-muted">
-                {structured.confidence} confidence
+                {structured.confidence} panel agreement
               </p>
               <div
                 className="mt-1.5 h-1.5 w-full max-w-[10rem] overflow-hidden rounded-full bg-rule-soft"
@@ -211,7 +211,7 @@ export function VerdictCard({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={CONFIDENCE_FILL[structured.confidence]}
-                aria-label={`${structured.confidence} confidence`}
+                aria-label={`${structured.confidence} panel agreement`}
               >
                 <div
                   className={cn(
@@ -332,7 +332,7 @@ function LowConfidenceBanner({
       <AlertTriangle className="mt-0.5 size-5 shrink-0 text-conditional" aria-hidden />
       <div>
         <p className="font-sans text-sm font-semibold text-ink">
-          Low-confidence decision
+          Low panel-agreement decision
         </p>
         <p className="mt-1 font-sans text-sm text-ink-muted">
           {proseFallback

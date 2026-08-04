@@ -49,7 +49,8 @@ export function JudgesView({ workspaceId }: { workspaceId: string }) {
     enabled: gateOpen,
   });
 
-  const latestRunId = runsQuery.data?.runs[0]?.run_id;
+  const latestRunId = runsQuery.data?.runs.find((run) => run.status === "completed")
+    ?.run_id;
   const handoffQuery = useQuery({
     queryKey: ["run", latestRunId, "handoff"],
     queryFn: () => getRunHandoff(latestRunId!),

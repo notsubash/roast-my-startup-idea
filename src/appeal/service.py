@@ -52,6 +52,26 @@ def _format_panel(panel: RoastPanel) -> str:
     )
 
 
+def format_experiment_context(experiment_context: dict | None) -> str | None:
+    """Compact founder experiment metadata for appeal prompts."""
+    if not experiment_context:
+        return None
+    lines: list[str] = []
+    experiment_id = experiment_context.get("experiment_id")
+    if experiment_id:
+        lines.append(f"experiment_id: {experiment_id}")
+    changed = experiment_context.get("changed_assumption")
+    if changed:
+        lines.append(f"changed_assumption: {changed}")
+    links = experiment_context.get("artifact_links") or []
+    if links:
+        lines.append("artifact_links:")
+        lines.extend(f"- {link}" for link in links if link)
+    if not lines:
+        return None
+    return wrap_untrusted("\n".join(lines), "experiment")
+
+
 def invoke_judge_on_appeal(
     model,
     judge: str,
@@ -62,6 +82,7 @@ def invoke_judge_on_appeal(
     memory_context: str | None = None,
     run_config: dict | None = None,
     target_judges: tuple[str, ...] = (),
+    experiment_context: dict | None = None,
 ) -> Verdict:
     """Ask one judge to revise or defend their verdict after founder appeal."""
     original = _original_verdict(roast_panel, judge)
@@ -72,6 +93,7 @@ def invoke_judge_on_appeal(
         original_verdict_json=original.model_dump_json(),
         original_synthesis=debate_result.get("final_synthesis") or "No synthesis was produced.",
         appeal_text=wrap_untrusted(appeal_text, "appeal"),
+        experiment_context=format_experiment_context(experiment_context),
         memory_context=wrap_untrusted(memory_context, "memory") if memory_context else None,
         target_judges=target_judges,
         founder_targeted=judge in target_judges,
@@ -106,13 +128,16 @@ def synthesize_appeal(
     original_synthesis: str | None,
     appeal_text: str,
     run_config: dict | None = None,
+    experiment_context: dict | None = None,
 ) -> tuple[str, dict | None]:
+    experiment_block = format_experiment_context(experiment_context)
     structured_prompt = template_env.get_template(
         "appeal_synthesis_structured_prompt.jinja2"
     ).render(
         startup_idea=wrap_user_idea(startup_idea),
         original_synthesis=original_synthesis or "No original synthesis was produced.",
         appeal_text=wrap_untrusted(appeal_text, "appeal"),
+        experiment_context=experiment_block,
         original_panel=_format_panel(original_panel),
         revised_panel=_format_panel(revised_panel),
     )
@@ -139,6 +164,7 @@ def synthesize_appeal(
         startup_idea=wrap_user_idea(startup_idea),
         original_synthesis=original_synthesis or "No original synthesis was produced.",
         appeal_text=wrap_untrusted(appeal_text, "appeal"),
+        experiment_context=experiment_block,
         original_panel=_format_panel(original_panel),
         revised_panel=_format_panel(revised_panel),
     )
@@ -163,6 +189,7 @@ def run_appeal(
     appeal_text: str,
     memory_context: str | None = None,
     target_judges: list[str] | None = None,
+    experiment_context: dict | None = None,
 ) -> AppealResult:
     appeal_text = appeal_text.strip()
     if not appeal_text:
@@ -191,6 +218,7 @@ def run_appeal(
                 memory_context,
                 run_config,
                 resolved_targets,
+                experiment_context,
             ): judge
             for judge in JUDGE_ORDER
         }
@@ -211,6 +239,7 @@ def run_appeal(
         revised_panel=revised_panel,
         original_synthesis=debate_result.get("final_synthesis"),
         appeal_text=appeal_text,
+        experiment_context=experiment_context,
         run_config=build_run_config(
             "appeal-synthesis",
             tags=["phase:appeal", "step:synthesis"],
@@ -226,6 +255,11 @@ def run_appeal(
         revised_structured_synthesis=revised_structured,
         target_judges=resolved_targets,
         evidence_outcomes=tuple(
-            appeal_judge_outcomes(roast_panel, revised_panel, resolved_targets)
+            appeal_judge_outcomes(
+                roast_panel,
+                revised_panel,
+                resolved_targets,
+                experiment_context=experiment_context,
+            )
         ),
     )

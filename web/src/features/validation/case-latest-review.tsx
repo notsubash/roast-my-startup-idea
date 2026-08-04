@@ -136,8 +136,8 @@ export function CaseLatestReview({ workspaceId }: { workspaceId: string }) {
                     <span className={cn("size-2 rounded-full", meta.dotClass)} aria-hidden />
                     {meta.name}
                   </p>
-                  <span className="font-mono text-xs tabular-nums text-ink-subtle">
-                    {verdict.score}/10 · {verdict.verdict}
+                  <span className="font-sans text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+                    {verdict.verdict}
                   </span>
                 </div>
                 <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">

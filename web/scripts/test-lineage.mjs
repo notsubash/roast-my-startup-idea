@@ -31,34 +31,38 @@ const improved = {
   key_concern: "Still unclear ICP.",
 };
 
-assert.equal(concernAddressedStatus(baseVerdict, improved), "Likely addressed");
+assert.equal(concernAddressedStatus(baseVerdict, improved), "Concern changed");
 assert.equal(
   concernAddressedStatus(
     { ...baseVerdict, score: 6 },
     { ...baseVerdict, score: 4, key_concern: "Buyer still unclear." },
   ),
-  "Still open",
+  "Concern changed",
 );
 assert.equal(
   concernAddressedStatus(
-    { ...baseVerdict, verdict: "FAIL", score: 4 },
-    { ...baseVerdict, verdict: "CONDITIONAL", score: 4, key_concern: "ICP still fuzzy." },
+    { ...baseVerdict, verdict: "FAIL", score: 4, key_concern: "No urgent buyer." },
+    { ...baseVerdict, verdict: "CONDITIONAL", score: 4, key_concern: "No urgent buyer." },
   ),
-  "Likely addressed",
+  "Argument changed",
 );
 assert.equal(
   recommendedFixStatus({ ...baseVerdict, recommended_fix: "Run five buyer interviews." }, improved),
-  "Likely addressed",
+  "Concern changed",
 );
 assert.equal(
   recommendedFixStatus(
     { ...baseVerdict, recommended_fix: "Run five buyer interviews.", score: 5 },
     { ...baseVerdict, score: 3 },
   ),
-  "Still open",
+  "Argument changed",
 );
 assert.equal(recommendedFixStatus(baseVerdict, improved), null);
-assert.equal(fixStatusLabel("Concern shifted"), "Status unclear");
+assert.equal(fixStatusLabel("Concern changed"), "Status unclear");
+assert.equal(
+  concernAddressedStatus(baseVerdict, { ...baseVerdict }),
+  "Unchanged",
+);
 
 const runs = [1, 2, 3, 4, 5].map((version) => ({
   run_id: `run-${version}`,

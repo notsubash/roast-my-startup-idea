@@ -148,6 +148,22 @@ class DebateRevoteTest(unittest.TestCase):
         self.assertEqual(emitted[0]["type"], "revote_started")
         self.assertTrue(all(item["type"] == "revote_judge" for item in emitted[1:]))
 
+    def test_run_revote_keeps_original_when_one_judge_fails(self):
+        debate_messages = [{"speaker": "vc", "round": 1, "content": "Still weak."}]
+        panel = _panel(customer=5)
+        responses = {
+            "vc": [_verdict("vc", score=4, evidence="Round 1 changed my view.")],
+            "engineer": [_verdict("engineer", score=4)],
+            "pm": [_verdict("pm", score=3)],
+            "customer": [None, None, None],
+            "competitor": [_verdict("competitor", score=2)],
+        }
+        model = FakeRevoteModel({judge: list(queue) for judge, queue in responses.items()})
+        revised = run_revote(model, "AI privacy summarizer.", panel, debate_messages)
+        by_judge = {v.judge.value: v for v in revised.verdicts}
+        self.assertEqual(by_judge["vc"].score, 4)
+        self.assertEqual(by_judge["customer"].score, 5)
+
     def test_invoke_judge_on_revote_rejects_out_of_bounds_score_swing(self):
         debate_messages = [{"speaker": "engineer", "round": 1, "content": "Reliability risk."}]
         bad = _verdict("vc", score=9, evidence=DEBATE_EVIDENCE)

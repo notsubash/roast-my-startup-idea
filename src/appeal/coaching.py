@@ -167,21 +167,66 @@ def normalize_target_judges(judges: list[str] | None) -> tuple[str, ...]:
     return tuple(judge for judge in JUDGE_ORDER if judge in allowed and judge in judges)
 
 
-def appeal_evidence_outcome(original: Verdict, revised: Verdict) -> str:
-    """Whether the original evidence ask was satisfied by the appeal."""
+def _token_jaccard(left: str, right: str) -> float:
+    left_tokens = set(normalize_sentence(left).split())
+    right_tokens = set(normalize_sentence(right).split())
+    if not left_tokens or not right_tokens:
+        return 0.0
+    overlap = len(left_tokens & right_tokens)
+    union = len(left_tokens | right_tokens)
+    return overlap / union if union else 0.0
+
+
+def criterion_artifact_match(
+    evidence_ask: str,
+    artifact_links: list[str] | None,
+    changed_assumption: str | None = None,
+) -> Literal["matched", "partial", "unmatched", "no_artifacts"]:
+    """Deterministic ask↔artifact match for appeal outcomes (not score movement)."""
+    corpus = [link for link in (artifact_links or []) if link and link.strip()]
+    if changed_assumption and changed_assumption.strip():
+        corpus.append(changed_assumption.strip())
+    ask = (evidence_ask or "").strip()
+    if not corpus or not ask:
+        return "no_artifacts"
+    # ponytail: Jaccard thresholds are heuristic; calibrate against human labels later.
+    best = max(_token_jaccard(ask, item) for item in corpus)
+    if best >= 0.35:
+        return "matched"
+    if best >= 0.15:
+        return "partial"
+    return "unmatched"
+
+
+def appeal_evidence_outcome(
+    original: Verdict,
+    revised: Verdict,
+    *,
+    experiment_context: dict | None = None,
+) -> str:
+    """Criterion-to-artifact outcome when context exists; else neutral judge movement."""
+    if experiment_context:
+        match = criterion_artifact_match(
+            appeal_coaching_hint(original),
+            experiment_context.get("artifact_links") or [],
+            experiment_context.get("changed_assumption"),
+        )
+        if match == "matched":
+            return "Ask matched"
+        if match == "partial":
+            return "Ask partially matched"
+        if match == "unmatched":
+            return "Ask unmatched"
 
     delta = revised.score - original.score
 
-    if delta > 0:
-        return "Evidence met"
-
-    if delta < 0:
-        return "Not met"
+    if delta != 0:
+        return "Judge changed"
 
     if original.verdict == VerdictLabel.PASS:
         return "Already passing"
 
-    return "Not met"
+    return "Judge unchanged"
 
 
 @dataclass(frozen=True)
@@ -196,11 +241,14 @@ class AppealJudgeOutcome:
 
     score_delta: int
 
+    criterion_match: str | None = None
+
 
 def appeal_judge_outcomes(
     baseline: RoastPanel,
     revised: RoastPanel,
     target_judges: tuple[str, ...] = (),
+    experiment_context: dict | None = None,
 ) -> list[AppealJudgeOutcome]:
     """Per-judge evidence ask, founder targeting, and post-appeal outcome."""
 
@@ -217,14 +265,27 @@ def appeal_judge_outcomes(
             continue
 
         delta = revised_verdict.score - original.score
+        ask = appeal_coaching_hint(original)
+        match: str | None = None
+        if experiment_context and (
+            experiment_context.get("artifact_links") or experiment_context.get("changed_assumption")
+        ):
+            match = criterion_artifact_match(
+                ask,
+                experiment_context.get("artifact_links") or [],
+                experiment_context.get("changed_assumption"),
+            )
 
         outcomes.append(
             AppealJudgeOutcome(
                 judge=judge,
-                evidence_ask=appeal_coaching_hint(original),
-                outcome=appeal_evidence_outcome(original, revised_verdict),
+                evidence_ask=ask,
+                outcome=appeal_evidence_outcome(
+                    original, revised_verdict, experiment_context=experiment_context
+                ),
                 targeted=judge in target_judges,
                 score_delta=delta,
+                criterion_match=match,
             )
         )
 

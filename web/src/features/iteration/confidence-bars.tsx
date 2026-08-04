@@ -50,12 +50,15 @@ function ConfidenceBar({
         </span>
         <span
           className={cn(
-            "font-mono tabular-nums text-ink-muted",
+            "font-sans text-ink-muted",
             "text-xs",
           )}
         >
-          {item.value}/100
-          <span aria-hidden> · {tier}</span>
+          {tier}
+          <span className="sr-only">
+            {" "}
+            (relative panel agreement {item.value} of 100)
+          </span>
         </span>
       </div>
       <div
@@ -67,7 +70,7 @@ function ConfidenceBar({
         aria-valuenow={item.value}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label={`${item.label} confidence: ${item.value} out of 100, ${tier}`}
+        aria-label={`${item.label} panel agreement: ${tier}`}
       >
         <div
           className={cn(
@@ -113,7 +116,7 @@ function ConfidenceWhy({
         className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-ink underline decoration-rule-soft underline-offset-4 hover:text-cta"
         aria-expanded={open}
         aria-controls="confidence-why-panel"
-        aria-label="See why confidence scores are what they are"
+        aria-label="See why panel agreement scores are what they are"
         onClick={() => setOpen((value) => !value)}
       >
         <DisclosureChevron

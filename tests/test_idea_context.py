@@ -4,6 +4,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from idea_context import (
+    UNTRUSTED_DATA_INSTRUCTION,
     build_startup_idea_context,
     idea_display_summary,
     unwrap_user_idea,
@@ -13,6 +14,9 @@ import tests  # noqa: F401
 
 
 class IdeaContextTest(unittest.TestCase):
+    def test_untrusted_instruction_lists_experiment_tag(self):
+        self.assertIn("<experiment></experiment>", UNTRUSTED_DATA_INSTRUCTION)
+
     def test_build_startup_idea_context_includes_metadata(self):
         context = build_startup_idea_context(
             "An AI journal for startup founders with daily reflection prompts.",

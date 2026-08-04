@@ -10,7 +10,7 @@ assert.equal(normalizeHandoffText("  Foo   Bar "), "foo bar");
 
 assert.equal(
   isHandoffItemOnCase(
-    { kind: "assumption", title: "Users will pay" },
+    { kind: "assumption", title: "Users will pay", detail: "" },
     [{ statement: "Users will pay" }],
     [],
   ),
@@ -19,7 +19,7 @@ assert.equal(
 
 assert.equal(
   isHandoffItemOnCase(
-    { kind: "assumption", title: "Users will pay" },
+    { kind: "assumption", title: "Users will pay", detail: "" },
     [{ statement: "Something else" }],
     [],
   ),
@@ -28,7 +28,7 @@ assert.equal(
 
 assert.equal(
   isHandoffItemOnCase(
-    { kind: "experiment", title: "Interview 10 buyers" },
+    { kind: "experiment", title: "Interview 10 buyers", detail: "" },
     [],
     [{ title: "Interview 10 buyers" }],
   ),
@@ -37,7 +37,7 @@ assert.equal(
 
 assert.equal(
   isHandoffItemOnCase(
-    { kind: "evidence_target", title: "Show LOIs" },
+    { kind: "evidence_target", title: "Show LOIs", detail: "Three signed LOIs" },
     [],
     [{ title: "Show LOIs" }],
   ),
@@ -45,7 +45,29 @@ assert.equal(
 );
 
 assert.equal(
-  isHandoffItemOnCase({ kind: "experiment", title: "Interview 10 buyers" }, [], []),
+  isHandoffItemOnCase(
+    { kind: "evidence_target", title: "Show LOIs", detail: "Three signed LOIs" },
+    [{ statement: "Show LOIs", disconfirming_criteria: "Three signed LOIs" }],
+    [],
+  ),
+  true,
+);
+
+assert.equal(
+  isHandoffItemOnCase(
+    { kind: "evidence_target", title: "Show LOIs", detail: "Three signed LOIs" },
+    [{ statement: "Show LOIs", disconfirming_criteria: "Different criterion" }],
+    [],
+  ),
+  false,
+);
+
+assert.equal(
+  isHandoffItemOnCase(
+    { kind: "experiment", title: "Interview 10 buyers", detail: "" },
+    [],
+    [],
+  ),
   false,
 );
 

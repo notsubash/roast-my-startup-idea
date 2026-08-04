@@ -1,7 +1,6 @@
 from judges.schemas import Verdict
 from memory.models import IdeaRecord
 
-_VERDICT_RANK = {"FAIL": 0, "CONDITIONAL": 1, "PASS": 2}
 # ponytail: show latest two in sidebar; full chain still available via expander.
 SIDEBAR_VERSION_TAIL = 2
 
@@ -31,23 +30,15 @@ def group_by_lineage(records: list[IdeaRecord]) -> list[list[IdeaRecord]]:
     return grouped
 
 
-def _verdict_rank(label) -> int:
-    if hasattr(label, "value"):
-        label = label.value
-    return _VERDICT_RANK.get(str(label), 0)
-
-
 def _addressed_status(prior: Verdict, current: Verdict) -> str:
-    # ponytail: score/verdict/concern heuristics only; LLM diff is the upgrade path.
-    if current.score > prior.score:
-        return "Likely addressed"
-    if current.score < prior.score:
-        return "Still open"
-    if prior.key_concern.strip().lower() == current.key_concern.strip().lower():
-        return "Still open"
-    if _verdict_rank(current.verdict) > _verdict_rank(prior.verdict):
-        return "Likely addressed"
-    return "Concern shifted"
+    # ponytail: Phase 1 — no "addressed/resolved" from score rise (needs Phase 3 evidence links).
+    same_concern = prior.key_concern.strip().lower() == current.key_concern.strip().lower()
+    score_or_verdict_moved = current.score != prior.score or current.verdict != prior.verdict
+    if not same_concern:
+        return "Concern changed"
+    if score_or_verdict_moved:
+        return "Argument changed"
+    return "Unchanged"
 
 
 def concern_addressed_status(prior: Verdict, current: Verdict) -> str:
@@ -61,7 +52,7 @@ def recommended_fix_status(prior: Verdict, current: Verdict) -> str | None:
 
 
 def fix_status_label(status: str) -> str:
-    if status == "Concern shifted":
+    if status == "Concern changed":
         return "Status unclear"
     return status
 

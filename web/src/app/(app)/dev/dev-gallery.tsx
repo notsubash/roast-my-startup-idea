@@ -1088,6 +1088,7 @@ function DevGalleryContent() {
               onAddEvidence={() => toast.info("Add evidence (demo)")}
               onStartExperiment={() => toast.info("Start experiment (demo)")}
               onAddAssumption={() => toast.info("Add assumption (demo)")}
+              onAssumptionsExtracted={() => toast.info("Assumptions extracted (demo)")}
               onQuestionsReady={() => toast.info("Questions ready (demo)")}
               onCompetitorScanSuccess={() => toast.info("Competitor scan (demo)")}
             />
@@ -1100,6 +1101,7 @@ function DevGalleryContent() {
               onAddEvidence={() => toast.info("Add evidence (demo)")}
               onStartExperiment={() => toast.info("Start experiment (demo)")}
               onAddAssumption={() => toast.info("Add assumption (demo)")}
+              onAssumptionsExtracted={() => toast.info("Assumptions extracted (demo)")}
               onQuestionsReady={() => toast.info("Questions ready (demo)")}
               onCompetitorScanSuccess={() => toast.info("Competitor scan (demo)")}
             />
@@ -1185,12 +1187,14 @@ function DevGalleryContent() {
             </Button>
           </div>
           <EvidenceDialog
+            workspaceId="ws-demo"
             open={evidenceDialogOpen}
             onOpenChange={setEvidenceDialogOpen}
             mutations={stubMutations}
             evidenceType={evidenceType}
             evidenceContent={evidenceContent}
-            mappedAssumptionIds={[]}
+            assumptions={MOCK_ASSUMPTIONS}
+            linkProposals={[]}
             mapRationale={null}
             competitorIntel={[]}
             competitorScanResult={null}
@@ -1200,9 +1204,11 @@ function DevGalleryContent() {
             onEvidenceContentChange={setEvidenceContent}
             onEvidenceEditToggle={() => {}}
             onMapSuccess={() => {}}
+            onLinkProposalsChange={() => {}}
             onReset={() => setEvidenceContent("")}
           />
           <InterviewDialog
+            workspaceId="ws-demo"
             open={interviewDialogOpen}
             onOpenChange={setInterviewDialogOpen}
             mutations={stubMutations}
@@ -1216,10 +1222,12 @@ function DevGalleryContent() {
             interviewNotes={interviewNotes}
             aiSummary={null}
             extractedQuotes={[]}
-            suggestedAssumptionIds={[]}
+            assumptions={MOCK_ASSUMPTIONS}
+            linkProposals={[]}
             onPersonLabelChange={setPersonLabel}
             onNotesChange={setInterviewNotes}
             onSummarizeSuccess={() => {}}
+            onLinkProposalsChange={() => {}}
             onReset={() => setInterviewNotes("")}
           />
           <ExperimentDialog

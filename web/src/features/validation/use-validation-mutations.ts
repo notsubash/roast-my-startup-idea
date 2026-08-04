@@ -12,8 +12,11 @@ import {
   createInterview,
   competitorScan,
   type CompetitorIntelItem,
+  extractAssumptions,
   mapEvidence,
+  persistAssumptions,
   suggestExperiment,
+  planFalsification,
   suggestInterviewQuestions,
   summarizeInterview,
   updateAssumption,
@@ -22,6 +25,7 @@ import {
   validationOverviewQueryKey,
   workspaceQueryKey,
   type AssumptionStatus,
+  type Assumption,
   type Experiment,
 } from "@/lib/api/workspaces";
 
@@ -29,9 +33,15 @@ export function useValidationMutations(workspaceId: string) {
   const queryClient = useQueryClient();
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: validationDataQueryKey(workspaceId) });
-    void queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) });
+    void queryClient.invalidateQueries({
+      queryKey: validationDataQueryKey(workspaceId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: validationOverviewQueryKey(workspaceId),
+    });
     void queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) });
+    void queryClient.invalidateQueries({ queryKey: ["belief-updates", workspaceId] });
+    void queryClient.invalidateQueries({ queryKey: ["review-eligibility", workspaceId] });
   };
 
   const mutationError = (fallback: string) => (err: unknown) => {
@@ -80,13 +90,30 @@ export function useValidationMutations(workspaceId: string) {
     onError: mutationError("Suggest failed"),
   });
 
+  const planFalsificationMutation = useMutation({
+    mutationFn: () => planFalsification(workspaceId),
+    onError: mutationError("Could not plan falsification test"),
+  });
+
   const competitorScanMutation = useMutation({
     mutationFn: () => competitorScan(workspaceId),
     onError: mutationError("Scan failed"),
   });
 
+  const extractAssumptionsMutation = useMutation({
+    mutationFn: () => extractAssumptions(workspaceId),
+    onError: mutationError("Could not extract assumptions"),
+  });
+
+  const persistAssumptionsMutation = useMutation({
+    mutationFn: (assumptions: Assumption[]) =>
+      persistAssumptions(workspaceId, assumptions),
+    onSuccess: invalidate,
+    onError: mutationError("Could not save assumptions"),
+  });
+
   const saveExperimentMutation = useMutation({
-    mutationFn: (draft: Partial<Experiment>) => {
+    mutationFn: (draft: Partial<Experiment> & { aiAssisted?: boolean }) => {
       if (!draft.title || !draft.hypothesis) {
         throw new Error("Title and hypothesis required");
       }
@@ -100,6 +127,12 @@ export function useValidationMutations(workspaceId: string) {
         start_date: draft.start_date ?? null,
         due_date: draft.due_date ?? null,
         status: draft.status ?? "planned",
+        ai_provenance: draft.aiAssisted
+          ? {
+              assist_type: "suggest_experiment",
+              founder_confirmed_at: new Date().toISOString(),
+            }
+          : draft.ai_provenance ?? null,
       });
     },
     onSuccess: () => {
@@ -150,7 +183,10 @@ export function useValidationMutations(workspaceId: string) {
     mapEvidenceMutation,
     saveEvidenceMutation,
     suggestExperimentMutation,
+    planFalsificationMutation,
     competitorScanMutation,
+    extractAssumptionsMutation,
+    persistAssumptionsMutation,
     saveExperimentMutation,
     createAssumptionMutation,
     statusMutation,

@@ -22,6 +22,12 @@ export interface Verdict {
   key_concern: string;
   recommended_fix?: string | null;
   evidence_to_change_verdict?: string | null;
+  citations?: {
+    claim: string;
+    url?: string | null;
+    title?: string | null;
+    support?: "supported" | "unsupported" | "stale" | "unknown" | null;
+  }[];
 }
 
 export type RunPhase = "roast" | "debate" | "synthesis" | null;
@@ -58,6 +64,9 @@ export interface RunMetrics {
   total_tokens: number;
   estimated_cost_usd: number;
   model_runtime: "local" | "deepseek";
+  provider?: string | null;
+  model?: string | null;
+  prompt_version?: string | null;
   judge_calls: CallMetric[];
   debate_calls: CallMetric[];
   revote_seconds?: number;
@@ -84,6 +93,7 @@ export interface AppealJudgeOutcome {
   outcome: string;
   targeted: boolean;
   scoreDelta: number;
+  criterionMatch?: string | null;
 }
 
 export interface AppealResult {
@@ -109,6 +119,8 @@ export interface ResearchFinding {
 export interface ResearchFindings {
   query: string;
   findings: ResearchFinding[];
+  status?: "ok" | "not_requested" | "policy_skipped" | "unavailable" | "no_findings";
+  detail?: string | null;
 }
 
 export interface RunState {

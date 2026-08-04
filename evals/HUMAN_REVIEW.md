@@ -1,20 +1,64 @@
-# Human Review Rubric (Tier 3 Calibration)
+# Human Review Rubric (decision quality)
 
-Use this checklist quarterly (~30 minutes) to calibrate the monthly DeepSeek LLM grader. Spot-check **5 audit outputs** from `evals/results/audits/`.
+Use this checklist to label pipeline outputs for trust calibration. Spot-check **10–15** idea outputs from `evals/dataset/baselines/latest/` or a Tier 1 run. Store labels in `evals/results/human_labels.jsonl` (one JSON object per line).
 
-Grader prompts live in `src/prompts/eval_grader_system.jinja2` and `src/prompts/eval_grader_user.jinja2`. If human scores diverge from DeepSeek by >1 point on average, revise those prompts — not the product prompts.
+These axes replace roast/debate theater scoring for decision usefulness. Older persona/debate labels remain valid for grader calibration only when `type` is `"grader_calibration"`.
 
-## Setup
-
-1. Pick the 5 most recent audit JSON files (or the latest file’s first 5 ideas).
-2. Open the corresponding baseline or local run in `evals/dataset/baselines/latest/`.
-3. Record scores in `evals/results/human_labels.jsonl` (one JSON object per line).
-
-## Label Format
+## Label format
 
 ```json
 {
-  "audit_timestamp": "20260623_120000",
+  "type": "decision_quality",
+  "audit_timestamp": "20260731_120000",
+  "idea_id": "smartpatch",
+  "reviewer": "your_name",
+  "scores": {
+    "best_next_decision": 4,
+    "proof_bar_specificity": 4,
+    "source_support": 3,
+    "evidence_direction": 4,
+    "experiment_feasibility": 3
+  },
+  "notes": "Proof ask names five LOIs with price; citation URL matches research panel."
+}
+```
+
+All scores are **1–5** (1=poor, 5=excellent).
+
+| Axis | 1 | 3 | 5 |
+|------|---|---|---|
+| **best_next_decision** | Vague or theater | Plausible but not the highest-leverage step | Clear single next decision a founder can act on this week |
+| **proof_bar_specificity** | Generic (“talk to users”) | Names an artifact without a threshold | Measurable artifact + pass/fail bar |
+| **source_support** | Factual claims with no source | Mixed / weak links | Claims trace to founder evidence or named URL; unsupported flagged |
+| **evidence_direction** | Misreads support vs contradict | Direction roughly right | Supports / contradicts / mixed matches the cited evidence |
+| **experiment_feasibility** | Unrealistic for a solo founder this week | Doable with stretch | Fits stage, time, and budget constraints |
+
+## Adjudication
+
+- Two reviewers disagree by **≥2** on any axis → third reviewer decides that axis.
+- High-stakes **NO-GO** or **contradicted** labels: require two agreeing reviewers before treating as ground truth.
+- If human mean diverges from DeepSeek grader by **>1.0** on shared ideas, revise `src/prompts/eval_grader_*.jinja2`, not product prompts.
+
+## Product language calibration
+
+When labeling, also flag copy that implies calibrated certainty Gavel cannot support (e.g. “confidence 82/100” read as market truth). Note the surface in `notes`. Prefer “panel agreement” and evidence-state language.
+
+## Pairwise (optional)
+
+```json
+{
+  "type": "pairwise",
+  "idea_id": "smartpatch",
+  "winner": "after",
+  "reason": "Proof ask gained a numeric threshold; next decision clearer."
+}
+```
+
+## Grader calibration (legacy, optional)
+
+```json
+{
+  "type": "grader_calibration",
   "idea_id": "smartpatch",
   "reviewer": "your_name",
   "scores": {
@@ -23,55 +67,6 @@ Grader prompts live in `src/prompts/eval_grader_system.jinja2` and `src/prompts/
     "debate_engagement": 3,
     "synthesis_faithfulness": 4,
     "appeal_calibration": 4
-  },
-  "notes": "Engineer stayed in role; synthesis softened VC dissent too much."
+  }
 }
 ```
-
-All scores are **1–5** (1=poor, 5=excellent).
-
-## Review Checklist (per idea)
-
-### Phase 1 — Roasts
-
-- [ ] Did each judge sound like their persona (VC / Engineer / PM / Customer / Competitor)?
-- [ ] Were roasts specific to the idea (not generic startup advice)?
-- [ ] Did verdict labels match the severity of the roast?
-
-### Phase 2 — Debate
-
-- [ ] Did judges reference each other’s arguments (not talk past one another)?
-- [ ] Did later rounds add new points instead of repeating round 1?
-
-### Moderator Synthesis
-
-- [ ] Did the synthesis reflect the main concerns from Phase 1?
-- [ ] Was meaningful disagreement preserved (not falsely unified)?
-
-### Appeal Mode (if present)
-
-- [ ] Did weak appeals fail to move scores inappropriately?
-- [ ] Did strong appeals with evidence produce reasonable score shifts?
-
-## Calibration Rule
-
-Compare your human scores to DeepSeek grader dimensions in the audit JSON:
-
-- If average absolute delta **> 1.0** across 5 ideas → revise grader prompts in `src/prompts/eval_grader_*.jinja2`.
-- If DeepSeek scores are low but outputs look good → grader may be too harsh; adjust rubric wording.
-
-Do **not** change product prompts based on a single human review session.
-
-## Pairwise Prompt Comparison (optional)
-
-When changing product prompts, run the same 5 ideas before and after, then pick a winner per idea:
-
-```json
-{
-  "idea_id": "smartpatch",
-  "winner": "after",
-  "reason": "Engineer roast cited calibration limits with concrete mechanism."
-}
-```
-
-Store pairwise results in the same `human_labels.jsonl` file with a `"type": "pairwise"` field.

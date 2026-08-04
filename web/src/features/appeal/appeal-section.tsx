@@ -50,6 +50,10 @@ function responseToAppeal(result: AppealResponse): AppealResult {
       outcome: item.outcome,
       targeted: item.targeted,
       scoreDelta: item.score_delta,
+      criterionMatch:
+        "criterion_match" in item
+          ? ((item as { criterion_match?: string | null }).criterion_match ?? null)
+          : null,
     })) ??
     appealJudgeOutcomes(
       Object.values(originalByJudge),

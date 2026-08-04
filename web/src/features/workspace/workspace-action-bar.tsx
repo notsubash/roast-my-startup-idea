@@ -3,6 +3,7 @@
 import { Loader2, Download, Sparkles } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
+import { Button } from "@/ui/button";
 import { MoreMenu, MoreMenuItem } from "@/ui/more-menu";
 
 type ExportMutation = Pick<UseMutationResult<void, Error, void, unknown>, "mutate" | "isPending">;
@@ -43,31 +44,37 @@ export function WorkspaceActionBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2" aria-busy={busy || undefined}>
-      <MoreMenu label="More actions">
-        <MoreMenuItem
-          disabled={coachMutation.isPending}
-          onClick={() => coachMutation.mutate()}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={coachMutation.isPending}
+        onClick={() => coachMutation.mutate()}
+      >
+        {coachMutation.isPending ? (
+          <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+        ) : (
+          <Sparkles className="mr-2 size-4 text-info" aria-hidden />
+        )}
+        Coach
+      </Button>
+      {weeklyMutation ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={weeklyMutation.isPending}
+          onClick={() => weeklyMutation.mutate()}
         >
-          {coachMutation.isPending ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
+          {weeklyMutation.isPending ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
           ) : (
-            <Sparkles className="size-4 text-info" aria-hidden />
+            <Sparkles className="mr-2 size-4 text-info" aria-hidden />
           )}
-          Coach
-        </MoreMenuItem>
-        {weeklyMutation ? (
-          <MoreMenuItem
-            disabled={weeklyMutation.isPending}
-            onClick={() => weeklyMutation.mutate()}
-          >
-            {weeklyMutation.isPending ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <Sparkles className="size-4 text-info" aria-hidden />
-            )}
-            Review week
-          </MoreMenuItem>
-        ) : null}
+          Review week
+        </Button>
+      ) : null}
+      <MoreMenu label="More actions">
         <MoreMenuItem
           disabled={exportMarkdownMutation.isPending}
           onClick={() => exportMarkdownMutation.mutate()}

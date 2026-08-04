@@ -36,6 +36,8 @@ import { DebateTimeline } from "./debate-timeline";
 import { DebateTranscript } from "./debate-transcript";
 import { AppealSection, responseToAppeal } from "../appeal/appeal-section";
 import { CompleteExperimentModal } from "../appeal/complete-experiment-modal";
+import { PostRoastHandoff } from "@/features/judges/post-roast-handoff";
+import { getRunHandoff } from "@/lib/api/workspaces";
 import { VersionBadge, VersionComparison } from "../iteration/version-comparison";
 import { ConfidenceBars } from "../iteration/confidence-bars";
 import { JudgeColumn, JudgeColumnSkeleton } from "./judge-column";
@@ -57,6 +59,34 @@ import {
 import { VerdictCard } from "./verdict-card";
 import { WorkflowBrief } from "./workflow-brief";
 import { assessRevoteOutputQuality, type RevoteOutputQuality } from "./verdict-quality";
+
+function RunHandoffMount({
+  runId,
+  workspaceId,
+}: {
+  runId: string;
+  workspaceId: string;
+}) {
+  const handoffQuery = useQuery({
+    queryKey: ["run", runId, "handoff"],
+    queryFn: () => getRunHandoff(runId),
+  });
+
+  if (handoffQuery.isLoading) {
+    return <Skeleton className="h-32 w-full" aria-label="Loading Case handoff" />;
+  }
+  if (!handoffQuery.data?.items.length) return null;
+
+  return (
+    <PostRoastHandoff
+      key={runId}
+      workspaceId={workspaceId}
+      runId={runId}
+      items={handoffQuery.data.items}
+      compact
+    />
+  );
+}
 
 function isTerminalStatus(status: RunStatus): boolean {
   return status === "completed" || status === "failed" || status === "cancelled";
@@ -385,11 +415,6 @@ function RunSheetContent({
           </div>
         ) : null}
 
-        <JudgeScoreStrip
-          judges={stream.judges}
-          revoteBaseline={stream.revoteBaseline}
-        />
-
         {status === "completed" ? (
           <WorkflowBrief
             synthesisProse={stream.synthesis}
@@ -421,6 +446,34 @@ function RunSheetContent({
             workspaceId={workspaceId}
           />
         ) : null}
+
+        {status === "completed" && workspaceId ? (
+          <RunHandoffMount runId={runId} workspaceId={workspaceId} />
+        ) : null}
+
+        {status === "running" || status === "created" ? (
+          <JudgeScoreStrip
+            judges={stream.judges}
+            revoteBaseline={stream.revoteBaseline}
+          />
+        ) : (
+          <details className="group">
+            <summary className={collapsibleSummaryClass}>
+              <DisclosureChevron />
+              <span>{RUN_PAGE_COPY.advancedModelOutput}</span>
+            </summary>
+            <div className="mt-4 space-y-4">
+              <JudgeScoreStrip
+                judges={stream.judges}
+                revoteBaseline={stream.revoteBaseline}
+              />
+              <p className="font-sans text-xs text-ink-muted">
+                Numeric scores stay for evaluation. Proof step and experiment above are the
+                product decision.
+              </p>
+            </div>
+          </details>
+        )}
 
         {status !== "completed" && (stream.synthesis || hasRevote) ? (
           <>

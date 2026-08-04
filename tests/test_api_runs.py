@@ -264,7 +264,9 @@ class ApiRunsTest(unittest.TestCase):
     def test_health_endpoint(self):
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ok"})
+        payload = response.json()
+        self.assertEqual(payload["status"], "ok")
+        self.assertIn(payload["memory_retrieval"], {"semantic", "recency"})
 
     def test_create_run_returns_run_id(self):
         response = _post_run(self.client)[0]

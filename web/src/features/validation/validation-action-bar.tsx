@@ -6,6 +6,7 @@ import { Loader2, Sparkles } from "lucide-react";
 
 import { deriveValidationWorkbenchAction } from "@/features/workspace/derive-primary-action";
 import type {
+  Assumption,
   CompetitorScanResponse,
   ValidationOverview,
   WorkspaceLifecycle,
@@ -24,6 +25,7 @@ type ValidationActionBarProps = {
   onAddEvidence: () => void;
   onStartExperiment: () => void;
   onAddAssumption: () => void;
+  onAssumptionsExtracted: (assumptions: Assumption[]) => void;
   /** True when Case already has competitor / AI research evidence. */
   hasCompetitorEvidence?: boolean;
   /** True when interview question suggestions are already loaded for reuse. */
@@ -38,6 +40,7 @@ type ActionKind =
   | "start_experiment"
   | "scan_competitors"
   | "suggest_questions"
+  | "extract_assumptions"
   | "add_assumption"
   | "navigate";
 
@@ -95,7 +98,7 @@ function barForTab(
   if (tab === "assumptions") {
     return {
       primary: { kind: "add_assumption", label: "Add assumption" },
-      secondary: [],
+      secondary: [{ kind: "extract_assumptions", label: "Extract from worksheet" }],
     };
   }
 
@@ -111,6 +114,7 @@ export function ValidationActionBar({
   onAddEvidence,
   onStartExperiment,
   onAddAssumption,
+  onAssumptionsExtracted,
   hasCompetitorEvidence = false,
   hasSuggestedQuestions = false,
   onQuestionsReady,
@@ -118,7 +122,8 @@ export function ValidationActionBar({
 }: ValidationActionBarProps) {
   const pathname = usePathname();
   const tab = caseChildSlug(pathname, workspaceId);
-  const { questionsMutation, competitorScanMutation } = mutations;
+  const { questionsMutation, competitorScanMutation, extractAssumptionsMutation } =
+    mutations;
   const { primary, secondary } = barForTab(
     tab,
     workspaceId,
@@ -153,11 +158,17 @@ export function ValidationActionBar({
     else if (kind === "add_assumption") onAddAssumption();
     else if (kind === "scan_competitors") runCompetitorScan();
     else if (kind === "suggest_questions") runSuggestQuestions();
+    else if (kind === "extract_assumptions") {
+      extractAssumptionsMutation.mutate(undefined, {
+        onSuccess: (res) => onAssumptionsExtracted(res.assumptions),
+      });
+    }
   };
 
   const pendingFor = (kind: ActionKind) => {
     if (kind === "scan_competitors") return competitorScanMutation.isPending;
     if (kind === "suggest_questions") return questionsMutation.isPending;
+    if (kind === "extract_assumptions") return extractAssumptionsMutation.isPending;
     return false;
   };
 
@@ -183,7 +194,10 @@ export function ValidationActionBar({
         aria-busy={pending || undefined}
       >
         {pending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> : null}
-        {!pending && (action.kind === "suggest_questions" || action.kind === "scan_competitors") ? (
+        {!pending &&
+        (action.kind === "suggest_questions" ||
+          action.kind === "scan_competitors" ||
+          action.kind === "extract_assumptions") ? (
           <Sparkles className="mr-2 size-4 text-info" aria-hidden />
         ) : null}
         {action.label}
@@ -192,7 +206,10 @@ export function ValidationActionBar({
   };
 
   return (
-    <section aria-labelledby="actions-heading" className="flex flex-wrap items-center gap-3">
+    <section
+      aria-labelledby="actions-heading"
+      className="flex flex-wrap items-center gap-3"
+    >
       <h2 id="actions-heading" className="sr-only">
         Validation actions
       </h2>

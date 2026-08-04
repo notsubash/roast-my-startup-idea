@@ -4,25 +4,18 @@ import type { Verdict, VerdictLabel } from "@/lib/sse/types";
 /** ponytail: show latest two in sidebar; full chain still available via expander. */
 export const SIDEBAR_VERSION_TAIL = 2;
 
-const VERDICT_RANK: Record<VerdictLabel, number> = {
-  FAIL: 0,
-  CONDITIONAL: 1,
-  PASS: 2,
-};
-
-export type AddressedStatus = "Likely addressed" | "Still open" | "Concern shifted";
+export type AddressedStatus = "Argument changed" | "Unchanged" | "Concern changed";
 
 function addressedStatus(prior: Verdict, current: Verdict): AddressedStatus {
-  // ponytail: score/verdict/concern heuristics only; LLM diff is the upgrade path.
-  if (current.score > prior.score) return "Likely addressed";
-  if (current.score < prior.score) return "Still open";
-  if (prior.key_concern.trim().toLowerCase() === current.key_concern.trim().toLowerCase()) {
-    return "Still open";
-  }
-  const priorRank = VERDICT_RANK[prior.verdict] ?? 0;
-  const currentRank = VERDICT_RANK[current.verdict] ?? 0;
-  if (currentRank > priorRank) return "Likely addressed";
-  return "Concern shifted";
+  // ponytail: Phase 1 — no "addressed/resolved" from score rise (needs Phase 3 evidence links).
+  const sameConcern =
+    prior.key_concern.trim().toLowerCase() === current.key_concern.trim().toLowerCase();
+  const scoreOrVerdictMoved =
+    current.score !== prior.score || current.verdict !== prior.verdict;
+
+  if (!sameConcern) return "Concern changed";
+  if (scoreOrVerdictMoved) return "Argument changed";
+  return "Unchanged";
 }
 
 export function concernAddressedStatus(prior: Verdict, current: Verdict): AddressedStatus {
@@ -34,9 +27,9 @@ export function recommendedFixStatus(prior: Verdict, current: Verdict): Addresse
   return addressedStatus(prior, current);
 }
 
-/** Neutral label when fix adherence is inferred from score/concern heuristics. */
+/** Neutral label when fix adherence is inferred from concern/argument heuristics. */
 export function fixStatusLabel(status: AddressedStatus): string {
-  if (status === "Concern shifted") return "Status unclear";
+  if (status === "Concern changed") return "Status unclear";
   return status;
 }
 

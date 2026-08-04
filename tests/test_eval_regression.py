@@ -16,10 +16,13 @@ from evals.scorers.composite import score_idea_result
 
 
 class EvalRegressionTest(unittest.TestCase):
-    def test_golden_dataset_has_twelve_ideas(self):
+    def test_golden_dataset_has_facet_coverage(self):
         ideas = load_golden_ideas()
-        self.assertEqual(len(ideas), 12)
-        self.assertEqual(len({idea.id for idea in ideas}), 12)
+        self.assertGreaterEqual(len(ideas), 18)
+        self.assertEqual(len({idea.id for idea in ideas}), len(ideas))
+        self.assertTrue(any(idea.adversarial for idea in ideas))
+        self.assertTrue(any(idea.evidence_profile == "contradictory" for idea in ideas))
+        self.assertTrue(any(idea.stage == "pre_idea" for idea in ideas))
 
     def test_baseline_fixtures_pass_structural_checks(self):
         settings_max_rounds = 2

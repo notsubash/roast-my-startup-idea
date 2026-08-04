@@ -101,8 +101,14 @@ export async function waitForRunPhase(
   });
 }
 
-/** Completed runs show scores in the strip; open the Judges tab panel if present. */
+/** Completed runs keep scores behind Advanced model output; open that disclosure. */
 export async function expandJudgeDetail(page: Page): Promise<void> {
+  const advanced = page.locator("details").filter({ hasText: "Advanced model output" });
+  if ((await advanced.count()) > 0) {
+    const summary = advanced.locator(":scope > summary").first();
+    const isOpen = await advanced.first().evaluate((el) => (el as HTMLDetailsElement).open);
+    if (!isOpen) await summary.click();
+  }
   const scores = page.getByRole("list", { name: "Judge scores" });
   if ((await scores.count()) > 0) {
     await scores.waitFor({ state: "visible", timeout: 30_000 });

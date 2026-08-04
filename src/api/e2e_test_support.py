@@ -121,7 +121,7 @@ def _pause(abort_check: Callable[[], str | None] | None) -> None:
 
 def stream_e2e_stub_pipeline(
     *,
-    max_debate_rounds: int = 3,
+    max_debate_rounds: int = 1,
     model_runtime: str = "deepseek",
     abort_check: Callable[[], str | None] | None = None,
     **_kwargs: Any,

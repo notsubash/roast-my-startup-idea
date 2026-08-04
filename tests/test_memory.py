@@ -137,7 +137,8 @@ class MemoryTest(unittest.TestCase):
         context = build_memory_context(records)
 
         self.assertIn("AI privacy policy summarizer", context)
-        self.assertIn("avg 3.0/10", context)
+        self.assertNotIn("avg 3.0/10", context)
+        self.assertNotIn("/10", context)
         self.assertIn("Users will ignore passive summaries.", context)
         self.assertIn("The panel agreed passive summaries are too weak.", context)
         self.assertNotIn("long transcript that should not leak", context)
@@ -673,11 +674,11 @@ class MemoryTest(unittest.TestCase):
         unchanged = prior.model_copy(update={"key_concern": "No urgent buyer."})
         shifted = prior.model_copy(update={"key_concern": "Pricing still unproven."})
 
-        self.assertEqual(concern_addressed_status(prior, improved), "Likely addressed")
-        self.assertEqual(concern_addressed_status(prior, unchanged), "Still open")
-        self.assertEqual(concern_addressed_status(prior, shifted), "Concern shifted")
+        self.assertEqual(concern_addressed_status(prior, improved), "Concern changed")
+        self.assertEqual(concern_addressed_status(prior, unchanged), "Unchanged")
+        self.assertEqual(concern_addressed_status(prior, shifted), "Concern changed")
 
-    def test_concern_addressed_status_score_decrease_is_still_open(self):
+    def test_concern_addressed_status_score_decrease_is_argument_changed(self):
         prior = Verdict(
             judge="vc",
             verdict="CONDITIONAL",
@@ -687,9 +688,9 @@ class MemoryTest(unittest.TestCase):
         )
         regressed = prior.model_copy(update={"score": 4, "key_concern": "Buyer still unclear."})
 
-        self.assertEqual(concern_addressed_status(prior, regressed), "Still open")
+        self.assertEqual(concern_addressed_status(prior, regressed), "Concern changed")
 
-    def test_concern_addressed_status_verdict_rank_improvement_without_score_change(self):
+    def test_concern_addressed_status_verdict_change_without_concern_change(self):
         prior = Verdict(
             judge="vc",
             verdict="FAIL",
@@ -698,10 +699,10 @@ class MemoryTest(unittest.TestCase):
             key_concern="No urgent buyer.",
         )
         improved_verdict = prior.model_copy(
-            update={"verdict": VerdictLabel.CONDITIONAL, "key_concern": "ICP still fuzzy."}
+            update={"verdict": VerdictLabel.CONDITIONAL, "key_concern": "No urgent buyer."}
         )
 
-        self.assertEqual(concern_addressed_status(prior, improved_verdict), "Likely addressed")
+        self.assertEqual(concern_addressed_status(prior, improved_verdict), "Argument changed")
 
     def test_recommended_fix_status_still_open_and_shifted(self):
         prior = Verdict(
@@ -715,13 +716,13 @@ class MemoryTest(unittest.TestCase):
         regressed = prior.model_copy(update={"score": 3})
         shifted = prior.model_copy(update={"key_concern": "Pricing still unproven."})
 
-        self.assertEqual(recommended_fix_status(prior, regressed), "Still open")
-        self.assertEqual(recommended_fix_status(prior, shifted), "Concern shifted")
+        self.assertEqual(recommended_fix_status(prior, regressed), "Argument changed")
+        self.assertEqual(recommended_fix_status(prior, shifted), "Concern changed")
 
     def test_fix_status_label_neutralizes_shifted_copy(self):
-        self.assertEqual(fix_status_label("Likely addressed"), "Likely addressed")
-        self.assertEqual(fix_status_label("Still open"), "Still open")
-        self.assertEqual(fix_status_label("Concern shifted"), "Status unclear")
+        self.assertEqual(fix_status_label("Argument changed"), "Argument changed")
+        self.assertEqual(fix_status_label("Unchanged"), "Unchanged")
+        self.assertEqual(fix_status_label("Concern changed"), "Status unclear")
 
     def test_recommended_fix_status_none_when_prior_has_no_fix(self):
         prior = Verdict(
@@ -746,7 +747,7 @@ class MemoryTest(unittest.TestCase):
         )
         improved = prior.model_copy(update={"score": 5, "key_concern": "Still unclear ICP."})
 
-        self.assertEqual(recommended_fix_status(prior, improved), "Likely addressed")
+        self.assertEqual(recommended_fix_status(prior, improved), "Concern changed")
 
     def test_sidebar_lineage_versions_shows_tail_and_hides_older(self):
         records = [

@@ -18,17 +18,11 @@ import {
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/ui/skeleton";
 
-import { ScoreDeltaBadge } from "../appeal/score-delta-badge";
 import { HISTORY_COPY } from "../run/run-page-copy";
 
 import { HistoryConfidencePreview } from "./history-confidence-preview";
 
-function formatAvg(score: number): string {
-  return `${score.toFixed(1)}/10`;
-}
-
 function VersionRow({ item, active }: { item: RunListItem; active: boolean }) {
-  const avg = item.verdict_summary?.avg_score;
   return (
     <Link
       href={`/run/${item.run_id}`}
@@ -39,10 +33,7 @@ function VersionRow({ item, active }: { item: RunListItem; active: boolean }) {
         active && "border-l-cta bg-paper-2 text-ink",
       )}
     >
-      <span className="font-mono">
-        v{item.version}
-        {avg != null && item.status === "completed" ? ` · ${formatAvg(avg)}` : ""}
-      </span>
+      <span className="font-mono">v{item.version}</span>
       <span className="font-mono text-xs text-ink-subtle">
         {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
           new Date(item.created_at),
@@ -170,30 +161,6 @@ export function WorkspaceHistoryRow({ workspace }: { workspace: StartupWorkspace
               <dt className="sr-only">Version count</dt>
               <dd>{HISTORY_COPY.versionCount(workspace.versionCount)}</dd>
             </div>
-            {workspace.currentScore != null && (
-              <div>
-                <dt className="sr-only">{HISTORY_COPY.currentScore}</dt>
-                <dd>
-                  {HISTORY_COPY.currentScore}{" "}
-                  <span className="font-mono font-semibold text-ink">
-                    {formatAvg(workspace.currentScore)}
-                  </span>
-                </dd>
-              </div>
-            )}
-            {workspace.latestDelta != null && (
-              <div className="flex items-center gap-1.5">
-                <dt className="sr-only">{HISTORY_COPY.latestDelta}</dt>
-                <dd className="flex items-center gap-1.5">
-                  {HISTORY_COPY.latestDelta}
-                  {workspace.latestDelta !== 0 ? (
-                    <ScoreDeltaBadge delta={workspace.latestDelta} />
-                  ) : (
-                    <span className="text-xs">unchanged</span>
-                  )}
-                </dd>
-              </div>
-            )}
           </dl>
         </div>
 

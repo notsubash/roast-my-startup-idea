@@ -132,7 +132,7 @@ class TranscriptExporterTest(unittest.TestCase):
             self.assertIn("### Evidence asks", content)
             self.assertIn(SAMPLE_EVIDENCE, content)
             self.assertIn("Founder targeted this judge", content)
-            self.assertIn("**Outcome:** Evidence met", content)
+            self.assertIn("**Outcome:** Judge changed", content)
 
     def test_export_includes_post_debate_revote_section(self):
         initial = _panel(3, "No urgent buyer.")

@@ -41,6 +41,27 @@ function parseVerdict(raw: unknown): Verdict | null {
         typeof v.evidence_to_change_verdict === "string"
           ? v.evidence_to_change_verdict
           : null,
+      citations: Array.isArray(v.citations)
+        ? v.citations.flatMap((item) => {
+            if (!item || typeof item !== "object") return [];
+            const c = item as Record<string, unknown>;
+            if (typeof c.claim !== "string") return [];
+            return [
+              {
+                claim: c.claim,
+                url: typeof c.url === "string" ? c.url : null,
+                title: typeof c.title === "string" ? c.title : null,
+                support:
+                  c.support === "supported" ||
+                  c.support === "unsupported" ||
+                  c.support === "stale" ||
+                  c.support === "unknown"
+                    ? c.support
+                    : "unknown",
+              },
+            ];
+          })
+        : undefined,
     };
   }
   return null;
@@ -102,9 +123,9 @@ function parseAppealPanel(raw: unknown): Record<JudgeId, Verdict> | null {
 }
 
 function parseResearchFindings(payload: Record<string, unknown>): ResearchFindings | null {
-  const query = payload.query;
+  const query = typeof payload.query === "string" ? payload.query : "";
   const rawFindings = payload.findings;
-  if (typeof query !== "string" || !Array.isArray(rawFindings)) return null;
+  if (!Array.isArray(rawFindings)) return null;
   const findings = rawFindings
     .map((item) => {
       if (!item || typeof item !== "object") return null;
@@ -119,8 +140,20 @@ function parseResearchFindings(payload: Record<string, unknown>): ResearchFindin
       return null;
     })
     .filter((f): f is NonNullable<typeof f> => f !== null);
-  if (findings.length === 0) return null;
-  return { query, findings };
+  const statusRaw = payload.status;
+  const status =
+    statusRaw === "ok" ||
+    statusRaw === "not_requested" ||
+    statusRaw === "policy_skipped" ||
+    statusRaw === "unavailable" ||
+    statusRaw === "no_findings"
+      ? statusRaw
+      : findings.length > 0
+        ? "ok"
+        : undefined;
+  const detail = typeof payload.detail === "string" ? payload.detail : null;
+  if (findings.length === 0 && !status) return null;
+  return { query, findings, status, detail };
 }
 
 function parseTargetJudges(raw: unknown): JudgeId[] {
@@ -151,6 +184,8 @@ function parseEvidenceOutcomes(raw: unknown): AppealResult["evidenceOutcomes"] {
         outcome: row.outcome,
         targeted: row.targeted,
         scoreDelta: row.score_delta,
+        criterionMatch:
+          typeof row.criterion_match === "string" ? row.criterion_match : null,
       });
     }
   }

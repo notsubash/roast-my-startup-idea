@@ -6,7 +6,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { ScoreDeltaBadge } from "@/features/appeal/score-delta-badge";
 import { WorkspaceNextActionLink } from "@/features/history/workspace-history-row";
 import { HISTORY_COPY, EMPTY_COPY } from "@/features/run/run-page-copy";
 import { indexRunsByWorkspaceId } from "@/features/workspace/idea-run-index";
@@ -44,38 +43,14 @@ function formatDate(iso: string) {
   });
 }
 
-function formatAvg(score: number): string {
-  return `${score.toFixed(1)}/10`;
-}
-
 function IdeaRowKpis({ runMeta }: { runMeta: StartupWorkspace }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-rule-soft pt-3">
       <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-sm text-ink-muted">
-        {runMeta.currentScore != null && (
-          <div>
-            <dt className="sr-only">{HISTORY_COPY.currentScore}</dt>
-            <dd>
-              {HISTORY_COPY.currentScore}{" "}
-              <span className="font-mono font-semibold text-ink">
-                {formatAvg(runMeta.currentScore)}
-              </span>
-            </dd>
-          </div>
-        )}
-        {runMeta.latestDelta != null && (
-          <div className="flex items-center gap-1.5">
-            <dt className="sr-only">{HISTORY_COPY.latestDelta}</dt>
-            <dd className="flex items-center gap-1.5">
-              {HISTORY_COPY.latestDelta}
-              {runMeta.latestDelta !== 0 ? (
-                <ScoreDeltaBadge delta={runMeta.latestDelta} />
-              ) : (
-                <span className="text-xs">unchanged</span>
-              )}
-            </dd>
-          </div>
-        )}
+        <div>
+          <dt className="sr-only">Version count</dt>
+          <dd>{HISTORY_COPY.versionCount(runMeta.versionCount)}</dd>
+        </div>
       </dl>
       <WorkspaceNextActionLink workspace={runMeta} className="min-w-0" />
     </div>
