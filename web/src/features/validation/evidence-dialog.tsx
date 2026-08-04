@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,6 +15,8 @@ import {
   type Assumption,
   type AssumptionLinkProposal,
   type CompetitorIntelItem,
+  type Experiment,
+  type InterviewNote,
 } from "@/lib/api/workspaces";
 import { Button } from "@/ui/button";
 import {
@@ -44,6 +47,8 @@ export function EvidenceDialog({
   evidenceType,
   evidenceContent,
   assumptions,
+  interviews = [],
+  experiments = [],
   linkProposals,
   mapRationale,
   competitorIntel,
@@ -64,6 +69,8 @@ export function EvidenceDialog({
   evidenceType: string;
   evidenceContent: string;
   assumptions: Assumption[];
+  interviews?: InterviewNote[];
+  experiments?: Experiment[];
   linkProposals: ReviewableAssumptionLink[];
   mapRationale: string | null;
   competitorIntel: CompetitorIntelItem[];
@@ -82,12 +89,40 @@ export function EvidenceDialog({
   onReset: () => void;
 }) {
   const { mapEvidenceMutation, saveEvidenceMutation } = mutations;
+  const [interviewId, setInterviewId] = useState("");
+  const [experimentId, setExperimentId] = useState("");
+  const [quotePick, setQuotePick] = useState("");
+
+  useEffect(() => {
+    if (!open) {
+      setInterviewId("");
+      setExperimentId("");
+      setQuotePick("");
+    }
+  }, [open]);
+
+  const selectedInterview = useMemo(
+    () => interviews.find((i) => i.id === interviewId) ?? null,
+    [interviews, interviewId],
+  );
+
+  const quoteOptions = useMemo(() => {
+    if (!selectedInterview) return [];
+    const quotes = selectedInterview.quotes?.filter(Boolean) ?? [];
+    if (quotes.length) return quotes;
+    if (selectedInterview.ai_summary) return [selectedInterview.ai_summary];
+    return [];
+  }, [selectedInterview]);
 
   // Keep draft on dismiss (Map competitors results are expensive). Cancel/Save clear explicitly.
   const discardAndClose = () => {
     onReset();
     onOpenChange(false);
   };
+
+  const interviewRequired = evidenceType === "interview_quote" && !interviewId;
+  const experimentRequired =
+    evidenceType === "experiment_metric" && !experimentId;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -121,6 +156,76 @@ export function EvidenceDialog({
             ))}
           </select>
         </div>
+
+        {evidenceType === "interview_quote" ? (
+          <div className="space-y-2">
+            <Label htmlFor="evidence-interview">Interview</Label>
+            {interviews.length === 0 ? (
+              <p className="font-sans text-sm text-ink-muted">
+                Log an interview first, then link a quote to that person.
+              </p>
+            ) : (
+              <select
+                id="evidence-interview"
+                className="flex min-h-11 w-full rounded-ui border border-rule-soft bg-card px-3 py-2 font-sans text-sm text-ink"
+                value={interviewId}
+                onChange={(event) => {
+                  setInterviewId(event.target.value);
+                  setQuotePick("");
+                }}
+              >
+                <option value="">Select interviewee…</option>
+                {interviews.map((interview) => (
+                  <option key={interview.id} value={interview.id}>
+                    {interview.person_label}
+                    {interview.segment ? ` · ${interview.segment}` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+            {quoteOptions.length > 0 ? (
+              <div className="space-y-2">
+                <Label htmlFor="evidence-quote">Quote from interview</Label>
+                <select
+                  id="evidence-quote"
+                  className="flex min-h-11 w-full rounded-ui border border-rule-soft bg-card px-3 py-2 font-sans text-sm text-ink"
+                  value={quotePick}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setQuotePick(value);
+                    if (value) onEvidenceContentChange(value);
+                  }}
+                >
+                  <option value="">Pick a quote or write below…</option>
+                  {quoteOptions.map((q) => (
+                    <option key={q} value={q}>
+                      {q.length > 80 ? `${q.slice(0, 77)}…` : q}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {evidenceType === "experiment_metric" ? (
+          <div className="space-y-2">
+            <Label htmlFor="evidence-experiment">Experiment</Label>
+            <select
+              id="evidence-experiment"
+              className="flex min-h-11 w-full rounded-ui border border-rule-soft bg-card px-3 py-2 font-sans text-sm text-ink"
+              value={experimentId}
+              onChange={(event) => setExperimentId(event.target.value)}
+            >
+              <option value="">Select experiment…</option>
+              {experiments.map((experiment) => (
+                <option key={experiment.id} value={experiment.id}>
+                  {experiment.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         {competitorIntel.length > 0 ? (
           <CompetitorIntelCards
@@ -232,12 +337,13 @@ export function EvidenceDialog({
             onClick={() => {
               const acceptedLinks = linkProposals.filter((link) => link.accepted);
               const competitorSource = competitorEvidenceSource(competitorIntel);
+              const personSource = selectedInterview?.person_label ?? null;
               saveEvidenceMutation.mutate(
                 {
                   type: evidenceType,
                   content: evidenceContent,
                   strength: evidenceType === "ai_research" ? "weak" : "moderate",
-                  source: competitorSource,
+                  source: competitorSource ?? personSource,
                   occurred_at:
                     competitorIntel.length > 0 ? new Date().toISOString() : null,
                   assumption_ids: acceptedLinks.map((link) => link.assumption_id),
@@ -246,7 +352,14 @@ export function EvidenceDialog({
                     direction: link.direction,
                     rationale: link.rationale ?? null,
                   })),
-                  experiment_id: null,
+                  experiment_id:
+                    evidenceType === "experiment_metric" && experimentId
+                      ? experimentId
+                      : null,
+                  interview_id:
+                    evidenceType === "interview_quote" && interviewId
+                      ? interviewId
+                      : null,
                   ai_provenance:
                     competitorIntel.length > 0
                       ? confirmProvenance({ assist_type: "competitor_scan" })
@@ -302,7 +415,12 @@ export function EvidenceDialog({
                 },
               );
             }}
-            disabled={evidenceContent.length < 1 || saveEvidenceMutation.isPending}
+            disabled={
+              evidenceContent.length < 1 ||
+              saveEvidenceMutation.isPending ||
+              interviewRequired ||
+              experimentRequired
+            }
           >
             {saveEvidenceMutation.isPending && (
               <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />

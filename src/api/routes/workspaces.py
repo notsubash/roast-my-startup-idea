@@ -807,6 +807,9 @@ def assist_extract_assumptions(
     store: Annotated[WorkspaceStore, Depends(get_workspace_store)],
 ) -> ExtractAssumptionsResponse:
     version = _require_version(store, workspace_id)
+    cached = store.get_extract_assumption_cache(workspace_id, version.id)
+    if cached is not None:
+        return ExtractAssumptionsResponse(assumptions=cached)
     try:
         assumptions = extract_assumptions(version.worksheet, workspace_id)
     except Exception as exc:
@@ -814,6 +817,7 @@ def assist_extract_assumptions(
         raise HTTPException(status_code=503, detail="AI extract unavailable") from exc
     draft = build_assist_provenance("extract_assumptions", confirmed=False)
     stamped = [a.model_copy(update={"ai_provenance": draft}) for a in assumptions]
+    store.set_extract_assumption_cache(workspace_id, version.id, stamped)
     store.record_assist_event(workspace_id, assist_type="extract_assumptions", outcome="proposed")
     log_assist_event(
         workspace_id=workspace_id, assist_type="extract_assumptions", outcome="proposed"

@@ -1218,14 +1218,24 @@ function DevGalleryContent() {
                 rationale: "Problem validation",
               },
             ]}
-            personLabel={personLabel}
-            interviewNotes={interviewNotes}
-            aiSummary={null}
-            extractedQuotes={[]}
+            form={{
+              personLabel,
+              segment: "",
+              context: "",
+              interviewNotes,
+              painCost: "",
+              workaround: "",
+              objections: "",
+              aiSummary: null,
+              extractedQuotes: [],
+            }}
+            editingInterviewId={null}
             assumptions={MOCK_ASSUMPTIONS}
             linkProposals={[]}
-            onPersonLabelChange={setPersonLabel}
-            onNotesChange={setInterviewNotes}
+            onFormChange={(patch) => {
+              if (patch.personLabel !== undefined) setPersonLabel(patch.personLabel);
+              if (patch.interviewNotes !== undefined) setInterviewNotes(patch.interviewNotes);
+            }}
             onSummarizeSuccess={() => {}}
             onLinkProposalsChange={() => {}}
             onReset={() => setInterviewNotes("")}

@@ -15,8 +15,6 @@ const DEFERRED_PLACEHOLDERS = {
   disconfirming_evidence: "Not captured yet.",
 };
 
-const ASSUMPTION_BOARD_THRESHOLD = 5;
-
 function isCreateCoreField(name) {
   return CREATE_CORE.includes(name);
 }
@@ -77,8 +75,8 @@ function isWeakFieldValue(value) {
   return text.length < 80;
 }
 
-function shouldUseAssumptionBoard(count) {
-  return count > ASSUMPTION_BOARD_THRESHOLD;
+function shouldUseAssumptionBoard(_count) {
+  return true;
 }
 
 assert.equal(CREATE_CORE.length, 5);
@@ -151,7 +149,8 @@ assert.equal(
 );
 assert.equal(isWeakFieldValue(""), false);
 
-assert.equal(shouldUseAssumptionBoard(5), false);
+assert.equal(shouldUseAssumptionBoard(0), true);
+assert.equal(shouldUseAssumptionBoard(3), true);
 assert.equal(shouldUseAssumptionBoard(6), true);
 
 console.log("create-workbench: ok");

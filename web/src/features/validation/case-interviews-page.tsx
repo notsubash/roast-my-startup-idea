@@ -4,6 +4,20 @@ import { useCase } from "./case-shell";
 import { InterviewsList } from "./interviews-list";
 
 export function CaseInterviewsPage() {
-  const { data } = useCase();
-  return <InterviewsList interviews={data.interviews} showHeading={false} />;
+  const {
+    data,
+    workspaceId,
+    focusInterviewId,
+    openEditInterview,
+  } = useCase();
+  return (
+    <InterviewsList
+      interviews={data.interviews}
+      assumptions={data.assumptions}
+      workspaceId={workspaceId}
+      showHeading={false}
+      focusInterviewId={focusInterviewId}
+      onEdit={openEditInterview}
+    />
+  );
 }

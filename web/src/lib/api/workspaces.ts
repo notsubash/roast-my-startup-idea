@@ -61,6 +61,7 @@ export type Evidence = {
   assumption_ids: string[];
   assumption_links?: AssumptionLinkProposal[];
   experiment_id: string | null;
+  interview_id?: string | null;
   worksheet_version_id: string | null;
   ai_provenance?: AiProvenance | null;
   created_at?: string | null;
@@ -580,6 +581,22 @@ export async function createInterview(
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+export async function updateInterview(
+  workspaceId: string,
+  interviewId: string,
+  body: Partial<
+    Omit<InterviewNote, "id" | "workspace_id" | "ai_provenance">
+  > & { ai_provenance?: AiProvenance | null },
+): Promise<InterviewNote> {
+  return apiClient<InterviewNote>(
+    `/api/workspaces/${workspaceId}/interviews/${interviewId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    },
+  );
 }
 
 export async function deleteInterview(

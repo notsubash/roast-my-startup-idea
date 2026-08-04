@@ -9,9 +9,24 @@ export const EVIDENCE_TYPE_LABEL: Record<string, string> = {
   experiment_metric: "Experiment metric",
   loi: "LOI",
   payment: "Payment",
+  usage: "Usage",
   founder_note: "Founder note",
   competitor_research: "Competitor research",
+  market_research: "Market research",
   ai_research: "AI research",
+};
+
+/** Type chip colors — distinct from assumption status tokens. */
+export const EVIDENCE_TYPE_STYLE: Record<string, string> = {
+  interview_quote: "bg-judge-customer/10 text-judge-customer border-judge-customer/30",
+  experiment_metric: "bg-status-testing/15 text-status-testing border-status-testing/30",
+  loi: "bg-status-supported/15 text-status-supported border-status-supported/30",
+  payment: "bg-pass/15 text-pass border-pass/30",
+  usage: "bg-info/10 text-info border-info/30",
+  founder_note: "bg-status-untested/15 text-status-untested border-status-untested/30",
+  competitor_research: "bg-judge-competitor/10 text-judge-competitor border-judge-competitor/30",
+  market_research: "bg-judge-vc/10 text-judge-vc border-judge-vc/30",
+  ai_research: "bg-accent/10 text-accent border-accent/30",
 };
 
 export const EVIDENCE_STRENGTH_LABEL: Record<string, string> = {

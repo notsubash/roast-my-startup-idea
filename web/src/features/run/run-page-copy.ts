@@ -230,7 +230,7 @@ export const EMPTY_COPY = {
   ideasCta: "Create your first idea",
   interviews:
     "No interviews logged yet. Use “Log interview” or suggest questions to get started.",
-  evidence: "No evidence logged yet.",
+  evidence: "No evidence yet. Summarize an interview and accept assumption links, or complete an experiment, to seed the ledger.",
   experiments: "No experiments yet.",
   reviews: "No reviews yet for this idea.",
 } as const;

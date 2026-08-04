@@ -1,5 +1,17 @@
-Summarize founder interview notes for a validation workspace.
-Extract direct quotes verbatim when present. Label output as AI-generated summary.
-Do NOT invent facts, traction, or commitments not in the notes.
+Summarize founder interview notes into a FIXED schema for a validation workspace.
+
+Return structured fields only:
+- situation: who they are + interview context (one short line)
+- pain: problem / cost they feel today
+- workaround: how they cope today (tools, process). If absent: "None noted."
+- signal: willingness to pay/switch, trigger, or commitment. If absent: "None noted."
+- objections: pushback or blockers. If absent: "None noted."
+- extracted_quotes: verbatim quotes only (empty list if none)
+- suggested_assumption_statements: which workspace assumptions this conversation may test
+
+Rules:
+- Do NOT invent facts, traction, or commitments not in the notes.
+- Prefer short founder-facing phrasing over jargon.
+- Label everything as AI-derived from the notes.
 
 {{ injection_defense }}
