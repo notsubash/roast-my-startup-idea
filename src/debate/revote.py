@@ -154,6 +154,7 @@ def _run_revote_panel(
             judge = future_to_judge[future]
             try:
                 verdict = future.result()
+                kept_original = False
             except Exception as exc:
                 # ponytail: one flaky structured parse must not kill a finished roast+debate.
                 # Keep the pre-debate verdict; product progress is the proof step, not re-vote.
@@ -163,21 +164,24 @@ def _run_revote_panel(
                     exc,
                 )
                 verdict = originals[judge]
+                kept_original = True
             results[judge] = verdict
             completed += 1
             original = originals[judge]
             if emit_events:
-                _emit_revote_custom(
-                    {
-                        "type": "revote_judge",
-                        "judge": judge,
-                        "verdict": verdict.model_dump(),
-                        "original_score": original.score,
-                        "completed": completed,
-                        "total": total,
-                        "change_reason": score_change_reason(original, verdict),
-                    }
-                )
+                event: dict = {
+                    "type": "revote_judge",
+                    "judge": judge,
+                    "verdict": verdict.model_dump(),
+                    "original_score": original.score,
+                    "completed": completed,
+                    "total": total,
+                    "change_reason": score_change_reason(original, verdict),
+                }
+                if kept_original:
+                    event["kept_original"] = True
+                    event["change_reason"] = "Re-vote failed; kept original score"
+                _emit_revote_custom(event)
     return results
 
 

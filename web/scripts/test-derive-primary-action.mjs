@@ -38,7 +38,10 @@ function derivePrimaryAction(workspaceId, lifecycle, overview) {
     return { label: "Continue on Case", href: `${base}/validation` };
   }
   if (overview.active_experiment) {
-    return { label: "Add evidence", href: `${base}/validation/evidence` };
+    return {
+      label: "Continue experiment",
+      href: `${base}/validation/experiments?experiment=${encodeURIComponent(overview.active_experiment.id)}`,
+    };
   }
   if (overview.readiness.can_run_judges) {
     return { label: "Start review", href: `${base}/judges` };
@@ -65,8 +68,9 @@ function deriveValidationWorkbenchAction(workspaceId, lifecycle, overview) {
     case "Add evidence":
       return { kind: "add_evidence", label: primary.label };
     case "Start experiment":
-    case "Continue experiment":
       return { kind: "start_experiment", label: primary.label };
+    case "Continue experiment":
+      return { kind: "navigate", label: primary.label, href: primary.href };
     case "Map competitors":
       return { kind: "scan_competitors", label: primary.label };
     default:
@@ -129,10 +133,14 @@ const activeExpOverview = {
   active_experiment: { id: "1" },
   checklist: { next_stage: null, next_action: "Run your experiment: Smoke test" },
 };
-assert.equal(derivePrimaryAction("abc", "testing", activeExpOverview).label, "Add evidence");
+assert.equal(derivePrimaryAction("abc", "testing", activeExpOverview).label, "Continue experiment");
+assert.equal(
+  derivePrimaryAction("abc", "testing", activeExpOverview).href,
+  "/workspaces/abc/validation/experiments?experiment=1",
+);
 assert.equal(
   deriveValidationWorkbenchAction("abc", "testing", activeExpOverview).kind,
-  "add_evidence",
+  "navigate",
 );
 
 assert.equal(

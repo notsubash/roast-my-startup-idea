@@ -383,7 +383,7 @@ def research_context_payload(context: ResearchContext) -> dict:
             {
                 "title": finding.title,
                 "url": finding.url,
-                "snippet": finding.content[:260].strip(),
+                "snippet": finding.content[:800].strip(),
             }
             for finding in context.findings
         ],
@@ -396,7 +396,7 @@ def format_research_context(context: ResearchContext) -> str:
         {
             "title": finding.title,
             "url": finding.url,
-            "snippet": finding.content[:260].strip(),
+            "snippet": finding.content[:800].strip(),
         }
         for finding in context.findings
     ]

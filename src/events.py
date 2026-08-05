@@ -76,6 +76,8 @@ class RevoteJudgeCompleted:
     original_score: int
     completed: int
     total: int
+    kept_original: bool = False
+    change_reason: str | None = None
 
 
 @dataclass(frozen=True)

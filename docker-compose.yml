@@ -1,14 +1,16 @@
 services:
   api:
     build: .
+    # Loopback-only: API has no auth. Publish publicly only behind a reverse proxy.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     environment:
       RUNS_DB_PATH: /data/runs.db
       WORKSPACES_DB_PATH: /data/workspaces.db
       IDEAS_DB_PATH: /data/ideas.db
+      # Never set E2E_TEST_MODE=true here — stub reviews would ship as real.
     volumes:
       - gavel-data:/data
     extra_hosts:
@@ -21,7 +23,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       api:
         condition: service_healthy

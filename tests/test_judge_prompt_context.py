@@ -54,6 +54,21 @@ class JudgePromptContextTest(unittest.TestCase):
         self.assertIn("Priority order: key_concern", user)
         self.assertIn("brief rationale last", user)
 
+    def test_customer_and_pm_rubrics_use_directional_or_language(self):
+        for judge in ("customer", "pm"):
+            prompt = judge_system_prompt(judge)
+            self.assertIn("do not require every criterion", prompt.lower(), judge)
+            self.assertNotIn(
+                "No user will pay, no real problem, no urgency",
+                prompt,
+                judge,
+            )
+            self.assertNotIn(
+                "No user pain point, no product market fit, no Ideal Customer Profile",
+                prompt,
+                judge,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

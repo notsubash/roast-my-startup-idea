@@ -26,8 +26,13 @@ def build_chat_model(
 ):
     """Create a chat model based on runtime selection."""
     choice = model_choice.strip().lower()
+    # Low temperature + roomy max tokens keep structured Verdict/synthesis parseable.
+    common = {
+        "temperature": settings.llm_temperature,
+        "max_tokens": settings.llm_max_tokens,
+    }
     if choice == "local":
-        return init_chat_model(settings.local_model)
+        return init_chat_model(settings.local_model, **common)
 
     if choice == "deepseek":
         if not deepseek_api_key:
@@ -42,6 +47,7 @@ def build_chat_model(
             api_key=deepseek_api_key,
             base_url=settings.deepseek_base_url,
             extra_body=THINKING_DISABLED_EXTRA_BODY,
+            **common,
         )
 
     raise ValueError(f"Unsupported model choice: {model_choice}")

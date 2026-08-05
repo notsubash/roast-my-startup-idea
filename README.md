@@ -64,13 +64,13 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). See [web/README.md](web/README.md) for OpenAPI type generation and frontend scripts.
 
-### Streamlit (reference UI)
+### Streamlit (dev / reference only — not the v1 product UI)
 
 ```bash
 streamlit run src/app.py
 ```
 
-Direct-submit reference UI: paste a pitch (optional details help judges), choose the model, and hit **Roast It!** Streamlit does not include the Case / Pitch workbench — use the Next.js app for that. Streamlit also supports the experimental DeepAgents flow; the web app and streaming API use the deterministic pipeline only.
+Maintainer reference only: paste a pitch and hit **Roast It!** It has no Case / Pitch workbench. Use the Next.js app for the founder product. Streamlit also hosts the experimental DeepAgents flow; the web app and streaming API use the deterministic pipeline only.
 
 ### Streaming API
 
@@ -137,11 +137,14 @@ Run uvicorn with a single worker per machine; background tasks and in-process su
 
 ```bash
 cp .env.example .env   # set DEEPSEEK_API_KEY and/or point LOCAL_MODEL at host Ollama
+# Keep E2E_TEST_MODE unset/false — stub reviews must never ship as “real”
 docker compose up --build
 ```
 
 - API: [http://localhost:8000/health](http://localhost:8000/health) → `{"status":"ok"}`
 - Web: [http://localhost:3000](http://localhost:3000)
+
+Compose binds **127.0.0.1 only** — the API has no auth. Do not republish `0.0.0.0:8000` without a reverse-proxy auth layer.
 
 SQLite files (`runs.db`, `workspaces.db`, `ideas.db`) persist in the `gavel-data` volume under `/data`. API only: `docker compose up --build api`.
 

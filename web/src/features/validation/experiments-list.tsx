@@ -316,40 +316,39 @@ function ExperimentRow({
               },
               {
                 onSuccess: async () => {
-                  if (experiment.assumption_id) {
-                    const direction = decisionDirection(experimentDecision);
-                    const threshold = experiment.pass_fail_threshold
-                      ? `Threshold: ${experiment.pass_fail_threshold}\n\n`
-                      : "";
-                    try {
-                      await createEvidence(workspaceId, {
-                        type: "experiment_metric",
-                        content: `${threshold}${experimentResult.trim()}`,
-                        strength: "moderate",
-                        source: experiment.title,
-                        occurred_at: null,
-                        assumption_ids: [experiment.assumption_id],
-                        assumption_links: [
-                          {
-                            assumption_id: experiment.assumption_id,
-                            direction,
-                            rationale: `Experiment decision: ${experimentDecision}`,
-                          },
-                        ],
-                        experiment_id: experiment.id,
-                        interview_id: null,
-                        ai_provenance: confirmProvenance({
-                          assist_type: "experiment_complete",
-                        }),
-                      });
-                    } catch {
-                      toast.error(
-                        "Experiment completed, but evidence could not be logged",
-                      );
-                    }
-                  } else {
-                    toast.message(
-                      "Experiment completed without a linked assumption — evidence was not auto-logged",
+                  const direction = decisionDirection(experimentDecision);
+                  const threshold = experiment.pass_fail_threshold
+                    ? `Threshold: ${experiment.pass_fail_threshold}\n\n`
+                    : "";
+                  try {
+                    await createEvidence(workspaceId, {
+                      type: "experiment_metric",
+                      content: `${threshold}${experimentResult.trim()}`,
+                      strength: "moderate",
+                      source: experiment.title,
+                      occurred_at: null,
+                      assumption_ids: experiment.assumption_id
+                        ? [experiment.assumption_id]
+                        : [],
+                      assumption_links: experiment.assumption_id
+                        ? [
+                            {
+                              assumption_id: experiment.assumption_id,
+                              direction,
+                              rationale: `Experiment decision: ${experimentDecision}`,
+                            },
+                          ]
+                        : [],
+                      experiment_id: experiment.id,
+                      interview_id: null,
+                      ai_provenance: confirmProvenance({
+                        assist_type: "experiment_complete",
+                      }),
+                    });
+                    toast.success("Experiment completed — result logged as evidence");
+                  } catch {
+                    toast.error(
+                      "Experiment completed, but evidence could not be logged",
                     );
                   }
                   mutations.invalidate();

@@ -113,6 +113,12 @@ def stream_debate(
                     original_score=payload["original_score"],
                     completed=payload["completed"],
                     total=payload["total"],
+                    kept_original=bool(payload.get("kept_original")),
+                    change_reason=(
+                        payload["change_reason"]
+                        if isinstance(payload.get("change_reason"), str)
+                        else None
+                    ),
                 )
                 continue
             continue
