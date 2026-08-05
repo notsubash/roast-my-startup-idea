@@ -190,6 +190,7 @@ def run_e2e_stub_appeal(
     debate_result: dict,
     appeal_text: str,
     target_judges: list[str] | None = None,
+    experiment_context: dict | None = None,
 ) -> AppealResult:
     """Deterministic appeal outcome — no model calls."""
     appeal_text = appeal_text.strip()
@@ -229,5 +230,12 @@ def run_e2e_stub_appeal(
         revised_synthesis=revised_synthesis,
         revised_structured_synthesis=structured,
         target_judges=resolved,
-        evidence_outcomes=tuple(appeal_judge_outcomes(roast_panel, revised_panel, resolved)),
+        evidence_outcomes=tuple(
+            appeal_judge_outcomes(
+                roast_panel,
+                revised_panel,
+                resolved,
+                experiment_context=experiment_context,
+            )
+        ),
     )

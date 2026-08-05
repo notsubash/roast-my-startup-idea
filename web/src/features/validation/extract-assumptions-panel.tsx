@@ -100,7 +100,7 @@ export function ExtractAssumptionsPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
-                      "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-[11px] font-medium",
+                      "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
                       typeStyle,
                     )}
                   >

@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * THESIS: Event-triggered review is a prompt, never an auto-write.
+ * THESIS: Event-triggered Case digest is a prompt, never an auto-write.
  * OWN-WORLD: Paper-2 well, one primary CTA, reason labels as plain list.
- * STORY: Founder sees why review is due and chooses Review now or dismiss.
- * FIRST VIEWPORT: reasons + single Review now action.
+ * STORY: Founder sees why Case changed and chooses weekly digest or dismiss.
+ * FIRST VIEWPORT: reasons + single digest action (not the five-judge Review).
  * FORM: Operate banner above Case content.
  */
 
@@ -45,10 +45,12 @@ export function ReviewTriggerBanner({
           id="review-trigger-heading"
           className="font-sans text-section font-semibold text-ink"
         >
-          State changed. Review when ready.
+          Case state changed. Digest when ready.
         </h2>
         <p className="text-sm text-ink-muted">
-          Gavel will not update beliefs or evidence until you confirm a proposal.
+          This updates your weekly Case digest. It does not start a five-judge
+          review. Beliefs and evidence stay unchanged until you confirm a
+          proposal.
         </p>
       </div>
       <ul className="list-disc space-y-1 pl-5 text-sm text-ink">
@@ -61,7 +63,7 @@ export function ReviewTriggerBanner({
           {isPending ? (
             <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
           ) : null}
-          Review now
+          Run weekly digest
         </Button>
         {onCoach ? (
           <Button

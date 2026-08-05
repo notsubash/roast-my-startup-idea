@@ -592,7 +592,14 @@ export function runReducer(state: RunState, envelope: ApiEventEnvelope): RunStat
     case "appeal_completed": {
       const appeal = parseAppealResult(payload);
       if (!appeal) return next;
-      return { ...next, appeal };
+      const judges = { ...next.judges };
+      for (const [judgeId, verdict] of Object.entries(appeal.revisedByJudge)) {
+        const id = judgeId as JudgeId;
+        if (!judges[id]) continue;
+        judges[id] = { ...judges[id], verdict, status: "revealed" };
+      }
+      // Keep pre-appeal synthesis on stream for confidence-before; hero reads appeal.revised*
+      return { ...next, appeal, judges };
     }
 
     case "research_findings": {

@@ -95,31 +95,65 @@ export function parseDecisionVerdictProse(content: string): StructuredSynthesis 
   let biggest_disagreement = "";
 
   for (const chunk of chunks) {
-    const headerMatch = chunk.match(/^\*\*([^*]+):\*\*\s*([\s\S]*)$/);
-    if (!headerMatch) continue;
-    const label = headerMatch[1].trim().toLowerCase();
-    const body = headerMatch[2].trim();
+    const numbered = chunk.match(/^\*\*(\d+)\.\s*([^*]+):\*\*\s*([\s\S]*)$/);
+    const headerMatch = numbered
+      ? null
+      : chunk.match(/^\*\*([^*]+):\*\*\s*([\s\S]*)$/);
+    const label = (numbered?.[2] ?? headerMatch?.[1] ?? "").trim().toLowerCase();
+    const body = (numbered?.[3] ?? headerMatch?.[2] ?? "").trim();
+    if (!label) continue;
 
-    if (label === "recommendation") {
+    if (
+      label === "recommendation" ||
+      label === "overall recommendation" ||
+      label.startsWith("overall recommendation")
+    ) {
       const upper = body.toUpperCase();
       recommendation = RECOMMENDATIONS.find((item) => upper.includes(item)) ?? null;
       continue;
     }
-    if (label === "confidence") {
+    if (label === "confidence" || label.startsWith("confidence")) {
       const upper = body.toUpperCase();
       confidence = CONFIDENCE_LEVELS.find((item) => upper.includes(item)) ?? null;
       continue;
     }
-    if (label === "strengths") {
-      top_strengths.push(...body.split("\n").map((line) => line.replace(/^[-•]\s*/, "").trim()).filter(Boolean));
+    if (label === "strengths" || label === "consensus points") {
+      top_strengths.push(
+        ...body
+          .split("\n")
+          .map((line) => line.replace(/^[-•]\s*/, "").trim())
+          .filter(Boolean),
+      );
       continue;
     }
-    if (label === "top risks") {
-      top_risks.push(...body.split("\n").map((line) => line.replace(/^[-•]\s*/, "").trim()).filter(Boolean));
+    if (label === "top risks" || label === "main disagreements") {
+      if (label === "main disagreements") {
+        biggest_disagreement =
+          body
+            .split("\n")
+            .map((line) => line.replace(/^[-•]\s*/, "").trim())
+            .filter(Boolean)
+            .join(" ") || body;
+      } else {
+        top_risks.push(
+          ...body
+            .split("\n")
+            .map((line) => line.replace(/^[-•]\s*/, "").trim())
+            .filter(Boolean),
+        );
+      }
       continue;
     }
-    if (label === "highest priority") {
-      highest_priority = body;
+    if (
+      label === "highest priority" ||
+      label.startsWith("highest-priority") ||
+      label.includes("proof step")
+    ) {
+      highest_priority = body
+        .split("\n")
+        .map((line) => line.replace(/^[-•]\s*/, "").trim())
+        .filter(Boolean)
+        .join(" ") || body;
       continue;
     }
     if (label === "biggest disagreement") {
@@ -127,7 +161,10 @@ export function parseDecisionVerdictProse(content: string): StructuredSynthesis 
     }
   }
 
-  if (!recommendation || !confidence || !biggest_disagreement) return null;
+  if (!recommendation || !confidence) return null;
+  if (!biggest_disagreement) {
+    biggest_disagreement = "See panel debate for remaining disagreements.";
+  }
   return {
     overall_recommendation: recommendation,
     confidence,

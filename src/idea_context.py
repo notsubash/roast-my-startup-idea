@@ -35,6 +35,21 @@ def wrap_untrusted(content: str, tag: str) -> str:
 
 
 def wrap_user_idea(content: str) -> str:
+    """Wrap pitch text. Pass through composed judge context (idea + siblings).
+
+    build_judge_context already emits <idea>…</idea> plus <validation_summary>
+    and <changes_since_last_run>. Re-wrapping that blob escapes interior
+    <idea> tags and destroys grounding for the model.
+    """
+    stripped = content.strip()
+    open_tag = f"<{IDEA_TAG}>"
+    close_tag = f"</{IDEA_TAG}>"
+    if stripped.startswith(open_tag) and close_tag in stripped:
+        after = stripped.split(close_tag, 1)[1].strip()
+        # Only skip re-wrap for known sibling sections — not breakout payloads.
+        if after.startswith("<validation_summary>") or after.startswith("<changes_since_last_run>"):
+            # ponytail: composed context ends after </idea>; upgrade = wrap pitch only
+            return stripped
     return wrap_untrusted(content, IDEA_TAG)
 
 

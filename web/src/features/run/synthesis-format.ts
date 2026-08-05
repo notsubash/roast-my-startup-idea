@@ -11,6 +11,9 @@ const VERDICT_LABELS: VerdictLabel[] = ["PASS", "FAIL", "CONDITIONAL"];
 function parseVerdictLabel(raw: string | undefined): VerdictLabel | null {
   if (!raw) return null;
   const upper = raw.toUpperCase();
+  if (upper.includes("NO-GO") || upper.includes("NO GO")) return "FAIL";
+  if (upper.includes("ITERATE")) return "CONDITIONAL";
+  if (/\bGO\b/.test(upper)) return "PASS";
   for (const label of VERDICT_LABELS) {
     if (upper.includes(label)) return label;
   }

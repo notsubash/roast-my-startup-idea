@@ -19,7 +19,7 @@ A founder workbench for stress-testing startup ideas. Capture a structured **Pit
 | **Handoff** | Selected review outputs become Case work: assumptions, evidence targets, experiments |
 | **Belief updates** | Cited belief changes (strengthened / weakened / reframed) grounded in evidence or experiments |
 | **Review eligibility** | Deterministic “why review now” signals after new evidence, completed experiments, or pitch changes |
-| **Appeal** | Per-judge evidence coaching with experiment context; outcomes are judge changed/unchanged until proof matching lands |
+| **Appeal** | Per-judge evidence coaching with experiment context; outcomes include Ask matched when artifacts overlap proof asks, otherwise judge changed/unchanged |
 | **Iteration** | Pitch versions plus linked runs (`parent_run_id`); concern diffs vs prior versions (scores demoted) |
 | **Memory** | Past ideas inform future reviews (recency by default; optional semantic when `ENABLE_SEMANTIC_MEMORY=true`) |
 | **Web app** | Next.js workbench: Landing → Ideas → Case / Pitch / Reviews → live SSE Run |

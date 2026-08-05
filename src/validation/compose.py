@@ -63,6 +63,7 @@ def build_judge_context(
         f"  <existing_evidence>{_xml_text(worksheet.existing_evidence)}</existing_evidence>",
         f"  <competitors>{_xml_text(competitors)}</competitors>",
         f"  <top_risky_assumption>{_xml_text(worksheet.top_risky_assumption)}</top_risky_assumption>",
+        f"  <disconfirming_evidence>{_xml_text(worksheet.disconfirming_evidence)}</disconfirming_evidence>",
         "</idea>",
     ]
 

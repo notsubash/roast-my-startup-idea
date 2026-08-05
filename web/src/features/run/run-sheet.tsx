@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 
 import { EditorialContainer } from "@/components/app-shell";
@@ -145,6 +145,7 @@ function RunSheetContent({
   workspaceId?: string | null;
   workingName?: string | null;
 }) {
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const showQualityDebug = searchParams.get("debug") === "1";
   const stream = useRunStream(runId, {
@@ -172,7 +173,6 @@ function RunSheetContent({
   const revoteQuality = hasRevote
     ? assessRevoteOutputQuality(stream.revoteBaseline, revealedVerdicts)
     : null;
-  const showDecisionCard = Boolean(stream.synthesis || stream.structuredSynthesis);
   const liveDebate = status === "running" && stream.phase === "debate";
   const [localAppeal, setLocalAppeal] = useState<AppealResult | null>(null);
   const [experimentModalOpen, setExperimentModalOpen] = useState(false);
@@ -182,6 +182,16 @@ function RunSheetContent({
   const scrollToAppealOnSubmit = useRef(false);
 
   const appeal = stream.appeal ?? localAppeal;
+
+  const decisionProse = appeal?.revisedSynthesis ?? stream.synthesis;
+  const decisionStructured =
+    appeal?.revisedStructuredSynthesis ?? stream.structuredSynthesis;
+  const decisionVerdicts = appeal
+    ? JUDGE_ORDER.map((id) => appeal.revisedByJudge[id]).filter(
+        (verdict): verdict is Verdict => verdict !== undefined,
+      )
+    : revealedVerdicts;
+  const showDecisionCard = Boolean(decisionProse || decisionStructured);
 
   const replayDelayActive =
     status === "completed" && Boolean(stream.synthesis) && !appeal;
@@ -221,18 +231,18 @@ function RunSheetContent({
   const workflowBrief = useMemo(
     () =>
       deriveWorkflowBrief(
-        stream.synthesis,
-        stream.structuredSynthesis,
-        revealedVerdicts,
+        decisionProse,
+        decisionStructured,
+        decisionVerdicts,
       ),
-    [stream.synthesis, stream.structuredSynthesis, revealedVerdicts],
+    [decisionProse, decisionStructured, decisionVerdicts],
   );
   const experiment = useMemo(() => {
     const base = deriveExperiment(
       runId,
-      stream.synthesis,
-      stream.structuredSynthesis,
-      revealedVerdicts,
+      decisionProse,
+      decisionStructured,
+      decisionVerdicts,
     );
     return resolveExperimentStatus(base, {
       hasAppeal: Boolean(appeal),
@@ -240,9 +250,9 @@ function RunSheetContent({
     });
   }, [
     runId,
-    stream.synthesis,
-    stream.structuredSynthesis,
-    revealedVerdicts,
+    decisionProse,
+    decisionStructured,
+    decisionVerdicts,
     appeal,
     storedExperimentStatus,
   ]);
@@ -408,18 +418,18 @@ function RunSheetContent({
         {showDecisionCard ? (
           <div className="space-y-5">
             <VerdictCard
-              synthesisProse={stream.synthesis}
-              structuredSynthesis={stream.structuredSynthesis}
-              verdicts={revealedVerdicts}
+              synthesisProse={decisionProse}
+              structuredSynthesis={decisionStructured}
+              verdicts={decisionVerdicts}
             />
           </div>
         ) : null}
 
         {status === "completed" ? (
           <WorkflowBrief
-            synthesisProse={stream.synthesis}
-            structuredSynthesis={stream.structuredSynthesis}
-            verdicts={revealedVerdicts}
+            synthesisProse={decisionProse}
+            structuredSynthesis={decisionStructured}
+            verdicts={decisionVerdicts}
             experiment={experiment}
             completed
             evidenceLink={evidenceLink}
@@ -658,6 +668,7 @@ function RunSheetContent({
 
       <CompleteExperimentModal
         runId={runId}
+        workspaceId={workspaceId}
         open={experimentModalOpen}
         onOpenChange={setExperimentModalOpen}
         targetJudges={autoTargetJudges}
@@ -667,6 +678,9 @@ function RunSheetContent({
           scrollToAppealOnSubmit.current = true;
           setStoredExperimentStatus("submitted");
           setLocalAppeal(responseToAppeal(result));
+          void queryClient.invalidateQueries({
+            queryKey: ["run", runId, "handoff"],
+          });
         }}
       />
     </>

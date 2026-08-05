@@ -232,15 +232,11 @@ class RunManager:
     def has_blocking_prior_run(self, workspace_id: str) -> bool:
         """True when re-run needs evidence/worksheet delta or override.
 
-        Only a *completed* latest roast blocks. Failed/cancelled/in-flight links
-        still appear in history but must not trap founders behind rerun_delta.
+        Any completed roast blocks, not only the latest link. A failed or
+        cancelled follow-up must not clear rerun_delta while an older completed
+        review still exists.
         """
-        ws_store = workspace_store.get_workspace_store()
-        run_ids, _ = ws_store.list_run_ids(workspace_id, limit=1)
-        if not run_ids:
-            return False
-        record = self.get(run_ids[0])
-        return record is not None and record.status == "completed"
+        return self.count_completed_runs(workspace_id) > 0
 
     def count_completed_runs(self, workspace_id: str) -> int:
         """Completed roasts only — used for judged/iterating lifecycle."""
@@ -509,6 +505,7 @@ class RunManager:
                 debate_result,
                 appeal_text,
                 target_judges,
+                experiment_context,
             )
         else:
             model = build_model_for_run(record.request, settings)

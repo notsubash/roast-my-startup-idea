@@ -360,12 +360,20 @@ class ValidationCrudTest(unittest.TestCase):
         )
         self.assertEqual(exp.status, "planned")
 
+        interview = self.store.create_interview(
+            self.workspace.id,
+            CreateInterviewRequest(
+                person_label="Founder A",
+                notes="Weekly validation doc update is painful.",
+            ),
+        )
         self.store.create_evidence(
             self.workspace.id,
             CreateEvidenceRequest(
                 type="interview_quote",
                 content="I waste hours every week updating my validation doc.",
                 assumption_ids=[],
+                interview_id=interview.id,
             ),
         )
         self.assertEqual(len(self.store.list_evidence(self.workspace.id)), 1)

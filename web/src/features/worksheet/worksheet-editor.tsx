@@ -174,6 +174,7 @@ export function WorksheetEditor({ workspaceId }: { workspaceId: string }) {
       void queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: worksheetVersionsQueryKey(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: validationOverviewQueryKey(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: ["review-eligibility", workspaceId] });
       if (res.created) {
         toast.success(`Saved as version ${res.version.version}`);
         setShowPostBumpCta(true);

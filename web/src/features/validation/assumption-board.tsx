@@ -141,7 +141,7 @@ function AssumptionDetailDialog({
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={cn(
-                "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-[11px] font-medium",
+                "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
                 typeStyle,
               )}
             >
@@ -190,7 +190,7 @@ function AssumptionDetailDialog({
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={cn(
-                          "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-[11px] font-medium",
+                          "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
                           typeStyleChip,
                         )}
                       >
@@ -240,7 +240,7 @@ function AssumptionDetailDialog({
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={cn(
-                          "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-[11px] font-medium",
+                          "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
                           badge,
                         )}
                       >
@@ -313,7 +313,7 @@ function AssumptionCard({
       <div className="flex flex-wrap items-start gap-2">
         <span
           className={cn(
-            "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-[11px] font-medium",
+            "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
             typeStyle,
           )}
         >

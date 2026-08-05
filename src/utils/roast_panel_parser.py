@@ -14,7 +14,17 @@ def _strip_code_fences(text: str) -> str:
     return text.strip()
 
 
-_VERDICT_KEYS = {"judge", "verdict", "roast", "score", "key_concern"}
+_VERDICT_KEYS = {
+    "judge",
+    "verdict",
+    "roast",
+    "score",
+    "key_concern",
+    "recommended_fix",
+    "evidence_to_change_verdict",
+    "evidence_quality",
+    "citations",
+}
 
 
 def _coerce_verdict_dict(data: dict) -> dict:

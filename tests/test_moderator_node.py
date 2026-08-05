@@ -30,10 +30,16 @@ class StructuredFailModel:
     def invoke(self, messages, **_kwargs):
         self.prose_prompts.append(messages[0]["content"])
         return FakeResponse(
-            "**1. Overall verdict:** FAIL\n"
-            "**2. Final score from 1-10:** 3\n"
+            "**1. Overall recommendation:** NO-GO\n"
+            "**2. Confidence:** LOW\n"
             "**3. Consensus points**\n"
-            "- Buyers are unconvinced."
+            "- Buyers are unconvinced.\n"
+            "\n"
+            "**4. Main disagreements**\n"
+            "- Proof bar vs urgency.\n"
+            "\n"
+            "**5. Highest-priority proof step and recommended experiment for the founder**\n"
+            "- Run five ICP interviews this week."
         )
 
 
@@ -71,10 +77,12 @@ class ModeratorNodeTest(unittest.TestCase):
         result = make_moderator_node(model)(_moderator_state())
 
         self.assertIsNone(result["structured_synthesis"])
-        self.assertIn("**1. Overall verdict:** FAIL", result["final_synthesis"])
+        self.assertIn("**1. Overall recommendation:** NO-GO", result["final_synthesis"])
         self.assertEqual(model.structured_attempts, 3)
         self.assertEqual(len(model.prose_prompts), 1)
         self.assertIn("Produce a final synthesis of the debate", model.prose_prompts[0])
+        self.assertIn("GO, ITERATE, or NO-GO", model.prose_prompts[0])
+        self.assertNotIn("PASS, FAIL, or CONDITIONAL", model.prose_prompts[0])
         self.assertNotIn("overall_recommendation:", model.prose_prompts[0])
         self.assertIn("Judge verdicts (summary):", model.prose_prompts[0])
         self.assertNotIn("Original judge verdicts", model.prose_prompts[0])
