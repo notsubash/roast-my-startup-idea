@@ -23,15 +23,28 @@ export async function createLaunchReadyWorkspace(
   const detail = await createWorkspace(request, {
     worksheet: { working_name: `E2E Launch Ready ${Date.now()}` },
   });
+  const quote =
+    "Four founders confirmed they would pay for a validation workbench after their first roast.";
+  const interviewResponse = await request.post(
+    `${E2E_API_URL}/api/workspaces/${detail.workspace.id}/interviews`,
+    {
+      data: {
+        person_label: "E2E fixture founder",
+        notes: quote,
+      },
+    },
+  );
+  expect(interviewResponse.status(), await interviewResponse.text()).toBe(201);
+  const interview = (await interviewResponse.json()) as { id: string };
   const response = await request.post(
     `${E2E_API_URL}/api/workspaces/${detail.workspace.id}/evidence`,
     {
       data: {
         type: "interview_quote",
-        content:
-          "Four founders confirmed they would pay for a validation workbench after their first roast.",
+        content: quote,
         strength: "moderate",
         source: "E2E fixture interview",
+        interview_id: interview.id,
       },
     },
   );

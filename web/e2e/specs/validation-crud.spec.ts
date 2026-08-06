@@ -41,13 +41,14 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     await page.goto(`/workspaces/${workspaceId}/validation/assumptions`);
     await expect(page.getByText(addedAssumptionText)).toBeVisible();
 
-    const card = page
-      .getByRole("list", { name: "Top risk assumptions" })
-      .locator("li")
-      .filter({ hasText: addedAssumptionText });
-    await card.getByRole("combobox", { name: /Move assumption/i }).click();
+    await page
+      .getByRole("button", { name: `Open assumption: ${addedAssumptionText}` })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Demand")).toBeVisible();
+    await dialog.getByRole("combobox", { name: /Move assumption/i }).click();
     await page.getByRole("option", { name: "Testing" }).click();
-    await expect(card.getByText("Type: Demand")).toBeVisible();
+    await expect(dialog.getByRole("status")).toHaveText("Moved to Testing");
 
     await updateAssumption(request, workspaceId, created.id, {
       statement: editedAssumptionText,
