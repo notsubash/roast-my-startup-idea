@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 
@@ -425,10 +425,12 @@ export function AssumptionBoard({
     null,
   );
   const [detailId, setDetailId] = useState<string | null>(focusAssumptionId ?? null);
-
-  useEffect(() => {
+  const [prevFocusAssumptionId, setPrevFocusAssumptionId] = useState(focusAssumptionId);
+  // ponytail: mirror URL focus into detail without an effect (set-state-in-effect).
+  if (focusAssumptionId !== prevFocusAssumptionId) {
+    setPrevFocusAssumptionId(focusAssumptionId);
     if (focusAssumptionId) setDetailId(focusAssumptionId);
-  }, [focusAssumptionId]);
+  }
   const pendingId = statusMutation.isPending
     ? (statusMutation.variables?.id ?? null)
     : null;

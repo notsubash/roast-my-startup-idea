@@ -35,13 +35,21 @@ class WorkspaceExportTest(unittest.TestCase):
 
     def test_markdown_export_includes_sections(self):
         workspace, version, assumption = self.store.create_workspace(SAMPLE)
-        from validation.schemas import CreateEvidenceRequest
+        from validation.schemas import CreateEvidenceRequest, CreateInterviewRequest
 
+        interview = self.store.create_interview(
+            workspace.id,
+            CreateInterviewRequest(
+                person_label="Founder",
+                notes="Spends hours on validation spreadsheets weekly.",
+            ),
+        )
         self.store.create_evidence(
             workspace.id,
             CreateEvidenceRequest(
                 type="interview_quote",
                 content="Founder spends hours on validation spreadsheets weekly.",
+                interview_id=interview.id,
             ),
         )
         from validation.checklist import build_checklist

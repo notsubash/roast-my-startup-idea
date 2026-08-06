@@ -25,6 +25,7 @@ from validation.schemas import (
     CreateBeliefUpdateRequest,
     CreateEvidenceRequest,
     CreateExperimentRequest,
+    CreateInterviewRequest,
 )
 
 SAMPLE = SAMPLE_WORKSHEET
@@ -77,11 +78,19 @@ class Phase3BeliefTest(unittest.TestCase):
                 statement="Buyers will pay before a polished UI ships.",
             ),
         )
+        interview = self.store.create_interview(
+            self.workspace.id,
+            CreateInterviewRequest(
+                person_label="Buyer A",
+                notes="Would pay for a spreadsheet MVP.",
+            ),
+        )
         evidence = self.store.create_evidence(
             self.workspace.id,
             CreateEvidenceRequest(
                 type="interview_quote",
                 content="Two buyers said they would pay for a spreadsheet MVP.",
+                interview_id=interview.id,
                 assumption_links=[
                     AssumptionLinkProposal(
                         assumption_id=assumption.id,

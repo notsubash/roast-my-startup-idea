@@ -72,7 +72,8 @@ export function CaseExperimentsPage() {
       /* private mode — still gate with seedAttempted */
     }
     seedAttempted.current = true;
-    runSeed();
+    // Async so setState is not synchronous inside the effect (set-state-in-effect).
+    void Promise.resolve().then(() => runSeed());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once on mount when empty
   }, [workspaceId, data.experiments.length, data.assumptions]);
 

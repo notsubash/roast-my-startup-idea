@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -92,14 +92,16 @@ export function EvidenceDialog({
   const [interviewId, setInterviewId] = useState("");
   const [experimentId, setExperimentId] = useState("");
   const [quotePick, setQuotePick] = useState("");
-
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  // ponytail: clear pickers on close without an effect (set-state-in-effect).
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) {
       setInterviewId("");
       setExperimentId("");
       setQuotePick("");
     }
-  }, [open]);
+  }
 
   const selectedInterview = useMemo(
     () => interviews.find((i) => i.id === interviewId) ?? null,
