@@ -26,9 +26,10 @@ export function useRunStream(
   options?: { enabled?: boolean; initialStatus?: RunStatus },
 ): RunStreamState {
   const enabled = options?.enabled ?? true;
+  const initialStatus = options?.initialStatus ?? "connecting";
   const [state, dispatch] = useReducer(
     runReducer,
-    initialRunState(options?.initialStatus ?? "connecting"),
+    initialRunState(initialStatus),
   );
   const [sseReconnecting, setSseReconnecting] = useState(false);
   const wasReconnectingRef = useRef(false);

@@ -34,6 +34,8 @@ class Settings:
     web_search_max_results: int
     sse_heartbeat_seconds: float
     stale_run_minutes: int
+    llm_temperature: float = 0.2
+    llm_max_tokens: int = 4096
     runs_db_path: Path = PROJECT_ROOT / "data" / "runs.db"
     workspaces_db_path: Path = PROJECT_ROOT / "data" / "workspaces.db"
     ideas_db_path: Path = PROJECT_ROOT / "data" / "ideas.db"
@@ -76,6 +78,8 @@ def get_settings() -> Settings:
         web_search_max_results=int(os.getenv("WEB_SEARCH_MAX_RESULTS", "3")),
         sse_heartbeat_seconds=float(os.getenv("SSE_HEARTBEAT_SECONDS", "15")),
         stale_run_minutes=int(os.getenv("STALE_RUN_MINUTES", "30")),
+        llm_temperature=float(os.getenv("LLM_TEMPERATURE", "0.2")),
+        llm_max_tokens=int(os.getenv("LLM_MAX_TOKENS", "4096")),
         runs_db_path=Path(os.getenv("RUNS_DB_PATH", str(PROJECT_ROOT / "data" / "runs.db"))),
         workspaces_db_path=Path(
             os.getenv("WORKSPACES_DB_PATH", str(PROJECT_ROOT / "data" / "workspaces.db"))

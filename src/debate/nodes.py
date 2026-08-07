@@ -203,7 +203,14 @@ def make_speaker_node(judge: str, model: Any, metrics: RunMetricsCollector | Non
                         persona=DEBATE_PERSONAS[judge],
                         startup_idea=wrap_user_idea(state["startup_idea"]),
                         own_verdict=json.dumps(_own_verdict(state, judge), indent=2),
-                        other_verdicts=json.dumps(state["verdicts"], indent=2),
+                        other_verdicts=json.dumps(
+                            [
+                                v
+                                for v in state["verdicts"]
+                                if (v.get("judge") if isinstance(v, dict) else None) != judge
+                            ],
+                            indent=2,
+                        ),
                         recent_transcript=_debate_transcript_for_speaker(state),
                         round=state["round"],
                         max_rounds=state["max_rounds"],

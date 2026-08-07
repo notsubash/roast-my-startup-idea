@@ -46,18 +46,46 @@ export const ASSUMPTION_STATUS_STYLE: Record<
 };
 
 export const ASSUMPTION_TYPE_LABEL: Record<string, string> = {
-  desirability: "Desirability",
-  viability: "Viability",
-  feasibility: "Feasibility",
-  channel: "Channel",
+  demand: "Demand",
   pricing: "Pricing",
-  timing: "Timing",
+  competition: "Competition",
+  moat: "Moat",
+  channel: "Channel",
+  feasibility: "Feasibility",
+};
+
+/** Type chip colors — distinct from status tokens. */
+export const ASSUMPTION_TYPE_STYLE: Record<string, string> = {
+  demand: "bg-info/10 text-info border-info/30",
+  pricing: "bg-conditional/10 text-conditional border-conditional/30",
+  competition: "bg-judge-competitor/10 text-judge-competitor border-judge-competitor/30",
+  moat: "bg-accent/10 text-accent border-accent/30",
+  channel: "bg-judge-pm/10 text-judge-pm border-judge-pm/30",
+  feasibility: "bg-judge-engineer/10 text-judge-engineer border-judge-engineer/30",
 };
 
 export const EXPERIMENT_STATUS_LABEL: Record<string, string> = {
-  planned: "Planned",
-  active: "Active",
+  planned: "Not started",
+  active: "Running",
   completed: "Completed",
+};
+
+export const EXPERIMENT_STATUS_STYLE: Record<
+  string,
+  { badge: string; button: string }
+> = {
+  planned: {
+    badge: "bg-status-untested/15 text-status-untested border-status-untested/30",
+    button: "bg-status-untested text-on-ink hover:bg-status-untested/90",
+  },
+  active: {
+    badge: "bg-status-testing/15 text-status-testing border-status-testing/30",
+    button: "bg-status-testing text-on-ink hover:bg-status-testing/90",
+  },
+  completed: {
+    badge: "bg-status-supported/15 text-status-supported border-status-supported/30",
+    button: "bg-status-supported text-on-ink hover:bg-status-supported/90",
+  },
 };
 
 export const EXPERIMENT_DECISION_LABEL: Record<string, string> = {
@@ -66,6 +94,7 @@ export const EXPERIMENT_DECISION_LABEL: Record<string, string> = {
   pivot: "Pivot",
   kill: "Kill",
   retest: "Retest",
+  pending: "Pending",
 };
 
 /** Humanize enum strings when no explicit label exists. */

@@ -141,6 +141,17 @@ class WrapUserIdeaTest(unittest.TestCase):
 
         self.assertIn("&lt;/idea&gt;", wrapped)
 
+    def test_wrap_user_idea_passes_through_composed_judge_context(self):
+        composed = (
+            "<idea>\n  <working_name>X</working_name>\n</idea>\n\n"
+            "<validation_summary>\n  <evidence>quote</evidence>\n</validation_summary>"
+        )
+        wrapped = wrap_user_idea(composed)
+        self.assertIn("<idea>", wrapped)
+        self.assertIn("<working_name>X</working_name>", wrapped)
+        self.assertIn("<validation_summary>", wrapped)
+        self.assertNotIn("&lt;idea&gt;", wrapped)
+
 
 class FakeStructuredModel:
     def __init__(self, responses):

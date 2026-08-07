@@ -56,7 +56,7 @@ def seed_sample_workspace(store: WorkspaceStore) -> WorkspaceDetailResponse:
         UpdateAssumptionRequest(status="testing"),
     )
 
-    store.create_interview(
+    interview = store.create_interview(
         ws_id,
         CreateInterviewRequest(
             person_label="Alex — solo SaaS founder",
@@ -79,6 +79,7 @@ def seed_sample_workspace(store: WorkspaceStore) -> WorkspaceDetailResponse:
             occurred_at=week_ago,
             assumption_ids=[primary.id],
             worksheet_version_id=version_id,
+            interview_id=interview.id,
         ),
     )
     store.create_evidence(

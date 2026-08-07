@@ -87,7 +87,12 @@ def pipeline_event_payload(event: PipelineEvent) -> dict[str, Any]:
             "completed": event.completed,
             "total": event.total,
         }
-        if event.verdict.score != event.original_score:
+        if event.kept_original:
+            payload["kept_original"] = True
+            payload["change_reason"] = event.change_reason or "Re-vote failed; kept original score"
+        elif event.change_reason:
+            payload["change_reason"] = event.change_reason
+        elif event.verdict.score != event.original_score:
             reason = (event.verdict.evidence_to_change_verdict or "").strip()
             if reason:
                 payload["change_reason"] = reason

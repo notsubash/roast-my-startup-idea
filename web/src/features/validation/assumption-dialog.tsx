@@ -15,8 +15,18 @@ import {
 } from "@/ui/dialog";
 import { Label } from "@/ui/label";
 import { Textarea } from "@/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/select";
 
+import { ASSUMPTION_TYPE_LABEL } from "./validation-labels";
 import type { ValidationMutations } from "./use-validation-mutations";
+
+const TYPE_OPTIONS = Object.keys(ASSUMPTION_TYPE_LABEL);
 
 export function AssumptionDialog({
   open,
@@ -29,9 +39,13 @@ export function AssumptionDialog({
 }) {
   const { createAssumptionMutation } = mutations;
   const [statement, setStatement] = useState("");
+  const [type, setType] = useState("demand");
 
   const handleClose = (next: boolean) => {
-    if (!next) setStatement("");
+    if (!next) {
+      setStatement("");
+      setType("demand");
+    }
     onOpenChange(next);
   };
 
@@ -48,6 +62,22 @@ export function AssumptionDialog({
             evidence or an experiment.
           </DialogDescription>
         </DialogHeader>
+
+        <div className="space-y-2">
+          <Label htmlFor="assumption-type">Type</Label>
+          <Select value={type} onValueChange={setType}>
+            <SelectTrigger id="assumption-type" className="min-h-11">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TYPE_OPTIONS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {ASSUMPTION_TYPE_LABEL[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         <div className="space-y-2">
           <Label htmlFor="assumption-statement">Assumption</Label>
@@ -70,7 +100,7 @@ export function AssumptionDialog({
             disabled={!canSave || createAssumptionMutation.isPending}
             onClick={() =>
               createAssumptionMutation.mutate(
-                { statement: trimmed },
+                { statement: trimmed, type },
                 { onSuccess: () => handleClose(false) },
               )
             }

@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
-import type { Experiment } from "@/lib/api/workspaces";
+import {
+  createEvidence,
+  type Assumption,
+  type Experiment,
+} from "@/lib/api/workspaces";
 import { EMPTY_COPY } from "@/features/run/run-page-copy";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
@@ -21,14 +25,36 @@ import {
 import { Textarea } from "@/ui/textarea";
 
 import { AiProvenanceNote } from "./ai-provenance-note";
+import { confirmProvenance } from "./assist-writeback";
 import {
   EXPERIMENT_DECISION_LABEL,
   EXPERIMENT_STATUS_LABEL,
+  EXPERIMENT_STATUS_STYLE,
 } from "./validation-labels";
 import type { ValidationMutations } from "./use-validation-mutations";
 import { experimentDisplayCopy } from "@/lib/experiment/experiment-display";
 
 export { experimentHypothesisIsRedundant } from "@/lib/experiment/experiment-display";
+
+const COMPLETE_DECISIONS = ["continue", "revise", "pivot", "kill", "retest"] as const;
+
+function decisionDirection(
+  decision: string,
+): "supports" | "contradicts" | "mixed" {
+  if (decision === "continue" || decision === "retest") return "supports";
+  if (decision === "pivot" || decision === "kill") return "contradicts";
+  return "mixed";
+}
+
+function completedBadgeClass(decision: string): string {
+  if (decision === "kill") {
+    return "bg-status-contradicted/15 text-status-contradicted border-status-contradicted/30";
+  }
+  if (decision === "revise" || decision === "retest" || decision === "pivot") {
+    return "bg-conditional/15 text-conditional border-conditional/30";
+  }
+  return EXPERIMENT_STATUS_STYLE.completed.badge;
+}
 
 function ExperimentCompleteForm({
   experimentId,
@@ -67,9 +93,9 @@ function ExperimentCompleteForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {Object.entries(EXPERIMENT_DECISION_LABEL).map(([value, label]) => (
+            {COMPLETE_DECISIONS.map((value) => (
               <SelectItem key={value} value={value}>
-                {label}
+                {EXPERIMENT_DECISION_LABEL[value]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -95,6 +121,8 @@ function ExperimentCompleteForm({
 
 function ExperimentRow({
   experiment,
+  assumptions,
+  workspaceId,
   mutations,
   completingExperimentId,
   experimentResult,
@@ -107,6 +135,8 @@ function ExperimentRow({
   onExperimentCompleted,
 }: {
   experiment: Experiment;
+  assumptions: Assumption[];
+  workspaceId: string;
   mutations: ValidationMutations;
   completingExperimentId: string | null;
   experimentResult: string;
@@ -122,17 +152,29 @@ function ExperimentRow({
   const pendingId = experimentStatusMutation.isPending
     ? (experimentStatusMutation.variables?.id ?? null)
     : null;
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const focused = focusExperimentId === experiment.id;
   const completing = completingExperimentId === experiment.id;
-  const { headline, detail } = experimentDisplayCopy(experiment.title, experiment.hypothesis);
+  const { headline, detail } = experimentDisplayCopy(
+    experiment.title,
+    experiment.hypothesis,
+  );
+  const linkedAssumption = assumptions.find((a) => a.id === experiment.assumption_id);
+  const statusStyle = EXPERIMENT_STATUS_STYLE[experiment.status] ?? EXPERIMENT_STATUS_STYLE.planned;
+  const badgeClass =
+    experiment.status === "completed"
+      ? completedBadgeClass(experiment.decision)
+      : statusStyle.badge;
+  const outcomeLine =
+    experiment.status === "completed" && experiment.result
+      ? experiment.result
+      : detail;
 
   return (
     <li
       id={`experiment-${experiment.id}`}
       className={cn(
         "scroll-mt-6 rounded-ui border border-rule-soft bg-card px-4 py-4",
-        focused && "border-cta/40 ring-1 ring-cta/25",
+        focused && "border-accent/40 ring-1 ring-accent/25",
       )}
       aria-current={focused ? "true" : undefined}
     >
@@ -142,20 +184,35 @@ function ExperimentRow({
             <h3 className="min-w-0 flex-1 whitespace-normal break-words font-sans text-body font-semibold text-ink">
               {headline}
             </h3>
-            <Badge variant="default" className="shrink-0">
+            <span
+              className={cn(
+                "inline-flex shrink-0 rounded-ui border px-2 py-0.5 font-sans text-xs font-medium",
+                badgeClass,
+              )}
+            >
               {EXPERIMENT_STATUS_LABEL[experiment.status] ?? experiment.status}
-            </Badge>
+            </span>
           </div>
-          {detail ? (
-            <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">{detail}</p>
+          {outcomeLine ? (
+            <p className="mt-2 font-sans text-sm leading-relaxed text-ink-muted">
+              {outcomeLine}
+            </p>
           ) : null}
-          <AiProvenanceNote provenance={experiment.ai_provenance} />
+          {experiment.status === "completed" ? (
+            <p className="mt-2 font-sans text-xs uppercase tracking-[0.08em] text-ink-subtle">
+              AI · experiment ·{" "}
+              {EXPERIMENT_DECISION_LABEL[experiment.decision] ?? experiment.decision}
+            </p>
+          ) : (
+            <AiProvenanceNote provenance={experiment.ai_provenance} />
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {experiment.status === "planned" ? (
             <Button
               type="button"
               size="sm"
+              className={statusStyle.button}
               disabled={pendingId === experiment.id}
               onClick={() =>
                 experimentStatusMutation.mutate({ id: experiment.id, status: "active" })
@@ -168,50 +225,79 @@ function ExperimentRow({
             </Button>
           ) : null}
           {experiment.status === "active" && !completing ? (
-            <Button type="button" size="sm" onClick={() => onStartComplete(experiment.id)}>
+            <Button
+              type="button"
+              size="sm"
+              className={statusStyle.button}
+              onClick={() => onStartComplete(experiment.id)}
+            >
               Complete
             </Button>
           ) : null}
         </div>
       </div>
 
-      {experiment.pass_fail_threshold || experiment.result ? (
-        <div className="mt-3">
-          <button
-            type="button"
-            className="inline-flex min-h-9 items-center gap-1 font-sans text-xs font-semibold text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
-            aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen((value) => !value)}
-          >
-            Details
-            <ChevronDown
-              className={cn("size-3.5 transition-transform", detailsOpen && "rotate-180")}
-              aria-hidden
-            />
-          </button>
-          {detailsOpen ? (
-            <div className="mt-2 space-y-2 border-t border-rule-soft pt-3">
-              {experiment.pass_fail_threshold ? (
-                <p className="font-sans text-sm text-ink-muted">
-                  <span className="font-medium text-ink">Threshold:</span>{" "}
-                  {experiment.pass_fail_threshold}
-                </p>
-              ) : null}
-              {experiment.result ? (
-                <p className="font-sans text-sm text-ink-muted">
-                  <span className="font-medium text-ink">Result:</span> {experiment.result}
-                </p>
-              ) : null}
-              {experiment.decision ? (
-                <p className="font-sans text-sm text-ink-muted">
-                  <span className="font-medium text-ink">Decision:</span>{" "}
-                  {EXPERIMENT_DECISION_LABEL[experiment.decision] ?? experiment.decision}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <dl className="mt-4 space-y-2 border-t border-rule-soft pt-3">
+        {experiment.pass_fail_threshold ? (
+          <div>
+            <dt className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+              Threshold
+            </dt>
+            <dd className="mt-1 font-sans text-sm text-ink">
+              {experiment.pass_fail_threshold}
+            </dd>
+          </div>
+        ) : null}
+        {experiment.result ? (
+          <div>
+            <dt className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+              Result
+            </dt>
+            <dd className="mt-1 font-sans text-sm text-ink">{experiment.result}</dd>
+          </div>
+        ) : null}
+        {experiment.status === "completed" && experiment.decision ? (
+          <div>
+            <dt className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+              Decision
+            </dt>
+            <dd className="mt-1 font-sans text-sm text-ink">
+              {EXPERIMENT_DECISION_LABEL[experiment.decision] ?? experiment.decision}
+            </dd>
+          </div>
+        ) : null}
+        {experiment.method ? (
+          <div>
+            <dt className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+              Method
+            </dt>
+            <dd className="mt-1 font-sans text-sm text-ink-muted">{experiment.method}</dd>
+          </div>
+        ) : null}
+        {experiment.target ? (
+          <div>
+            <dt className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+              Target
+            </dt>
+            <dd className="mt-1 font-sans text-sm text-ink-muted">{experiment.target}</dd>
+          </div>
+        ) : null}
+        {linkedAssumption ? (
+          <div>
+            <dt className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+              Assumption
+            </dt>
+            <dd className="mt-1">
+              <Link
+                href={`/workspaces/${workspaceId}/validation/assumptions?assumption=${encodeURIComponent(linkedAssumption.id)}`}
+                className="font-sans text-sm text-accent hover:underline"
+              >
+                {linkedAssumption.statement}
+              </Link>
+            </dd>
+          </div>
+        ) : null}
+      </dl>
 
       {completing ? (
         <ExperimentCompleteForm
@@ -229,7 +315,45 @@ function ExperimentRow({
                 decision: experimentDecision,
               },
               {
-                onSuccess: () => onExperimentCompleted(experimentDecision, experiment.id),
+                onSuccess: async () => {
+                  const direction = decisionDirection(experimentDecision);
+                  const threshold = experiment.pass_fail_threshold
+                    ? `Threshold: ${experiment.pass_fail_threshold}\n\n`
+                    : "";
+                  try {
+                    await createEvidence(workspaceId, {
+                      type: "experiment_metric",
+                      content: `${threshold}${experimentResult.trim()}`,
+                      strength: "moderate",
+                      source: experiment.title,
+                      occurred_at: null,
+                      assumption_ids: experiment.assumption_id
+                        ? [experiment.assumption_id]
+                        : [],
+                      assumption_links: experiment.assumption_id
+                        ? [
+                            {
+                              assumption_id: experiment.assumption_id,
+                              direction,
+                              rationale: `Experiment decision: ${experimentDecision}`,
+                            },
+                          ]
+                        : [],
+                      experiment_id: experiment.id,
+                      interview_id: null,
+                      ai_provenance: confirmProvenance({
+                        assist_type: "experiment_complete",
+                      }),
+                    });
+                    toast.success("Experiment completed — result logged as evidence");
+                  } catch {
+                    toast.error(
+                      "Experiment completed, but evidence could not be logged",
+                    );
+                  }
+                  mutations.invalidate();
+                  onExperimentCompleted(experimentDecision, experiment.id);
+                },
               },
             )
           }
@@ -244,12 +368,16 @@ function ExperimentRow({
 export function ExperimentsList({
   workspaceId,
   experiments,
+  assumptions = [],
   mutations,
   completingExperimentId,
   experimentResult,
   experimentDecision,
   revisePromptExperimentId,
   focusExperimentId = null,
+  seeding = false,
+  seedFailed = false,
+  onSuggest,
   onStartComplete,
   onCancelComplete,
   onResultChange,
@@ -260,12 +388,16 @@ export function ExperimentsList({
 }: {
   workspaceId: string;
   experiments: Experiment[];
+  assumptions?: Assumption[];
   mutations: ValidationMutations;
   completingExperimentId: string | null;
   experimentResult: string;
   experimentDecision: string;
   revisePromptExperimentId: string | null;
   focusExperimentId?: string | null;
+  seeding?: boolean;
+  seedFailed?: boolean;
+  onSuggest?: () => void;
   onStartComplete: (id: string) => void;
   onCancelComplete: () => void;
   onResultChange: (value: string) => void;
@@ -282,7 +414,7 @@ export function ExperimentsList({
         </h2>
       ) : null}
       {revisePromptExperimentId ? (
-        <div className="mb-4 rounded-ui border border-cta/30 bg-cta/5 px-4 py-4">
+        <div className="mb-4 rounded-ui border border-accent/30 bg-accent/5 px-4 py-4">
           <p className="font-sans text-sm leading-relaxed text-ink">
             This experiment suggests revising your worksheet. Apply evidence-backed field updates
             before your next judge review.
@@ -304,8 +436,21 @@ export function ExperimentsList({
       {experiments.length === 0 ? (
         <EmptyState
           className="mt-3"
-          title="No experiments yet"
-          description={EMPTY_COPY.experiments}
+          title={seeding ? "Suggesting an experiment…" : "No experiments yet"}
+          description={
+            seeding
+              ? "Picking the cheapest decisive test for your riskiest assumption."
+              : seedFailed
+                ? "AI could not suggest a test. Try again, or add one yourself."
+                : EMPTY_COPY.experiments
+          }
+          action={
+            !seeding && onSuggest ? (
+              <Button type="button" onClick={onSuggest}>
+                Suggest with AI
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
         <ul className={cn("space-y-3", showHeading && "mt-4")}>
@@ -313,6 +458,8 @@ export function ExperimentsList({
             <ExperimentRow
               key={experiment.id}
               experiment={experiment}
+              assumptions={assumptions}
+              workspaceId={workspaceId}
               mutations={mutations}
               completingExperimentId={completingExperimentId}
               experimentResult={experimentResult}

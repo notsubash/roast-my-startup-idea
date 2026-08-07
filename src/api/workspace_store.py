@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS evidence (
     occurred_at TEXT,
     assumption_ids_json TEXT NOT NULL DEFAULT '[]',
     experiment_id TEXT,
+    interview_id TEXT,
     worksheet_version_id TEXT,
     created_at TEXT
 );
@@ -204,6 +205,7 @@ class WorkspaceStore:
         self._migrate_phase2_columns()
         self._migrate_phase3_columns()
         self._migrate_phase4_columns()
+        self._migrate_phase5_columns()
         self._conn.commit()
 
     def _migrate_experiments_version_column(self) -> None:
@@ -249,6 +251,24 @@ class WorkspaceStore:
             self._conn.execute("ALTER TABLE experiments ADD COLUMN completed_at TEXT")
         except sqlite3.OperationalError:
             pass
+
+    def _migrate_phase5_columns(self) -> None:
+        try:
+            self._conn.execute("ALTER TABLE evidence ADD COLUMN interview_id TEXT")
+        except sqlite3.OperationalError:
+            pass
+        # ponytail: version-keyed extract cache only; upgrade if concurrent extract UIs appear.
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS extract_assumption_cache (
+                workspace_id TEXT NOT NULL,
+                worksheet_version_id TEXT NOT NULL,
+                drafts_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (workspace_id, worksheet_version_id)
+            )
+            """
+        )
 
     @staticmethod
     def _dump_provenance(value: AiProvenance | None) -> str | None:
@@ -306,6 +326,46 @@ class WorkspaceStore:
             )
             self._conn.commit()
         return event_id
+
+    def get_extract_assumption_cache(
+        self, workspace_id: str, worksheet_version_id: str
+    ) -> list[Assumption] | None:
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT drafts_json FROM extract_assumption_cache
+                WHERE workspace_id = ? AND worksheet_version_id = ?
+                """,
+                (workspace_id, worksheet_version_id),
+            ).fetchone()
+        if not row:
+            return None
+        data = json.loads(row[0] or "[]")
+        if not isinstance(data, list):
+            return None
+        return [Assumption.model_validate(item) for item in data]
+
+    def set_extract_assumption_cache(
+        self,
+        workspace_id: str,
+        worksheet_version_id: str,
+        drafts: list[Assumption],
+    ) -> None:
+        now = datetime.now(UTC).isoformat()
+        payload = json.dumps([a.model_dump(mode="json") for a in drafts])
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO extract_assumption_cache
+                    (workspace_id, worksheet_version_id, drafts_json, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(workspace_id, worksheet_version_id) DO UPDATE SET
+                    drafts_json = excluded.drafts_json,
+                    created_at = excluded.created_at
+                """,
+                (workspace_id, worksheet_version_id, payload, now),
+            )
+            self._conn.commit()
 
     def list_assist_events(
         self,
@@ -1245,7 +1305,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
                        assumption_ids_json, experiment_id, worksheet_version_id,
-                       ai_provenance_json, assumption_links_json, created_at
+                       ai_provenance_json, assumption_links_json, created_at, interview_id
                 FROM evidence WHERE workspace_id = ?
                 ORDER BY COALESCE(occurred_at, created_at) DESC, rowid DESC
                 """,
@@ -1259,7 +1319,7 @@ class WorkspaceStore:
                 """
                 SELECT id, workspace_id, type, strength, source, content, occurred_at,
                        assumption_ids_json, experiment_id, worksheet_version_id,
-                       ai_provenance_json, assumption_links_json, created_at
+                       ai_provenance_json, assumption_links_json, created_at, interview_id
                 FROM evidence WHERE id = ? AND workspace_id = ?
                 """,
                 (evidence_id, workspace_id),
@@ -1273,6 +1333,14 @@ class WorkspaceStore:
         )
         # Drop links whose assumption was rejected by FK check.
         links = [link for link in links if link.assumption_id in assumption_ids]
+        if body.interview_id and self.get_interview(workspace_id, body.interview_id) is None:
+            raise ValueError(f"Unknown interview_id: {body.interview_id}")
+        if body.type == "interview_quote" and not body.interview_id:
+            raise ValueError("interview_quote evidence requires interview_id")
+        if body.experiment_id and self.get_experiment(workspace_id, body.experiment_id) is None:
+            raise ValueError(f"Unknown experiment_id: {body.experiment_id}")
+        if body.type == "experiment_metric" and not body.experiment_id:
+            raise ValueError("experiment_metric evidence requires experiment_id")
         evidence_id = str(uuid4())
         version = self.get_current_version(workspace_id)
         version_id = body.worksheet_version_id or (version.id if version else None)
@@ -1287,8 +1355,8 @@ class WorkspaceStore:
                 INSERT INTO evidence
                     (id, workspace_id, type, strength, source, content, occurred_at,
                      assumption_ids_json, experiment_id, worksheet_version_id, created_at,
-                     ai_provenance_json, assumption_links_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     ai_provenance_json, assumption_links_json, interview_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     evidence_id,
@@ -1304,6 +1372,7 @@ class WorkspaceStore:
                     now,
                     self._dump_provenance(provenance),
                     self._dump_assumption_links(links),
+                    body.interview_id,
                 ),
             )
             self._conn.commit()
@@ -1328,6 +1397,7 @@ class WorkspaceStore:
             assumption_ids=assumption_ids,
             assumption_links=links,
             experiment_id=body.experiment_id,
+            interview_id=body.interview_id,
             worksheet_version_id=version_id,
             ai_provenance=provenance,
             created_at=now_dt,
@@ -1378,7 +1448,7 @@ class WorkspaceStore:
                 UPDATE evidence
                 SET type = ?, strength = ?, source = ?, content = ?, occurred_at = ?,
                     assumption_ids_json = ?, experiment_id = ?, ai_provenance_json = ?,
-                    assumption_links_json = ?
+                    assumption_links_json = ?, interview_id = ?
                 WHERE id = ? AND workspace_id = ?
                 """,
                 (
@@ -1391,6 +1461,7 @@ class WorkspaceStore:
                     updated.experiment_id,
                     self._dump_provenance(updated.ai_provenance),
                     self._dump_assumption_links(updated.assumption_links),
+                    updated.interview_id,
                     evidence_id,
                     workspace_id,
                 ),
@@ -1755,6 +1826,7 @@ class WorkspaceStore:
         if not assumption_ids and links:
             assumption_ids = [link.assumption_id for link in links]
         created = datetime.fromisoformat(row[12]) if len(row) > 12 and row[12] else None
+        interview_id = row[13] if len(row) > 13 else None
         return Evidence(
             id=row[0],
             workspace_id=row[1],
@@ -1769,6 +1841,7 @@ class WorkspaceStore:
             ai_provenance=WorkspaceStore._load_provenance(row[10] if len(row) > 10 else None),
             assumption_links=links,
             created_at=created,
+            interview_id=interview_id,
         )
 
     @staticmethod

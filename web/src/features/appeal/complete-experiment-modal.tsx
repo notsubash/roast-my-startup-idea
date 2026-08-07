@@ -17,6 +17,10 @@ import type { Experiment } from "@/lib/experiment/experiment";
 import {
   formatEffort,
 } from "@/lib/experiment/experiment";
+import {
+  ensureCaseExperiment,
+  seedFromRunExperiment,
+} from "@/lib/experiment/ensure-case-experiment";
 import { JUDGE_META } from "@/lib/sse/judges";
 import type { JudgeId, Verdict } from "@/lib/sse/types";
 import { Button } from "@/ui/button";
@@ -80,6 +84,7 @@ type ExperimentFormValues = z.infer<typeof experimentSchema>;
 
 export function CompleteExperimentModal({
   runId,
+  workspaceId,
   open,
   onOpenChange,
   targetJudges,
@@ -88,6 +93,7 @@ export function CompleteExperimentModal({
   onSuccess,
 }: {
   runId: string;
+  workspaceId?: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetJudges: JudgeId[];
@@ -114,14 +120,22 @@ export function CompleteExperimentModal({
   );
 
   const mutation = useMutation({
-    mutationFn: (values: ExperimentFormValues) => {
+    mutationFn: async (values: ExperimentFormValues) => {
       const artifactLinks = parseArtifactLinks(values.artifact_links);
       const changedAssumption = values.changed_assumption.trim();
+      let experimentId = experiment.experimentId;
+      if (workspaceId) {
+        const { experiment: caseExp } = await ensureCaseExperiment(
+          workspaceId,
+          seedFromRunExperiment(experiment),
+        );
+        experimentId = caseExp.id;
+      }
       return submitAppeal(runId, {
         appeal_text: values.appeal_text,
         target_judges: targetJudges.length > 0 ? targetJudges : undefined,
         experiment_context: {
-          experiment_id: experiment.experimentId,
+          experiment_id: experimentId,
           changed_assumption: changedAssumption || undefined,
           artifact_links: artifactLinks.length > 0 ? artifactLinks : undefined,
         },

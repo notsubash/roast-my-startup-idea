@@ -243,6 +243,7 @@ class Evidence(BaseModel):
     assumption_ids: list[str] = Field(default_factory=list)
     assumption_links: list[AssumptionLinkProposal] = Field(default_factory=list)
     experiment_id: str | None = None
+    interview_id: str | None = None
     worksheet_version_id: str | None = None
     ai_provenance: AiProvenance | None = None
     created_at: datetime | None = None
@@ -379,6 +380,7 @@ class CreateEvidenceRequest(BaseModel):
     assumption_ids: list[str] = Field(default_factory=list)
     assumption_links: list[AssumptionLinkProposal] = Field(default_factory=list)
     experiment_id: str | None = None
+    interview_id: str | None = None
     worksheet_version_id: str | None = None
     ai_provenance: AiProvenance | None = None
 
@@ -394,6 +396,7 @@ class UpdateEvidenceRequest(BaseModel):
     assumption_ids: list[str] | None = None
     assumption_links: list[AssumptionLinkProposal] | None = None
     experiment_id: str | None = None
+    interview_id: str | None = None
     ai_provenance: AiProvenance | None = None
 
 

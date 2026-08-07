@@ -469,10 +469,13 @@ export function runReducer(state: RunState, envelope: ApiEventEnvelope): RunStat
       const verdict = parseVerdict(payload.verdict);
       const changeReason = payload.change_reason;
       const originalScore = payload.original_score;
+      const keptOriginal = payload.kept_original === true;
       if (typeof judge !== "string" || !isJudgeId(judge) || !verdict) return next;
       const judges = { ...next.judges, [judge]: { status: "revealed", verdict } };
       const revoteChangeReasons = { ...next.revoteChangeReasons };
-      if (typeof originalScore === "number" && verdict.score === originalScore) {
+      if (keptOriginal && typeof changeReason === "string" && changeReason.trim()) {
+        revoteChangeReasons[judge] = changeReason;
+      } else if (typeof originalScore === "number" && verdict.score === originalScore) {
         delete revoteChangeReasons[judge];
       } else if (typeof changeReason === "string" && changeReason.trim()) {
         revoteChangeReasons[judge] = changeReason;
@@ -592,7 +595,14 @@ export function runReducer(state: RunState, envelope: ApiEventEnvelope): RunStat
     case "appeal_completed": {
       const appeal = parseAppealResult(payload);
       if (!appeal) return next;
-      return { ...next, appeal };
+      const judges = { ...next.judges };
+      for (const [judgeId, verdict] of Object.entries(appeal.revisedByJudge)) {
+        const id = judgeId as JudgeId;
+        if (!judges[id]) continue;
+        judges[id] = { ...judges[id], verdict, status: "revealed" };
+      }
+      // Keep pre-appeal synthesis on stream for confidence-before; hero reads appeal.revised*
+      return { ...next, appeal, judges };
     }
 
     case "research_findings": {

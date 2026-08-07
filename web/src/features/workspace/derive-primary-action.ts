@@ -55,7 +55,11 @@ export function derivePrimaryAction(
 
   // Match backend: active experiment wins over readiness/judges
   if (overview.active_experiment) {
-    return { label: "Add evidence", href: `${base}/validation/evidence` };
+    const experimentId = overview.active_experiment.id;
+    return {
+      label: "Continue experiment",
+      href: `${base}/validation/experiments?experiment=${encodeURIComponent(experimentId)}`,
+    };
   }
 
   if (overview.readiness.can_run_judges) {
@@ -110,8 +114,10 @@ export function deriveValidationWorkbenchAction(
     case "Add evidence":
       return { kind: "add_evidence", label: primary.label };
     case "Start experiment":
-    case "Continue experiment":
       return { kind: "start_experiment", label: primary.label };
+    case "Continue experiment":
+      // Active/open experiment: navigate to the focused row, don't open create dialog.
+      return { kind: "navigate", label: primary.label, href: primary.href };
     case "Map competitors":
       return { kind: "scan_competitors", label: primary.label };
     default:

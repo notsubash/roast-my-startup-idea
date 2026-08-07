@@ -38,6 +38,7 @@ from validation.schemas import (
     CreateAssumptionRequest,
     CreateBeliefUpdateRequest,
     CreateEvidenceRequest,
+    CreateInterviewRequest,
 )
 
 
@@ -304,11 +305,19 @@ class TrustBeliefCounterfactualStoreTest(unittest.TestCase):
             self.workspace.id,
             CreateAssumptionRequest(statement="Compliance VPs own the budget."),
         )
+        interview = self.store.create_interview(
+            self.workspace.id,
+            CreateInterviewRequest(
+                person_label="Buyer",
+                notes="Would pay $49/mo for weekly digests without a redesign.",
+            ),
+        )
         evidence = self.store.create_evidence(
             self.workspace.id,
             CreateEvidenceRequest(
                 type="interview_quote",
                 content="Buyer said they would pay $49/mo for weekly digests without a redesign.",
+                interview_id=interview.id,
             ),
         )
         drafts = belief_drafts_from_links(
@@ -371,11 +380,19 @@ class TrustHardeningTest(unittest.TestCase):
             workspace.id,
             CreateAssumptionRequest(statement="Customers will pay before polish ships."),
         )
+        interview = store.create_interview(
+            workspace.id,
+            CreateInterviewRequest(
+                person_label="Buyer",
+                notes="Committed to $49/mo in writing during the call.",
+            ),
+        )
         evidence = store.create_evidence(
             workspace.id,
             CreateEvidenceRequest(
                 type="interview_quote",
                 content="Buyer committed to $49/mo in writing during the call.",
+                interview_id=interview.id,
             ),
         )
         update = store.create_belief_update(

@@ -34,7 +34,11 @@ GENERIC_EVIDENCE_PHRASES = (
     "prove product market fit",
     "conduct market research",
     "more customer discovery",
+    "conduct customer discovery",
     "build a stronger case",
+    "talk to users",
+    "get feedback",
+    "test the idea",
 )
 
 _FILLER_AFTER_GENERIC_PHRASE = frozenset(

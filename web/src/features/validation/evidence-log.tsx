@@ -1,16 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
 import {
   EVIDENCE_TYPE_LABEL,
+  EVIDENCE_TYPE_STYLE,
   isCompetitorEvidenceType,
   parseCompetitorEvidenceContent,
 } from "@/features/validation/competitor-evidence";
 import { CompetitorIntelCards } from "@/features/validation/competitor-intel-cards";
 import { EMPTY_COPY } from "@/features/run/run-page-copy";
-import type { Evidence } from "@/lib/api/workspaces";
+import type {
+  Assumption,
+  Evidence,
+  Experiment,
+  InterviewNote,
+} from "@/lib/api/workspaces";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { EmptyState } from "@/ui/empty-state";
@@ -37,14 +44,41 @@ function evidenceFamily(type: string): EvidenceFamily {
 
 export function EvidenceLog({
   evidence,
+  assumptions = [],
+  interviews = [],
+  experiments = [],
+  workspaceId,
   showHeading = true,
+  focusEvidenceId,
+  filterAssumptionId,
+  filterInterviewId,
+  filterExperimentId,
 }: {
   evidence: Evidence[];
+  assumptions?: Assumption[];
+  interviews?: InterviewNote[];
+  experiments?: Experiment[];
+  workspaceId?: string;
   showHeading?: boolean;
+  focusEvidenceId?: string | null;
+  filterAssumptionId?: string | null;
+  filterInterviewId?: string | null;
+  filterExperimentId?: string | null;
 }) {
+  const filtered = useMemo(() => {
+    return evidence.filter((item) => {
+      if (filterAssumptionId && !item.assumption_ids.includes(filterAssumptionId)) {
+        return false;
+      }
+      if (filterInterviewId && item.interview_id !== filterInterviewId) return false;
+      if (filterExperimentId && item.experiment_id !== filterExperimentId) return false;
+      return true;
+    });
+  }, [evidence, filterAssumptionId, filterInterviewId, filterExperimentId]);
+
   const grouped = useMemo(() => {
     const buckets = new Map<EvidenceFamily, Evidence[]>();
-    for (const item of evidence) {
+    for (const item of filtered) {
       const family = evidenceFamily(item.type);
       const list = buckets.get(family) ?? [];
       list.push(item);
@@ -53,7 +87,20 @@ export function EvidenceLog({
     return FAMILY_ORDER.filter((family) => (buckets.get(family)?.length ?? 0) > 0).map(
       (family) => ({ family, items: buckets.get(family)! }),
     );
-  }, [evidence]);
+  }, [filtered]);
+
+  const assumptionById = useMemo(
+    () => new Map(assumptions.map((a) => [a.id, a])),
+    [assumptions],
+  );
+  const interviewById = useMemo(
+    () => new Map(interviews.map((i) => [i.id, i])),
+    [interviews],
+  );
+  const experimentById = useMemo(
+    () => new Map(experiments.map((e) => [e.id, e])),
+    [experiments],
+  );
 
   return (
     <section aria-labelledby={showHeading ? "evidence-heading" : undefined}>
@@ -62,7 +109,7 @@ export function EvidenceLog({
           Evidence log
         </h2>
       ) : null}
-      {evidence.length === 0 ? (
+      {filtered.length === 0 ? (
         <EmptyState
           className="mt-3"
           title="No evidence yet"
@@ -82,16 +129,38 @@ export function EvidenceLog({
                   const parsedCompetitor = isCompetitorEvidenceType(item.type)
                     ? parseCompetitorEvidenceContent(item.content)
                     : null;
+                  const interview = item.interview_id
+                    ? interviewById.get(item.interview_id)
+                    : null;
+                  const experiment = item.experiment_id
+                    ? experimentById.get(item.experiment_id)
+                    : null;
 
                   return (
                     <li
                       key={item.id}
-                      className="rounded-ui border border-rule-soft bg-card px-4 py-4"
+                      id={`evidence-${item.id}`}
+                      className={cn(
+                        "rounded-ui border border-rule-soft bg-card px-4 py-4",
+                        focusEvidenceId === item.id && "ring-2 ring-accent/40",
+                      )}
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="default">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-ui border px-2 py-0.5 font-sans text-xs font-medium",
+                            EVIDENCE_TYPE_STYLE[item.type] ??
+                              "bg-paper-2 text-ink-muted border-rule-soft",
+                          )}
+                        >
                           {EVIDENCE_TYPE_LABEL[item.type] ?? item.type.replaceAll("_", " ")}
-                        </Badge>
+                        </span>
+                        <Badge variant="default">{item.strength}</Badge>
+                        {item.source ? (
+                          <span className="font-sans text-xs text-ink-muted">
+                            {item.source}
+                          </span>
+                        ) : null}
                       </div>
                       {parsedCompetitor ? (
                         <div className="mt-3">
@@ -105,6 +174,41 @@ export function EvidenceLog({
                       ) : (
                         <EvidenceBody content={item.content} />
                       )}
+                      {workspaceId ? (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {item.assumption_ids.map((id) => {
+                            const assumption = assumptionById.get(id);
+                            if (!assumption) return null;
+                            return (
+                              <Link
+                                key={id}
+                                href={`/workspaces/${workspaceId}/validation/assumptions?assumption=${encodeURIComponent(id)}`}
+                                className="rounded-ui border border-rule-soft bg-paper-2 px-2 py-1 font-sans text-xs text-ink-muted hover:text-ink"
+                              >
+                                {assumption.statement.length > 40
+                                  ? `${assumption.statement.slice(0, 37)}…`
+                                  : assumption.statement}
+                              </Link>
+                            );
+                          })}
+                          {interview ? (
+                            <Link
+                              href={`/workspaces/${workspaceId}/validation/interviews?interview=${encodeURIComponent(interview.id)}`}
+                              className="rounded-ui border border-rule-soft bg-paper-2 px-2 py-1 font-sans text-xs text-ink-muted hover:text-ink"
+                            >
+                              Interview · {interview.person_label}
+                            </Link>
+                          ) : null}
+                          {experiment ? (
+                            <Link
+                              href={`/workspaces/${workspaceId}/validation/experiments?experiment=${encodeURIComponent(experiment.id)}`}
+                              className="rounded-ui border border-rule-soft bg-paper-2 px-2 py-1 font-sans text-xs text-ink-muted hover:text-ink"
+                            >
+                              Experiment · {experiment.title.slice(0, 32)}
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}

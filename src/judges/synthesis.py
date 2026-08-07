@@ -15,7 +15,10 @@ BIGGEST_DISAGREEMENT_MAX_LENGTH = 400
 EXPERIMENT_TITLE_MAX_LENGTH = 120
 EXPERIMENT_AUDIENCE_MAX_LENGTH = 120
 EXPERIMENT_HYPOTHESIS_MAX_LENGTH = 300
-_NUMBERED_PROSE_SYNTHESIS = re.compile(r"\*\*1\.\s*Overall verdict:\*\*", re.I)
+_NUMBERED_PROSE_SYNTHESIS = re.compile(
+    r"\*\*1\.\s*Overall (?:recommendation|verdict):\*\*",
+    re.I,
+)
 
 _META_SUMMARY_PATTERNS = (
     re.compile(r"\bevery (single )?judge\b", re.I),

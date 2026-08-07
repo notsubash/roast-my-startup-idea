@@ -33,7 +33,11 @@ class ModelingTest(unittest.TestCase):
             settings=self._settings(),
             deepseek_api_key=None,
         )
-        init_chat_model_mock.assert_called_once_with("ollama:qwen3.5:9b")
+        init_chat_model_mock.assert_called_once_with(
+            "ollama:qwen3.5:9b",
+            temperature=0.2,
+            max_tokens=4096,
+        )
 
     @patch("modeling.ChatDeepSeek")
     @patch("modeling.init_chat_model")
@@ -52,6 +56,8 @@ class ModelingTest(unittest.TestCase):
             api_key="secret",
             base_url="https://api.deepseek.com",
             extra_body={"thinking": {"type": "disabled"}},
+            temperature=0.2,
+            max_tokens=4096,
         )
         init_chat_model_mock.assert_not_called()
 

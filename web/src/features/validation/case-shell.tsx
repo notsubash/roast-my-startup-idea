@@ -51,7 +51,11 @@ import { ExtractAssumptionsPanel } from "./extract-assumptions-panel";
 import { EMPTY_EXPERIMENT_DRAFT, ExperimentDialog } from "./experiment-dialog";
 import { MemoryInfluencePanel } from "./memory-influence-panel";
 import { ReviewTriggerBanner } from "./review-trigger-banner";
-import { InterviewDialog } from "./interview-dialog";
+import {
+  InterviewDialog,
+  EMPTY_INTERVIEW_FORM,
+  interviewToFormState,
+} from "./interview-dialog";
 import {
   useValidationMutations,
   type ValidationMutations,
@@ -87,11 +91,15 @@ type CaseContextValue = {
   refetchOverview: () => void;
   mutations: ValidationMutations;
   focusExperimentId: string | null;
+  focusInterviewId: string | null;
+  focusAssumptionId: string | null;
+  focusEvidenceId: string | null;
   completingExperimentId: string | null;
   experimentResult: string;
   experimentDecision: string;
   revisePromptExperimentId: string | null;
   openLogInterview: () => void;
+  openEditInterview: (interview: InterviewNote) => void;
   openAddEvidence: () => void;
   openStartExperiment: () => void;
   openAddAssumption: () => void;
@@ -160,6 +168,9 @@ export function CaseShell({
     () => searchParams.get("log_interview") === "1",
   );
   const focusExperimentId = searchParams.get("experiment");
+  const focusInterviewId = searchParams.get("interview");
+  const focusAssumptionId = searchParams.get("assumption");
+  const focusEvidenceId = searchParams.get("evidence");
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [experimentOpen, setExperimentOpen] = useState(false);
   const [assumptionOpen, setAssumptionOpen] = useState(false);
@@ -183,10 +194,8 @@ export function CaseShell({
       ?.planned_questions ??
     [];
 
-  const [personLabel, setPersonLabel] = useState("");
-  const [interviewNotes, setInterviewNotes] = useState("");
-  const [aiSummary, setAiSummary] = useState<string | null>(null);
-  const [extractedQuotes, setExtractedQuotes] = useState<string[]>([]);
+  const [interviewForm, setInterviewForm] = useState(EMPTY_INTERVIEW_FORM);
+  const [editingInterviewId, setEditingInterviewId] = useState<string | null>(null);
   const [interviewLinkProposals, setInterviewLinkProposals] = useState<
     ReviewableAssumptionLink[]
   >([]);
@@ -246,14 +255,55 @@ export function CaseShell({
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [focusExperimentId, data?.experiments]);
 
+  useEffect(() => {
+    if (
+      !focusInterviewId ||
+      !data?.interviews.some((i) => i.id === focusInterviewId)
+    ) {
+      return;
+    }
+    document
+      .getElementById(`interview-${focusInterviewId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusInterviewId, data?.interviews]);
+
+  useEffect(() => {
+    if (
+      !focusAssumptionId ||
+      !data?.assumptions.some((a) => a.id === focusAssumptionId)
+    ) {
+      return;
+    }
+    document
+      .getElementById(`assumption-${focusAssumptionId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusAssumptionId, data?.assumptions]);
+
+  useEffect(() => {
+    if (
+      !focusEvidenceId ||
+      !data?.evidence.some((e) => e.id === focusEvidenceId)
+    ) {
+      return;
+    }
+    document
+      .getElementById(`evidence-${focusEvidenceId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusEvidenceId, data?.evidence]);
+
   /** Clear form fields on close; keep suggested questions for the next person. */
   const resetInterviewForm = () => {
-    setPersonLabel("");
-    setInterviewNotes("");
-    setAiSummary(null);
-    setExtractedQuotes([]);
+    setInterviewForm(EMPTY_INTERVIEW_FORM);
+    setEditingInterviewId(null);
     setInterviewLinkProposals([]);
   };
+
+  const openEditInterview = useCallback((interview: InterviewNote) => {
+    setInterviewForm(interviewToFormState(interview));
+    setEditingInterviewId(interview.id);
+    setInterviewLinkProposals([]);
+    setInterviewOpen(true);
+  }, []);
 
   const persistQuestions = useCallback(
     (next: { question: string; rationale: string }[]) => {
@@ -300,7 +350,12 @@ export function CaseShell({
     setExperimentOpen(true);
   }, []);
 
-  const openLogInterview = useCallback(() => setInterviewOpen(true), []);
+  const openLogInterview = useCallback(() => {
+    setEditingInterviewId(null);
+    setInterviewForm(EMPTY_INTERVIEW_FORM);
+    setInterviewLinkProposals([]);
+    setInterviewOpen(true);
+  }, []);
   // Don't clear here — Escape must not lose Map competitors drafts; Cancel/Save reset.
   const openAddEvidence = useCallback(() => setEvidenceOpen(true), []);
   const openAddAssumption = useCallback(() => setAssumptionOpen(true), []);
@@ -354,11 +409,15 @@ export function CaseShell({
     refetchOverview: () => void overviewQuery.refetch(),
     mutations,
     focusExperimentId,
+    focusInterviewId,
+    focusAssumptionId,
+    focusEvidenceId,
     completingExperimentId,
     experimentResult,
     experimentDecision,
     revisePromptExperimentId,
     openLogInterview,
+    openEditInterview,
     openAddEvidence,
     openStartExperiment,
     openAddAssumption,
@@ -594,6 +653,7 @@ export function CaseShell({
               .join("|")}
             workspaceId={workspaceId}
             drafts={extractedAssumptions}
+            existingAssumptions={data.assumptions}
             mutations={mutations}
             onDone={() => setExtractedAssumptions([])}
           />
@@ -605,18 +665,27 @@ export function CaseShell({
           onOpenChange={setInterviewOpen}
           mutations={mutations}
           questions={activeQuestions}
-          personLabel={personLabel}
-          interviewNotes={interviewNotes}
-          aiSummary={aiSummary}
-          extractedQuotes={extractedQuotes}
+          form={interviewForm}
+          editingInterviewId={editingInterviewId}
+          existingEvidenceContents={
+            editingInterviewId
+              ? data.evidence
+                  .filter((e) => e.interview_id === editingInterviewId)
+                  .map((e) => e.content)
+              : []
+          }
           assumptions={data.assumptions}
           linkProposals={interviewLinkProposals}
-          onPersonLabelChange={setPersonLabel}
-          onNotesChange={setInterviewNotes}
+          onFormChange={(patch) =>
+            setInterviewForm((prev) => ({ ...prev, ...patch }))
+          }
           onDismissQuestions={() => persistQuestions([])}
           onSummarizeSuccess={(res) => {
-            setAiSummary(res.summary);
-            setExtractedQuotes(res.extracted_quotes);
+            setInterviewForm((prev) => ({
+              ...prev,
+              aiSummary: res.summary,
+              extractedQuotes: res.extracted_quotes,
+            }));
             setInterviewLinkProposals(
               res.link_proposals.map((proposal) => ({
                 ...proposal,
@@ -643,6 +712,8 @@ export function CaseShell({
           evidenceType={evidenceType}
           evidenceContent={evidenceContent}
           assumptions={data.assumptions}
+          interviews={data.interviews}
+          experiments={data.experiments}
           linkProposals={evidenceLinkProposals}
           mapRationale={mapRationale}
           competitorIntel={competitorIntel}

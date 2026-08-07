@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 import {
   listBeliefUpdates,
@@ -24,19 +26,42 @@ const KIND_CLASS: Record<BeliefKind, string> = {
   reframed: "text-conditional",
 };
 
-function beliefCite(update: BeliefUpdate): string {
-  const parts: string[] = [];
+function beliefCite(update: BeliefUpdate, workspaceId: string): ReactNode {
+  const parts: ReactNode[] = [];
   if (update.evidence_ids.length) {
+    const first = update.evidence_ids[0];
     parts.push(
-      update.evidence_ids.length === 1
-        ? "1 evidence item"
-        : `${update.evidence_ids.length} evidence items`,
+      <Link
+        key="ev"
+        href={`/workspaces/${workspaceId}/validation/evidence?evidence=${encodeURIComponent(first)}`}
+        className="underline decoration-rule-soft hover:text-ink"
+      >
+        {update.evidence_ids.length === 1
+          ? "1 evidence item"
+          : `${update.evidence_ids.length} evidence items`}
+      </Link>,
     );
   }
-  if (update.experiment_id) parts.push("experiment");
-  if (update.worksheet_version_id) parts.push("worksheet version");
-  if (update.run_id) parts.push("run");
-  return parts.length ? parts.join(" · ") : "uncited";
+  if (update.experiment_id) {
+    parts.push(
+      <Link
+        key="exp"
+        href={`/workspaces/${workspaceId}/validation/experiments?experiment=${encodeURIComponent(update.experiment_id)}`}
+        className="underline decoration-rule-soft hover:text-ink"
+      >
+        experiment
+      </Link>,
+    );
+  }
+  if (update.worksheet_version_id) parts.push(<span key="ws">worksheet version</span>);
+  if (update.run_id) parts.push(<span key="run">run</span>);
+  if (!parts.length) return "uncited";
+  return parts.map((part, index) => (
+    <span key={index}>
+      {index > 0 ? " · " : null}
+      {part}
+    </span>
+  ));
 }
 
 export function BeliefUpdatesPanel({
@@ -100,7 +125,7 @@ export function BeliefUpdatesPanel({
                   {KIND_LABEL[update.kind]}
                 </span>
                 <span className="font-sans text-xs text-ink-subtle">
-                  {beliefCite(update)}
+                  {beliefCite(update, workspaceId)}
                 </span>
               </div>
               <p className="mt-1 font-sans text-sm text-ink">

@@ -1,7 +1,8 @@
 # Gavel — frontend
 
-Next.js App Router frontend for the editorial verdict experience. See
-`docs/specs/frontend-spec.md` for the full product spec.
+Next.js App Router frontend for the founder workbench (Landing, Ideas, Case,
+Pitch, Reviews, Run). See `PRODUCT.md` and `docs/loop-contract.md` for product
+surface ownership; `docs/specs/frontend-spec.md` for the frontend spec.
 
 ## Prerequisites
 

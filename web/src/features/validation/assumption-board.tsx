@@ -1,16 +1,26 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 
 import {
   ASSUMPTION_COLUMNS,
   type Assumption,
   type AssumptionStatus,
+  type Evidence,
+  type Experiment,
 } from "@/lib/api/workspaces";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/ui/dialog";
 import { EmptyState } from "@/ui/empty-state";
 import { Label } from "@/ui/label";
 import {
@@ -23,26 +33,22 @@ import {
 
 import { AiProvenanceNote } from "./ai-provenance-note";
 import {
+  EVIDENCE_TYPE_LABEL,
+  EVIDENCE_TYPE_STYLE,
+} from "./competitor-evidence";
+import {
   ASSUMPTION_STATUS_LABEL,
   ASSUMPTION_STATUS_STYLE,
-  humanizeEnum,
+  ASSUMPTION_TYPE_LABEL,
+  ASSUMPTION_TYPE_STYLE,
+  EXPERIMENT_STATUS_LABEL,
+  EXPERIMENT_STATUS_STYLE,
 } from "./validation-labels";
 import { cn } from "@/lib/utils";
 import type { ValidationMutations } from "./use-validation-mutations";
 
-/** ponytail: list until this many assumptions; board after that. */
-export const ASSUMPTION_BOARD_THRESHOLD = 5;
-
 /** Show this many cards per column before collapse. */
 const COLUMN_PREVIEW = 4;
-
-const LIST_PRIORITY: AssumptionStatus[] = [
-  "untested",
-  "testing",
-  "contradicted",
-  "supported",
-  "retired",
-];
 
 function AssumptionStatusControl({
   assumption,
@@ -101,40 +107,227 @@ function AssumptionStatusControl({
   );
 }
 
-function AssumptionCard({
+function AssumptionDetailDialog({
   assumption,
+  open,
+  onOpenChange,
+  workspaceId,
+  linkedEvidence,
+  linkedExperiments,
   pendingId,
   announcement,
   onStatusChange,
-  showStatusBadge,
 }: {
-  assumption: Assumption;
+  assumption: Assumption | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  workspaceId?: string;
+  linkedEvidence: Evidence[];
+  linkedExperiments: Experiment[];
   pendingId: string | null;
   announcement: string | null;
   onStatusChange: (id: string, status: AssumptionStatus) => void;
-  showStatusBadge?: boolean;
+}) {
+  if (!assumption) return null;
+
+  const typeLabel = ASSUMPTION_TYPE_LABEL[assumption.type] ?? assumption.type;
+  const typeStyle =
+    ASSUMPTION_TYPE_STYLE[assumption.type] ?? "bg-paper-2 text-ink-muted border-rule-soft";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
+                typeStyle,
+              )}
+            >
+              {typeLabel}
+            </span>
+            <Badge variant="default">
+              {ASSUMPTION_STATUS_LABEL[assumption.status]}
+            </Badge>
+          </div>
+          <DialogTitle className="text-left font-sans text-body leading-snug">
+            {assumption.statement}
+          </DialogTitle>
+          <DialogDescription className="text-left">
+            Linked evidence and experiments for this claim.
+          </DialogDescription>
+        </DialogHeader>
+
+        <AiProvenanceNote provenance={assumption.ai_provenance} />
+
+        <AssumptionStatusControl
+          assumption={assumption}
+          pendingId={pendingId}
+          announcement={announcement}
+          onStatusChange={onStatusChange}
+        />
+
+        <section className="space-y-2 border-t border-rule-soft pt-4">
+          <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+            Evidence ({linkedEvidence.length})
+          </h3>
+          {linkedEvidence.length === 0 ? (
+            <p className="font-sans text-sm text-ink-muted">
+              No evidence linked yet. Log an interview quote or complete an experiment.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {linkedEvidence.map((item) => {
+                const typeStyleChip =
+                  EVIDENCE_TYPE_STYLE[item.type] ??
+                  "bg-paper-2 text-ink-muted border-rule-soft";
+                return (
+                  <li
+                    key={item.id}
+                    className="rounded-ui border border-rule-soft bg-paper-2/60 px-3 py-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
+                          typeStyleChip,
+                        )}
+                      >
+                        {EVIDENCE_TYPE_LABEL[item.type] ?? item.type}
+                      </span>
+                      {item.source ? (
+                        <span className="font-sans text-xs text-ink-muted">{item.source}</span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 line-clamp-3 font-sans text-sm text-ink">
+                      {item.content}
+                    </p>
+                    {workspaceId ? (
+                      <Link
+                        href={`/workspaces/${workspaceId}/validation/evidence?evidence=${encodeURIComponent(item.id)}`}
+                        className="mt-1 inline-block font-sans text-xs text-accent hover:underline"
+                      >
+                        Open in evidence
+                      </Link>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="space-y-2 border-t border-rule-soft pt-4">
+          <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle">
+            Experiments ({linkedExperiments.length})
+          </h3>
+          {linkedExperiments.length === 0 ? (
+            <p className="font-sans text-sm text-ink-muted">
+              No experiments linked yet. Suggest or add a test for this assumption.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {linkedExperiments.map((exp) => {
+                const badge =
+                  EXPERIMENT_STATUS_STYLE[exp.status]?.badge ??
+                  "bg-paper-2 text-ink-muted border-rule-soft";
+                return (
+                  <li
+                    key={exp.id}
+                    className="rounded-ui border border-rule-soft bg-paper-2/60 px-3 py-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
+                          badge,
+                        )}
+                      >
+                        {EXPERIMENT_STATUS_LABEL[exp.status] ?? exp.status}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-sans text-sm font-medium text-ink">{exp.title}</p>
+                    {exp.result ? (
+                      <p className="mt-0.5 line-clamp-2 font-sans text-xs text-ink-muted">
+                        {exp.result}
+                      </p>
+                    ) : null}
+                    {workspaceId ? (
+                      <Link
+                        href={`/workspaces/${workspaceId}/validation/experiments?experiment=${encodeURIComponent(exp.id)}`}
+                        className="mt-1 inline-block font-sans text-xs text-accent hover:underline"
+                      >
+                        Open experiment
+                      </Link>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AssumptionCard({
+  assumption,
+  evidenceCount,
+  experimentCount,
+  focused,
+  onOpen,
+}: {
+  assumption: Assumption;
+  evidenceCount: number;
+  experimentCount: number;
+  focused?: boolean;
+  onOpen: (assumption: Assumption) => void;
 }) {
   const style = ASSUMPTION_STATUS_STYLE[assumption.status];
+  const typeLabel =
+    ASSUMPTION_TYPE_LABEL[assumption.type] ?? assumption.type;
+  const typeStyle =
+    ASSUMPTION_TYPE_STYLE[assumption.type] ?? "bg-paper-2 text-ink-muted border-rule-soft";
+
   return (
-    <Card className={cn("p-3", style.tint)}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="font-sans text-sm text-ink">{assumption.statement}</p>
-        {showStatusBadge ? (
-          <Badge variant="default" className="shrink-0">
-            {ASSUMPTION_STATUS_LABEL[assumption.status]}
-          </Badge>
-        ) : null}
+    <Card
+      id={`assumption-${assumption.id}`}
+      role="button"
+      tabIndex={0}
+      aria-label={`Open assumption: ${assumption.statement}`}
+      onClick={() => onOpen(assumption)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(assumption);
+        }
+      }}
+      className={cn(
+        "cursor-pointer p-3 transition-shadow hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        style.tint,
+        focused && "ring-2 ring-accent/40",
+      )}
+    >
+      <div className="flex flex-wrap items-start gap-2">
+        <span
+          className={cn(
+            "inline-flex rounded-ui border px-1.5 py-0.5 font-sans text-xs font-medium",
+            typeStyle,
+          )}
+        >
+          {typeLabel}
+        </span>
+        <Badge variant="default" className="shrink-0">
+          {ASSUMPTION_STATUS_LABEL[assumption.status]}
+        </Badge>
       </div>
-      <p className="mt-1 font-sans text-xs text-ink-muted">
-        Type: {humanizeEnum(assumption.type)}
-      </p>
+      <p className="mt-2 font-sans text-sm text-ink">{assumption.statement}</p>
       <AiProvenanceNote provenance={assumption.ai_provenance} />
-      <AssumptionStatusControl
-        assumption={assumption}
-        pendingId={pendingId}
-        announcement={announcement}
-        onStatusChange={onStatusChange}
-      />
+      <p className="mt-2 font-sans text-xs text-ink-muted">
+        {evidenceCount} evidence · {experimentCount} experiments · Open for links
+      </p>
     </Card>
   );
 }
@@ -142,15 +335,17 @@ function AssumptionCard({
 function CollapsibleColumn({
   status,
   assumptions,
-  pendingId,
-  announcement,
-  onStatusChange,
+  evidenceByAssumption,
+  experimentsByAssumption,
+  focusAssumptionId,
+  onOpen,
 }: {
   status: AssumptionStatus;
   assumptions: Assumption[];
-  pendingId: string | null;
-  announcement: { id: string; message: string } | null;
-  onStatusChange: (id: string, status: AssumptionStatus) => void;
+  evidenceByAssumption: Map<string, number>;
+  experimentsByAssumption: Map<string, number>;
+  focusAssumptionId?: string | null;
+  onOpen: (assumption: Assumption) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const style = ASSUMPTION_STATUS_STYLE[status];
@@ -170,11 +365,10 @@ function CollapsibleColumn({
           <li key={assumption.id}>
             <AssumptionCard
               assumption={assumption}
-              pendingId={pendingId}
-              announcement={
-                announcement?.id === assumption.id ? announcement.message : null
-              }
-              onStatusChange={onStatusChange}
+              evidenceCount={evidenceByAssumption.get(assumption.id) ?? 0}
+              experimentCount={experimentsByAssumption.get(assumption.id) ?? 0}
+              focused={focusAssumptionId === assumption.id}
+              onOpen={onOpen}
             />
           </li>
         ))}
@@ -199,8 +393,9 @@ function CollapsibleColumn({
   );
 }
 
-export function shouldUseAssumptionBoard(assumptionCount: number): boolean {
-  return assumptionCount > ASSUMPTION_BOARD_THRESHOLD;
+/** @deprecated always true — kept for script callers */
+export function shouldUseAssumptionBoard(_assumptionCount: number): boolean {
+  return true;
 }
 
 export function AssumptionBoard({
@@ -209,6 +404,10 @@ export function AssumptionBoard({
   onAddPrompt,
   fullWidth = false,
   showHeading = true,
+  workspaceId,
+  evidence = [],
+  experiments = [],
+  focusAssumptionId,
 }: {
   assumptions: Assumption[];
   mutations: ValidationMutations;
@@ -216,11 +415,22 @@ export function AssumptionBoard({
   onAddPrompt?: () => void;
   fullWidth?: boolean;
   showHeading?: boolean;
+  workspaceId?: string;
+  evidence?: Evidence[];
+  experiments?: Experiment[];
+  focusAssumptionId?: string | null;
 }) {
   const { statusMutation } = mutations;
   const [announcement, setAnnouncement] = useState<{ id: string; message: string } | null>(
     null,
   );
+  const [detailId, setDetailId] = useState<string | null>(focusAssumptionId ?? null);
+  const [prevFocusAssumptionId, setPrevFocusAssumptionId] = useState(focusAssumptionId);
+  // ponytail: mirror URL focus into detail without an effect (set-state-in-effect).
+  if (focusAssumptionId !== prevFocusAssumptionId) {
+    setPrevFocusAssumptionId(focusAssumptionId);
+    if (focusAssumptionId) setDetailId(focusAssumptionId);
+  }
   const pendingId = statusMutation.isPending
     ? (statusMutation.variables?.id ?? null)
     : null;
@@ -239,12 +449,45 @@ export function AssumptionBoard({
     return map;
   }, [assumptions]);
 
-  const rankedList = useMemo(() => {
-    const rank = new Map(LIST_PRIORITY.map((status, index) => [status, index]));
-    return [...assumptions].sort(
-      (a, b) => (rank.get(a.status) ?? 99) - (rank.get(b.status) ?? 99),
-    );
-  }, [assumptions]);
+  const evidenceByAssumption = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of evidence) {
+      for (const id of item.assumption_ids) {
+        map.set(id, (map.get(id) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [evidence]);
+
+  const experimentsByAssumption = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of experiments) {
+      if (!item.assumption_id) continue;
+      map.set(item.assumption_id, (map.get(item.assumption_id) ?? 0) + 1);
+    }
+    return map;
+  }, [experiments]);
+
+  const detailAssumption = useMemo(
+    () => assumptions.find((a) => a.id === detailId) ?? null,
+    [assumptions, detailId],
+  );
+
+  const linkedEvidence = useMemo(
+    () =>
+      detailId
+        ? evidence.filter((item) => item.assumption_ids.includes(detailId))
+        : [],
+    [evidence, detailId],
+  );
+
+  const linkedExperiments = useMemo(
+    () =>
+      detailId
+        ? experiments.filter((item) => item.assumption_id === detailId)
+        : [],
+    [experiments, detailId],
+  );
 
   const handleStatusChange = (id: string, status: AssumptionStatus) => {
     statusMutation.mutate(
@@ -259,61 +502,6 @@ export function AssumptionBoard({
     );
   };
 
-  const useBoard = shouldUseAssumptionBoard(assumptions.length);
-
-  if (!useBoard) {
-    return (
-      <section
-        aria-labelledby={showHeading ? "assumption-board-heading" : undefined}
-        className={cn(fullWidth && "max-w-none")}
-      >
-        {showHeading ? (
-          <>
-            <h2
-              id="assumption-board-heading"
-              className="font-sans text-section font-semibold text-ink"
-            >
-              Top risks
-            </h2>
-            <p className="mt-1 font-sans text-sm text-ink-muted">
-              Focus on the riskiest assumptions first. A board appears after{" "}
-              {ASSUMPTION_BOARD_THRESHOLD} assumptions.
-            </p>
-          </>
-        ) : null}
-        <ul className="mt-4 space-y-2" aria-label="Top risk assumptions">
-          {rankedList.map((assumption) => (
-            <li key={assumption.id}>
-              <AssumptionCard
-                assumption={assumption}
-                pendingId={pendingId}
-                announcement={
-                  announcement?.id === assumption.id ? announcement.message : null
-                }
-                onStatusChange={handleStatusChange}
-                showStatusBadge
-              />
-            </li>
-          ))}
-        </ul>
-        {assumptions.length === 0 ? (
-          <EmptyState
-            className="mt-4"
-            title="No assumptions yet"
-            description="Add the riskiest bets this idea depends on — then gather evidence against them."
-            action={
-              onAddPrompt ? (
-                <Button type="button" variant="outline" onClick={onAddPrompt}>
-                  Add assumption
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : null}
-      </section>
-    );
-  }
-
   return (
     <section
       aria-labelledby={showHeading ? "assumption-board-heading" : undefined}
@@ -327,6 +515,20 @@ export function AssumptionBoard({
           Assumption board
         </h2>
       ) : null}
+      {assumptions.length === 0 ? (
+        <EmptyState
+          className="mt-4"
+          title="No assumptions yet"
+          description="Add the riskiest bets this idea depends on — then gather evidence against them."
+          action={
+            onAddPrompt ? (
+              <Button type="button" variant="outline" onClick={onAddPrompt}>
+                Add assumption
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
       <div
         className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
         role="list"
@@ -337,12 +539,29 @@ export function AssumptionBoard({
             key={col}
             status={col}
             assumptions={byColumn[col]}
-            pendingId={pendingId}
-            announcement={announcement}
-            onStatusChange={handleStatusChange}
+            evidenceByAssumption={evidenceByAssumption}
+            experimentsByAssumption={experimentsByAssumption}
+            focusAssumptionId={focusAssumptionId}
+            onOpen={(a) => setDetailId(a.id)}
           />
         ))}
       </div>
+
+      <AssumptionDetailDialog
+        assumption={detailAssumption}
+        open={detailAssumption !== null}
+        onOpenChange={(next) => {
+          if (!next) setDetailId(null);
+        }}
+        workspaceId={workspaceId}
+        linkedEvidence={linkedEvidence}
+        linkedExperiments={linkedExperiments}
+        pendingId={pendingId}
+        announcement={
+          announcement?.id === detailId ? announcement.message : null
+        }
+        onStatusChange={handleStatusChange}
+      />
     </section>
   );
 }

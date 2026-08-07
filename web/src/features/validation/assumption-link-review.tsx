@@ -11,18 +11,18 @@ export function AssumptionLinkReview({
   assumptions,
   links,
   onChange,
+  heading = "Review assumption links",
 }: {
   assumptions: Assumption[];
   links: ReviewableAssumptionLink[];
   onChange: (links: ReviewableAssumptionLink[]) => void;
+  heading?: string;
 }) {
   if (links.length === 0) return null;
 
   return (
     <div className="space-y-2 rounded-ui border border-rule-soft bg-paper-2 p-4">
-      <p className="font-sans text-sm font-semibold text-ink">
-        Review assumption links
-      </p>
+      <p className="font-sans text-sm font-semibold text-ink">{heading}</p>
       {links.map((link, index) => {
         const assumption = assumptions.find((item) => item.id === link.assumption_id);
         return (

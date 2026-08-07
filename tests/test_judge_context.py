@@ -60,6 +60,9 @@ class BuildJudgeContextTest(unittest.TestCase):
         self.assertIn("<working_name>Validation OS</working_name>", xml)
         self.assertIn('<assumption status="testing" type="demand" id="a1">', xml)
         self.assertIn('<evidence strength="moderate" type="interview_quote">', xml)
+        self.assertIn("<top_risky_assumption>", xml)
+        self.assertIn("<disconfirming_evidence>", xml)
+        self.assertIn("Five founders say ChatGPT plus Notion is enough.", xml)
         self.assertIn("<changes_since_last_run>", xml)
         self.assertIn("Updated audience", xml)
 
