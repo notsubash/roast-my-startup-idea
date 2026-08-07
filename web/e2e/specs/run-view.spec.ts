@@ -199,16 +199,17 @@ test.describe.serial(
       await expect(page.getByText(/Run five buyer interviews/i).first()).toBeVisible({
         timeout: 15_000,
       });
-      // Threshold lives under Details disclosure after redesign.
+      // Threshold is inline on the focused experiment row (no Details disclosure).
+      const experimentId = new URL(page.url()).searchParams.get("experiment");
+      expect(experimentId).toBeTruthy();
       const experiments = await listExperiments(request, workspaceId);
-      const seeded = experiments.find((e) => /buyer interviews/i.test(e.title));
+      const seeded = experiments.find((e) => e.id === experimentId);
       expect(seeded).toBeTruthy();
       expect(seeded?.pass_fail_threshold).toBeTruthy();
 
-      const focused = page.locator(`#experiment-${seeded!.id}`);
+      const focused = page.locator(`#experiment-${experimentId}`);
       await expect(focused).toBeVisible();
-      await focused.getByRole("button", { name: "Details" }).click();
-      await expect(focused.getByText(/Threshold:/i)).toBeVisible();
+      await expect(focused.getByText(seeded!.pass_fail_threshold!)).toBeVisible();
       await expect(focused).toHaveAttribute("aria-current", "true");
     });
 

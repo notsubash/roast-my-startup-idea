@@ -27,7 +27,6 @@ export function useRunStream(
 ): RunStreamState {
   const enabled = options?.enabled ?? true;
   const initialStatus = options?.initialStatus ?? "connecting";
-  const alreadyTerminal = TERMINAL.includes(initialStatus);
   const [state, dispatch] = useReducer(
     runReducer,
     initialRunState(initialStatus),
@@ -52,7 +51,7 @@ export function useRunStream(
   }, [state.status]);
 
   useEffect(() => {
-    if (!enabled || !runId || alreadyTerminal) return;
+    if (!enabled || !runId) return;
 
     let closed = false;
     const source = new EventSource(`${getApiBaseUrl()}/api/runs/${runId}/events`);
@@ -92,7 +91,7 @@ export function useRunStream(
         sourceRef.current = null;
       }
     };
-  }, [runId, enabled, applyEnvelope, alreadyTerminal]);
+  }, [runId, enabled, applyEnvelope]);
 
   return { ...state, sseReconnecting };
 }

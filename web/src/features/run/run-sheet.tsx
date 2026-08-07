@@ -148,14 +148,8 @@ function RunSheetContent({
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const showQualityDebug = searchParams.get("debug") === "1";
-  const stream = useRunStream(runId, {
-    initialStatus:
-      restStatus === "completed" ||
-      restStatus === "failed" ||
-      restStatus === "cancelled"
-        ? restStatus
-        : "connecting",
-  });
+  // Always start connecting so SSE replays persisted events on completed-run hydration.
+  const stream = useRunStream(runId);
 
   const streamStatus = stream.status === "connecting" ? restStatus : stream.status;
   const status = effectiveStatus(streamStatus, restStatus);

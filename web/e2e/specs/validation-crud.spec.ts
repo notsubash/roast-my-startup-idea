@@ -71,6 +71,7 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
     const dialog = page.getByRole("dialog", { name: "Add evidence" });
     await expect(dialog).toBeVisible();
 
+    await dialog.getByLabel("Type").selectOption("Founder note");
     await dialog.getByLabel("Content").fill(evidenceText);
     await expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
     await dialog.getByRole("button", { name: "Save" }).click();
@@ -129,10 +130,10 @@ test.describe.serial("validation workbench CRUD", { tag: "@extended" }, () => {
 
     await page.goto(`/workspaces/${workspaceId}/validation/experiments`);
     await expect(page.getByText(title)).toBeVisible();
-    await expect(page.getByText("Planned")).toBeVisible();
+    await expect(page.getByText("Not started")).toBeVisible();
 
     await page.getByRole("button", { name: "Start", exact: true }).click();
-    await expect(page.getByText("Active")).toBeVisible();
+    await expect(page.getByText("Running")).toBeVisible();
   });
 
   test("checklist marks problem evidence after validation records", async ({
