@@ -52,7 +52,8 @@ Constraints for this design program (`docs/ui-ux-master-plan.md`):
 
 Open / transitional (do not invent around these in UI):
 
-- Loop continuity and trust gaps documented in `docs/product-value-loop-review.md` and `docs/loop-contract.md` (parent_run_id lineage, handoff honesty, prompt/schema roast-primary debt)
+- Post-v1 depth (score demotion, belief-update objects, assist writeback) — see `docs/product-value-loop-review.md` Verdict
+- Schema/SSE wire key may remain `roast`; founder-facing copy uses **review**
 
 ## Brand Commitments
 
