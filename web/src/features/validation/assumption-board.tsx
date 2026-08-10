@@ -394,7 +394,7 @@ function CollapsibleColumn({
 }
 
 /** @deprecated always true — kept for script callers */
-export function shouldUseAssumptionBoard(_assumptionCount: number): boolean {
+export function shouldUseAssumptionBoard(): boolean {
   return true;
 }
 

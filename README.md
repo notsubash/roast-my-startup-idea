@@ -408,6 +408,19 @@ Version lives in `pyproject.toml` (`[project].version`); runtime reads it via `s
 
 Honest boundaries, not bugs. Current design:
 
+### V1 ships
+
+- Case-first Next.js workbench + FastAPI deterministic review pipeline
+- Local Ollama and/or DeepSeek; optional Tavily research
+- Single-box SQLite persistence (workspaces, runs, ideas)
+
+### V1 does not ship
+
+- Accounts / multi-user auth (local identity only)
+- Multi-worker API coordination
+- Streamlit as product UI (reference/dev only)
+- Cloud multi-tenant hosting defaults (Compose binds 127.0.0.1)
+
 - **Case-first web app:** Next.js is the primary UI (Landing, Ideas, Case, Pitch, Reviews, Run, Settings). Streamlit remains a direct-submit reference UI without Case support.
 - `/history` redirects to `/workspaces` (Ideas list); there is no separate history surface.
 - Memory identity is local-only, not account-based. A stable id in `data/local_user_id` is shared by Streamlit and the API.

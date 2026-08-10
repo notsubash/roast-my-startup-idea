@@ -117,6 +117,7 @@ assert.ok(
 );
 assert.ok(contrast(ctaHex, paperHex) >= 4.5, `cta on paper must be AA (>=4.5), got ${contrast(ctaHex, paperHex).toFixed(2)}`);
 assert.ok(contrast(passHex, paperHex) >= 4.5, `pass on paper must be AA (>=4.5), got ${contrast(passHex, paperHex).toFixed(2)}`);
+assert.ok(contrast(failHex, paperHex) >= 4.5, `fail on paper must be AA (>=4.5), got ${contrast(failHex, paperHex).toFixed(2)}`);
 assert.ok(
   contrast(tokenHex("ink-subtle"), paperHex) >= 4.5,
   `ink-subtle on paper must be AA (>=4.5), got ${contrast(tokenHex("ink-subtle"), paperHex).toFixed(2)}`,

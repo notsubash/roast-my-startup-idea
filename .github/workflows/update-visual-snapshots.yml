@@ -15,10 +15,10 @@ jobs:
       CI: "true"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -28,7 +28,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
@@ -45,7 +45,7 @@ jobs:
           E2E_API_URL: http://127.0.0.1:8000
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -61,7 +61,7 @@ jobs:
         run: npx playwright test --grep @visual --update-snapshots
 
       - name: Upload Linux snapshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: visual-snapshots-linux
           path: web/e2e/specs/visual-dev.spec.ts-snapshots/

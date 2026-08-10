@@ -33,10 +33,8 @@ test.describe.serial("real LLM integration", { tag: "@real-llm" }, () => {
     await waitForRunTerminalState(page, "completed", 240_000);
 
     await expect(page.getByText(E2E_STUB_MARKER)).not.toBeVisible();
-    // Decision card is outside the collapsed judge <details>; assert it first.
-    await expect(page.getByRole("heading", { name: "Overall decision" })).toBeVisible({
-      timeout: 30_000,
-    });
+    // Decision card is a region (not the old "Overall decision" heading).
+    await expect(page.getByRole("region", { name: "Review decision" })).toBeVisible();
     await expandJudgeDetail(page);
     await expect(page.getByRole("article", { name: /The VC/i })).toBeVisible({
       timeout: 30_000,
