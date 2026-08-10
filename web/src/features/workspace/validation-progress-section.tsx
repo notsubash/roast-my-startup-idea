@@ -9,10 +9,7 @@ type ValidationProgressSectionProps = {
 };
 
 /** Progress only — not alternate CTAs (Phase 1). */
-export function ValidationProgressSection({
-  workspaceId: _workspaceId,
-  items,
-}: ValidationProgressSectionProps) {
+export function ValidationProgressSection({ items }: ValidationProgressSectionProps) {
   const done = items.filter((i) => i.completed).length;
   const total = items.length;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;

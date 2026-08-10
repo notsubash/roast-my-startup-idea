@@ -11,7 +11,6 @@ import {
 } from "@/lib/api/workspaces";
 import { EMPTY_COPY } from "@/features/run/run-page-copy";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
 import { Label } from "@/ui/label";
