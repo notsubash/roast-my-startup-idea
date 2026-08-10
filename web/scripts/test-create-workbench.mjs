@@ -75,7 +75,7 @@ function isWeakFieldValue(value) {
   return text.length < 80;
 }
 
-function shouldUseAssumptionBoard(_count) {
+function shouldUseAssumptionBoard() {
   return true;
 }
 
@@ -149,8 +149,6 @@ assert.equal(
 );
 assert.equal(isWeakFieldValue(""), false);
 
-assert.equal(shouldUseAssumptionBoard(0), true);
-assert.equal(shouldUseAssumptionBoard(3), true);
-assert.equal(shouldUseAssumptionBoard(6), true);
+assert.equal(shouldUseAssumptionBoard(), true);
 
 console.log("create-workbench: ok");

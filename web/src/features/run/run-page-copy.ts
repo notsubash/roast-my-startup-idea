@@ -38,7 +38,6 @@ export const DIALOG_COPY = {
 
 export const RUN_PAGE_COPY = {
   reviewEyebrow: "Review",
-  overallDecision: "Overall decision",
   coreReason: "Core reason",
   biggestBlocker: "Biggest blocker",
   whyItMatters: "Why it matters",

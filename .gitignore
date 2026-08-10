@@ -10,9 +10,8 @@ transcripts/
 src/roast_radar.png
 evals/results/local/
 evals/results/audits/
-docs/
-# Track UI/UX program authority (rest of docs/ stays local-only)
-!docs/
+# Local-only docs by default; keep design system + loop authority on GitHub
+docs/*
 !docs/design/
 !docs/design/**
 !docs/ui-ux-master-plan.md
@@ -22,6 +21,7 @@ docs/
 .vscode/
 .claude/
 .agents/
+.superpowers/
 skills-lock.json
 .codex/hooks.json
 .github/hooks/impeccable.json
@@ -54,20 +54,3 @@ agent/skills/wireframe/references/design-system.css
 agent/skills/wireframe/references/styleguide.html
 agent/skills/wireframe/references/viewer.css
 agent/skills/wireframe/references/viewer.js
-docs/specs/backend-spec.md
-docs/specs/frontend-spec.md
-docs/specs/frontend-uiux-audit.md
-docs/specs/idea-validation-workspace-spec.md
-docs/superpowers/plans/SPEC.md
-docs/architecture.md
-docs/e2e-test-suite-plan.md
-docs/feature-spec.md
-docs/Idea Validation Worksheet.pdf
-docs/idea-validation-workspace-research.md
-docs/loop-contract.md
-docs/product-realignment-followup-plan.md
-docs/product-realignment-plan.md
-docs/product-roadmap-spec.md
-docs/product-value-loop-review.md
-docs/ui-ux-master-plan.md
-docs/ux-simplification-plan.md
