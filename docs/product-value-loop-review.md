@@ -14,6 +14,8 @@ without re-checking the code paths named in `docs/loop-contract.md`.
 
 ## Intended loop vs actual loop
 
+> **Archaeology:** Body below the Verdict may snapshot the loop before Phases 0–4 shipped. Do not treat stale present-tense gaps here as open work — re-check `docs/loop-contract.md` and the Verdict first.
+
 ### Intended (product contract)
 
 ```text
@@ -33,12 +35,12 @@ Sources: `README.md`, `docs/idea-validation-workspace-research.md`, `docs/specs/
 Landing → /workspaces/new (core 5 fields)
   → /validation?log_interview=1  OR  /workspaces/[id] (Case overview)
   → Validation board (CRUD) + Overview next-action CTA
-  → /judges → readiness modal → POST /api/runs (no parent_run_id)
+  → /judges → readiness modal → POST /api/runs (parent_run_id when re-reviewing — Phase 2)
   → /run/[id]: VerdictCard + WorkflowBrief
        ITERATE → Continue on Case (/validation); appeal secondary (More)
        GO/NO-GO → /worksheet?revise=1
   → Optional: Judges PostRoastHandoff → Add to Case, then work there
-  → Manual re-launch from Reviews (new unlinked v1 run)
+  → Re-launch from Reviews chains parent_run_id; compact “Since last review” (Phase 2)
 ```
 
 Phase 0 closed the primary CTA target (Case). Phase 1 persists a workspace Experiment from synthesis on Continue on Case and focuses it on Validation. Phase 2 auto-chains `parent_run_id` and surfaces version progress.
@@ -48,10 +50,10 @@ Phase 0 closed the primary CTA target (Case). Phase 1 persists a workspace Exper
 | --- | --- | --- |
 | One home for “what next?” after roast | Run CTA, Judges handoff, Case overview, Ideas row KPIs | Dual / multi homes |
 | Complete the recommended experiment → evidence in ledger | Primary CTA persists + focuses a Case Experiment; appeal optional | Closed (Phase 1) |
-| Re-run shows progress vs prior review | `JudgesView` never passes `parent_run_id`; `VersionComparison` needs it | Missing loop |
-| Handoff becomes testable work | Bulk-create; evidence targets → `founder_note`; checklist can advance on weak signals | Theater / false progress |
-| Case is source of truth for proof | Appeal text never writes Case evidence; `experiment_context` echoed, not judged | Split brain |
-| Panel advises the next falsifiable proof | Prompts maximize roast prose; UI already hides it; proof/fix/experiment under-weighted | AI hired for wrong job |
+| Re-run shows progress vs prior review | `JudgesView` passes `parent_run_id`; Run shows compact “Since last review” (Phase 2) | Closed (Phase 2) |
+| Handoff becomes testable work | Was: `founder_note` targets advanced checklist on weak signals; now planned experiments (Phase 3) | Closed (Phase 3) |
+| Case is source of truth for proof | Was: appeal-only pseudo-experiment; now `ensureCaseExperiment` seeds Case (Phase 1); appeal stays optional re-score | Closed (Phase 1) |
+| Panel advises the next falsifiable proof | Was: roast-primary prompts; now concern → fix → proof reweight (Phase 4) | Closed (Phase 4) |
 
 ### Journey stage scores (prose)
 
@@ -59,10 +61,10 @@ Scored on **job clarity**, **decision quality**, **continuity**, and **trust**.
 
 - **Intake / worksheet** — Job clarity strong (core five fields). Decision quality medium (enough to start; deferred placeholders dilute later). Continuity weak after save (toast, no push). Trust medium (structure can look complete while `"Not captured yet."` stubs remain).
 - **Case / Validation** — Job clarity medium when Overview vs Validation compete. Decision quality strong *when used* (real evidence/experiment CRUD). Continuity weak as a post-review destination. Trust weak when founder notes and unchecked experiments advance checklist/confidence.
-- **Review launch** — Job clarity strong (“Start review”). Decision quality medium (readiness briefing teaches; speculative override allows thin cases). Continuity broken (no `parent_run_id`). Trust medium.
-- **Judge panel + synthesis** — Job clarity mixed: UI says “Review / Proof needed”; models still write “roast.” Decision quality medium-strong when structured fields fire (GO/ITERATE/NO-GO, experiment object, lens-isolated proof asks) and drops when fixes/asks collide or meta-summarize. Continuity weak into Case. Trust medium — sharp prose feels authoritative even when the ask is generic.
-- **Post-review CTA** — Continuity improved (ITERATE → Case); decision quality still weak until a persisted experiment lands (Phase 1).
-- **Re-review / iteration** — Continuity and decision quality fail without lineage and visible deltas; trust suffers when v2 feels like another one-shot roast.
+- **Review launch** — Job clarity strong (“Start review”). Decision quality medium (readiness briefing teaches; speculative override allows thin cases). Continuity improved — re-reviews pass `parent_run_id` (Phase 2). Trust medium.
+- **Judge panel + synthesis** — Job clarity improved: compact columns lead concern + proof; critique collapsed (Phase 4). Decision quality medium-strong when structured fields fire. Continuity into Case improved via persisted experiment (Phase 1). Trust medium — sharp prose can still feel authoritative when asks are generic.
+- **Post-review CTA** — Continuity strong (ITERATE → Case with persisted experiment — Phase 1).
+- **Re-review / iteration** — Continuity improved — lineage + compact deltas on parent-linked runs (Phase 2); depth work remains on fuller comparison and belief-update objects.
 
 **Strong but underused:** structured worksheet, deterministic validation ledger, lens-isolated proof asks, synthesis `recommended_experiment` / `highest_priority`, re-vote deltas, compact judge hierarchy (concern + proof over prose).
 
@@ -366,9 +368,9 @@ Behavioral, founder-facing (local dogfood / moderated sessions; no accounts requ
 ## Answers to the review questions
 
 1. **Highest-value job this week:** Choose and execute one falsifiable proof step on the Case ledger, then see whether a re-review got stronger — with the AI layer advising that step, not performing a roast show.
-2. **Where the flow breaks that job:** Run’s appeal-backed pseudo-experiment; missing `parent_run_id`; multi-home next actions (Run / Judges handoff / Case); prompts still optimizing for roast while UI already wants proof.
-3. **What we still don’t deliver (content):** A continuous evidence→revise→re-run narrative with trusted progress, plus advisor-grade proof asks/experiments — not more chrome.
-4. **Iterative enough?** Storage and schemas mostly yes; the default website path is still mostly one-shot review + optional Case homework.
-5. **Underused vs overbuilt:** Underused — Case experiments/evidence, handoff→Case, worksheet versions, judge proof asks, structured synthesis experiment, compact panel hierarchy. Overbuilt relative to loop — appeal-as-experiment, parallel next-action surfaces, debate transcript volume, roast-primary prompt/schema.
-6. **Cut / merge / reorder before new builds:** Demote appeal behind Case experiment completion; merge next-action into Case; auto-chain runs; fix handoff evidence typing; reweight prompts (proof/fix before critique); reorder so validation work happens before re-review by default after ITERATE.
-7. **Only 3 changes (if forced):** (1) ITERATE primary → persisted Case experiment + navigate there; (2) auto `parent_run_id` + show deltas; (3) honest handoff/checklist so notes ≠ proof. **Immediate fourth when AI value is in scope:** rehire prompts/schema so concern→fix→proof (and synthesis experiment) outrank roast.
+2. **Where the flow broke that job (closed Phases 0–4):** Was — appeal-backed pseudo-experiment, missing `parent_run_id`, multi-home next actions, roast-primary prompts. Spine shipped per `docs/loop-contract.md`; residual breaks are depth/honesty, not loop rebuild.
+3. **What we still don’t deliver (content):** Fuller belief-update objects, deeper score demotion, assist writeback — not rebuilding Case continuity.
+4. **Iterative enough?** Default path now chains Case experiment → revise → parent-linked re-review with compact deltas; depth work remains on comparison richness.
+5. **Underused vs overbuilt:** Underused — worksheet versions, debate/re-vote surfacing, assumption board. Overbuilt relative to loop — debate transcript volume, parallel next-action chrome (behavior largely closed in Phases 0–3).
+6. **Cut / merge / reorder (shipped in Phases 0–4):** Appeal demoted; Case owns next action; runs auto-chain; handoff → planned experiments; prompts reweighted concern → fix → proof.
+7. **Forced three (+ fourth) — shipped:** (1) persisted Case experiment on ITERATE (Phase 1); (2) `parent_run_id` + deltas (Phase 2); (3) honest handoff/checklist (Phase 3); (4) advisor prompts (Phase 4).
