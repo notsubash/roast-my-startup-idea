@@ -239,3 +239,12 @@ def run_e2e_stub_appeal(
             )
         ),
     )
+
+
+def run_e2e_stub_resynthesize() -> dict[str, Any]:
+    """Deterministic moderator rebuild — no model calls."""
+    structured = _stub_structured_synthesis()
+    return {
+        "final_synthesis": synthesis_to_prose(Synthesis.model_validate(structured)),
+        "structured_synthesis": structured,
+    }

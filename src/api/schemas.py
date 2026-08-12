@@ -154,6 +154,11 @@ class AppealResponse(BaseModel):
     evidence_outcomes: list[AppealJudgeOutcomeResponse] = Field(default_factory=list)
 
 
+class ResynthesizeResponse(BaseModel):
+    final_synthesis: str
+    structured_synthesis: dict[str, Any]
+
+
 class VerdictSummary(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

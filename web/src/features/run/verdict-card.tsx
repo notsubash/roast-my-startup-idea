@@ -130,11 +130,17 @@ export function VerdictCard({
   structuredSynthesis,
   verdicts,
   className,
+  onResynthesize,
+  resynthesizing = false,
+  resynthesizeError = null,
 }: {
   synthesisProse: string | null;
   structuredSynthesis: unknown;
   verdicts: Verdict[];
   className?: string;
+  onResynthesize?: () => void;
+  resynthesizing?: boolean;
+  resynthesizeError?: string | null;
 }) {
   const structuredFromPayload = parseStructuredSynthesis(structuredSynthesis);
   const numberedProse =
@@ -149,6 +155,8 @@ export function VerdictCard({
     structured,
     Boolean(synthesisProse) && !structuredFromPayload && !numberedProse,
   );
+  const canResynthesize =
+    Boolean(onResynthesize) && Boolean(synthesisProse) && !structuredFromPayload;
 
   if (!structured) {
     if (!synthesisProse) {
@@ -160,9 +168,21 @@ export function VerdictCard({
     }
     return (
       <section className={cn("space-y-4", className)} aria-label="Review decision">
-        {quality.lowConfidence && (
-          <LowConfidenceBanner reasons={quality.reasons} proseFallback />
-        )}
+        {quality.lowConfidence ? (
+          <LowConfidenceBanner
+            reasons={quality.reasons}
+            proseFallback
+            onResynthesize={canResynthesize ? onResynthesize : undefined}
+            resynthesizing={resynthesizing}
+            resynthesizeError={resynthesizeError}
+          />
+        ) : canResynthesize ? (
+          <ResynthesizeStrip
+            onResynthesize={onResynthesize!}
+            resynthesizing={resynthesizing}
+            resynthesizeError={resynthesizeError}
+          />
+        ) : null}
         <SynthesisBlock content={synthesisProse} variant="debate" />
       </section>
     );
@@ -178,7 +198,21 @@ export function VerdictCard({
       className={cn("surface-flat overflow-hidden", className)}
       aria-label="Review decision"
     >
-      {quality.lowConfidence && <LowConfidenceBanner reasons={quality.reasons} />}
+      {quality.lowConfidence ? (
+        <LowConfidenceBanner
+          reasons={quality.reasons}
+          proseFallback={canResynthesize}
+          onResynthesize={canResynthesize ? onResynthesize : undefined}
+          resynthesizing={resynthesizing}
+          resynthesizeError={resynthesizeError}
+        />
+      ) : canResynthesize ? (
+        <ResynthesizeStrip
+          onResynthesize={onResynthesize!}
+          resynthesizing={resynthesizing}
+          resynthesizeError={resynthesizeError}
+        />
+      ) : null}
 
       <header
         className={cn(
@@ -320,17 +354,55 @@ function shortWhy(structured: StructuredSynthesis): string | null {
   return disagreement || null;
 }
 
+function ResynthesizeStrip({
+  onResynthesize,
+  resynthesizing,
+  resynthesizeError,
+}: {
+  onResynthesize: () => void;
+  resynthesizing: boolean;
+  resynthesizeError: string | null;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-rule-soft bg-paper-2 px-6 py-3">
+      <p className="font-sans text-sm text-ink-muted">
+        This review used free-text synthesis. Rebuild to restore structured cards.
+      </p>
+      <button
+        type="button"
+        onClick={onResynthesize}
+        disabled={resynthesizing}
+        className="inline-flex items-center gap-2 rounded-md border border-rule bg-paper px-3 py-1.5 font-sans text-sm font-medium text-ink hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Sparkles className="size-4" aria-hidden />
+        {resynthesizing ? "Rebuilding…" : "Rebuild structured verdict"}
+      </button>
+      {resynthesizeError ? (
+        <p className="font-sans text-sm text-fail" role="alert">
+          {resynthesizeError}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function LowConfidenceBanner({
   reasons,
   proseFallback = false,
+  onResynthesize,
+  resynthesizing = false,
+  resynthesizeError = null,
 }: {
   reasons: string[];
   proseFallback?: boolean;
+  onResynthesize?: () => void;
+  resynthesizing?: boolean;
+  resynthesizeError?: string | null;
 }) {
   return (
     <div className="flex items-start gap-3 border-b-2 border-conditional bg-paper-2 px-6 py-4">
       <AlertTriangle className="mt-0.5 size-5 shrink-0 text-conditional" aria-hidden />
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="font-sans text-sm font-semibold text-ink">
           Low panel-agreement decision
         </p>
@@ -340,6 +412,24 @@ function LowConfidenceBanner({
             : "Treat next actions as directional, not precise. "}
           {reasons.join(" ")}
         </p>
+        {onResynthesize ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onResynthesize}
+              disabled={resynthesizing}
+              className="inline-flex items-center gap-2 rounded-md border border-rule bg-paper px-3 py-1.5 font-sans text-sm font-medium text-ink hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Sparkles className="size-4" aria-hidden />
+              {resynthesizing ? "Rebuilding…" : "Rebuild structured verdict"}
+            </button>
+            {resynthesizeError ? (
+              <p className="font-sans text-sm text-fail" role="alert">
+                {resynthesizeError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 """Structured moderator synthesis — parse, format, and compact summaries."""
 
 from enum import StrEnum
+import json
 import re
 from typing import Any
 
@@ -10,11 +11,8 @@ from judges.confidence import ConfidenceDimensionScore
 from judges.schemas import RoastPanel, Verdict
 from verification import assess_lens_uniqueness, is_degenerate_fixes, is_degenerate_panel
 
-SYNTHESIS_ITEM_MAX_LENGTH = 300
-BIGGEST_DISAGREEMENT_MAX_LENGTH = 400
-EXPERIMENT_TITLE_MAX_LENGTH = 120
-EXPERIMENT_AUDIENCE_MAX_LENGTH = 120
-EXPERIMENT_HYPOTHESIS_MAX_LENGTH = 300
+# List cardinality caps only — no per-field character clipping on founder-facing text.
+EXPERIMENT_QUESTIONS_MAX = 5
 _NUMBERED_PROSE_SYNTHESIS = re.compile(
     r"\*\*1\.\s*Overall (?:recommendation|verdict):\*\*",
     re.I,
@@ -78,57 +76,42 @@ class RecommendedExperiment(BaseModel):
 
     title: str = Field(
         min_length=3,
-        max_length=EXPERIMENT_TITLE_MAX_LENGTH,
         description=(
             "Short experiment label (about 3–8 words), e.g. '5 buyer LOI calls'. "
             "Not the full hypothesis."
         ),
     )
-    audience: str = Field(min_length=5, max_length=EXPERIMENT_AUDIENCE_MAX_LENGTH)
+    audience: str = Field(min_length=5)
     hypothesis: str = Field(
         min_length=10,
-        max_length=EXPERIMENT_HYPOTHESIS_MAX_LENGTH,
         description=(
             "Detailed assumption under test, including pass/fail threshold language "
             "(counts, %, signed artifacts, measurable bars). Must not restate title."
         ),
     )
-    questions: list[str] = Field(min_length=3, max_length=5)
+    questions: list[str] = Field(min_length=3, max_length=EXPERIMENT_QUESTIONS_MAX)
     effort_minutes: int = Field(ge=15, le=2880)
 
     @field_validator("title", "audience", "hypothesis", mode="before")
     @classmethod
-    def coerce_experiment_text(cls, value, info):
+    def normalize_experiment_text(cls, value, info):
         if not isinstance(value, str):
             return value
-        text = " ".join(value.split())
-        limits = {
-            "title": EXPERIMENT_TITLE_MAX_LENGTH,
-            "audience": EXPERIMENT_AUDIENCE_MAX_LENGTH,
-            "hypothesis": EXPERIMENT_HYPOTHESIS_MAX_LENGTH,
-        }
-        limit = limits.get(info.field_name, EXPERIMENT_HYPOTHESIS_MAX_LENGTH)
-        if len(text) > limit:
-            text = text[: limit - 3].rstrip() + "..."
-        return text
+        return " ".join(value.split())
 
     @field_validator("questions", mode="before")
     @classmethod
     def trim_questions(cls, value):
         if not isinstance(value, list):
             return value
-        return [item for item in value if isinstance(item, str) and item.strip()][:5]
+        return [item for item in value if isinstance(item, str) and item.strip()][
+            :EXPERIMENT_QUESTIONS_MAX
+        ]
 
     @field_validator("questions")
     @classmethod
     def validate_questions(cls, items: list[str]) -> list[str]:
-        cleaned: list[str] = []
-        for item in items:
-            text = " ".join(item.split())
-            if len(text) > SYNTHESIS_ITEM_MAX_LENGTH:
-                text = text[: SYNTHESIS_ITEM_MAX_LENGTH - 3].rstrip() + "..."
-            cleaned.append(text)
-        return cleaned
+        return [" ".join(item.split()) for item in items if item.strip()]
 
     @field_validator("effort_minutes", mode="before")
     @classmethod
@@ -221,6 +204,60 @@ _STOPWORDS = frozenset(
 )
 
 
+def _normalize_text(value: Any) -> Any:
+    if isinstance(value, str):
+        return " ".join(value.split())
+    return value
+
+
+def _coerce_str_list(value: Any) -> Any:
+    """DeepSeek often returns a single prose string instead of a JSON array."""
+    if isinstance(value, list):
+        return value
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+    lines = [
+        re.sub(r"^[-•*\d.)\s]+", "", line).strip()
+        for line in text.splitlines()
+        if line.strip()
+    ]
+    lines = [line for line in lines if line]
+    if len(lines) > 1:
+        return lines[:3]
+    return [text]
+
+
+def _parse_jsonish(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    if not text:
+        return value
+    fenced = re.match(r"^```(?:json)?\s*([\s\S]*?)\s*```$", text, re.I)
+    if fenced:
+        text = fenced.group(1).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        match = re.search(r"[\{\[][\s\S]*[\}\]]", text)
+        if not match:
+            return value
+        try:
+            return json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return value
+
+
 class Synthesis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -235,12 +272,10 @@ class Synthesis(BaseModel):
     )
     highest_priority: str | None = Field(
         default=None,
-        max_length=BIGGEST_DISAGREEMENT_MAX_LENGTH,
         description="The single most urgent uncertainty or blocker the founder must resolve first.",
     )
     biggest_disagreement: str = Field(
         min_length=5,
-        max_length=BIGGEST_DISAGREEMENT_MAX_LENGTH,
         description="The single biggest point of disagreement among judges.",
     )
     recommended_experiment: RecommendedExperiment | None = None
@@ -253,6 +288,7 @@ class Synthesis(BaseModel):
     @field_validator("top_strengths", "top_risks", "top_problems", mode="before")
     @classmethod
     def trim_bounded_list(cls, value):
+        value = _coerce_str_list(value)
         if not isinstance(value, list):
             return value
         trimmed = [item for item in value if isinstance(item, str) and item.strip()][:3]
@@ -261,18 +297,38 @@ class Synthesis(BaseModel):
     @field_validator("top_strengths", "top_risks", "top_problems")
     @classmethod
     def validate_list_items(cls, items: list[str]) -> list[str]:
-        cleaned: list[str] = []
-        for item in items:
-            text = " ".join(item.split())
-            if len(text) > SYNTHESIS_ITEM_MAX_LENGTH:
-                text = text[: SYNTHESIS_ITEM_MAX_LENGTH - 3].rstrip() + "..."
-            cleaned.append(text)
-        return cleaned
+        return [" ".join(item.split()) for item in items if item.strip()]
 
     @field_validator("top_problems")
     @classmethod
     def reject_meta_problems(cls, items: list[str]) -> list[str]:
         return [item for item in items if not is_meta_summary_text(item)]
+
+    @field_validator("biggest_disagreement", "highest_priority", mode="before")
+    @classmethod
+    def normalize_long_text(cls, value):
+        text = _normalize_text(value)
+        if text == "":
+            return None
+        return text
+
+    @field_validator("recommended_experiment", mode="before")
+    @classmethod
+    def coerce_experiment(cls, value):
+        parsed = _parse_jsonish(value)
+        if parsed is value:
+            return value
+        return parsed if isinstance(parsed, dict) else value
+
+    @field_validator("confidence_dimensions", mode="before")
+    @classmethod
+    def coerce_dimensions(cls, value):
+        parsed = _parse_jsonish(value)
+        if isinstance(parsed, list):
+            return parsed[:4]
+        if isinstance(parsed, dict):
+            return [parsed]
+        return value
 
 
 def parse_structured_synthesis(debate_result: dict[str, Any] | None) -> Synthesis | None:

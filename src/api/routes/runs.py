@@ -19,6 +19,7 @@ from api.schemas import (
     AppealResponse,
     CreateRunRequest,
     ExperimentContextResponse,
+    ResynthesizeResponse,
     RunCreatedResponse,
     RunHandoffResponse,
     RunListItem,
@@ -310,6 +311,24 @@ async def appeal_run(
             )
             for item in outcomes
         ],
+    )
+
+
+@router.post("/runs/{run_id}/resynthesize", response_model=ResynthesizeResponse)
+async def resynthesize_run(
+    run_id: str,
+    manager: Annotated[RunManager, Depends(get_run_manager)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ResynthesizeResponse:
+    try:
+        final_synthesis, structured = await manager.resynthesize(run_id, settings)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Run not found") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ResynthesizeResponse(
+        final_synthesis=final_synthesis,
+        structured_synthesis=structured,
     )
 
 

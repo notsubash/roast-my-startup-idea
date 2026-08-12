@@ -14,6 +14,7 @@ import logging
 from pathlib import Path
 import threading
 import time
+from typing import Any
 from uuid import uuid4
 
 from api import workspace_store
@@ -36,6 +37,10 @@ from api.run_store import RunStore
 from api.schemas import ApiEventEnvelope, CreateRunRequest, SimilarRunItem, VerdictSummary
 from appeal.service import AppealResult, run_appeal
 from config import Settings, get_settings
+from debate.resynthesize import (
+    build_moderator_state_for_resynthesis,
+    resynthesize_moderator,
+)
 from debate.revote import appeal_baseline_panel
 from events import RunMetrics
 from judges.confidence import (
@@ -574,6 +579,107 @@ class RunManager:
         )
         self._ingest_run_handoff(run_id)
         return roast_panel, result
+
+    async def resynthesize(
+        self, run_id: str, settings: Settings
+    ) -> tuple[str, dict[str, Any]]:
+        """Re-run moderator structured synthesis when the original run fell back to prose."""
+        record = self.get(run_id)
+        if record is None:
+            raise KeyError(run_id)
+        if record.status != "completed":
+            raise ValueError("Run must be completed before resynthesizing")
+        if self._store.get_latest_event(run_id, "appeal_completed") is not None:
+            raise ValueError("Cannot resynthesize after an appeal; appeal owns the final verdict")
+        if self.get_structured_synthesis(run_id) is not None:
+            raise ValueError("Structured synthesis already present")
+
+        completed = self._store.get_latest_event(run_id, "run_completed")
+        if completed is None:
+            raise ValueError("Run has no completed results to resynthesize")
+        debate_result = completed.payload.get("debate_result")
+        if not isinstance(debate_result, dict):
+            raise ValueError("Run has no debate result to resynthesize")
+        roast_raw = completed.payload.get("roast_panel")
+        if not isinstance(roast_raw, dict):
+            raise ValueError("Run has no roast panel to resynthesize")
+
+        startup_idea = build_startup_idea_context(run_id, record.request)
+        state = build_moderator_state_for_resynthesis(
+            startup_idea=startup_idea,
+            roast_panel=roast_raw,
+            debate_result=debate_result,
+        )
+
+        if settings.e2e_test_mode:
+            from api.e2e_test_support import run_e2e_stub_resynthesize
+
+            out = await asyncio.to_thread(run_e2e_stub_resynthesize)
+        else:
+            model = build_model_for_run(record.request, settings)
+            out = await asyncio.to_thread(resynthesize_moderator, model, state)
+
+        structured = out.get("structured_synthesis")
+        final_synthesis = out.get("final_synthesis")
+        if not isinstance(structured, dict):
+            raise ValueError(
+                "Structured synthesis still unavailable after rebuild. Try again shortly."
+            )
+        if not isinstance(final_synthesis, str) or not final_synthesis.strip():
+            raise ValueError("Resynthesis returned empty prose")
+
+        updated_debate = {
+            **debate_result,
+            "final_synthesis": final_synthesis.strip(),
+            "structured_synthesis": structured,
+        }
+        updated_completed = {
+            **completed.payload,
+            "debate_result": updated_debate,
+        }
+        if self._store.update_latest_event_payload(run_id, "run_completed", updated_completed) is None:
+            raise ValueError("Could not persist resynthesis onto run_completed")
+
+        # Keep debate_completed payload in sync for SSE replay consumers.
+        debate_completed = self._store.get_latest_event(run_id, "debate_completed")
+        if debate_completed is not None:
+            self._store.update_latest_event_payload(
+                run_id,
+                "debate_completed",
+                {
+                    **debate_completed.payload,
+                    "final_synthesis": final_synthesis.strip(),
+                    "structured_synthesis": structured,
+                },
+            )
+
+        state = self._ensure_state(run_id)
+        state.append(
+            ApiEventEnvelope(
+                type="synthesis_refreshed",
+                run_id=run_id,
+                sequence=0,
+                payload={
+                    "final_synthesis": final_synthesis.strip(),
+                    "structured_synthesis": structured,
+                },
+                created_at=datetime.now(UTC),
+            )
+        )
+
+        idea_store = get_idea_store()
+        existing = idea_store.get(run_id)
+        if existing is not None:
+            idea_store.save(
+                existing.model_copy(
+                    update={
+                        "debate_result": updated_debate,
+                    }
+                )
+            )
+
+        self._ingest_run_handoff(run_id)
+        return final_synthesis.strip(), structured
 
     def _ensure_state(self, run_id: str) -> _RunState:
         state = self._runs.get(run_id)

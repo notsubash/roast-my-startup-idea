@@ -84,6 +84,8 @@ def _rate_limit_kind(path: str, method: str) -> str | None:
         return "run"
     if path.startswith("/api/runs/") and path.endswith("/appeal"):
         return "appeal"
+    if path.startswith("/api/runs/") and path.endswith("/resynthesize"):
+        return "appeal"
     if path.startswith("/api/workspaces") and (
         path.endswith("/draft-from-notes") or path.endswith("/clarify-field") or "/assist/" in path
     ):

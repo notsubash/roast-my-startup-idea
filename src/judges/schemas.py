@@ -3,29 +3,9 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-# ponytail: critique stays short; wire key remains "roast" for API/SSE compat.
-# 600 leaves room for one dense technical sentence without mid-word "...".
-ROAST_MAX_LENGTH = 600
-KEY_CONCERN_MAX_LENGTH = 600
-RECOMMENDED_FIX_MAX_LENGTH = 600
-EVIDENCE_MAX_LENGTH = 600
+# ponytail: critique stays short in prompts; wire key remains "roast" for API/SSE compat.
+# No silent character clipping — founders see full model text.
 ACTIONABLE_SENTENCE_MIN_LENGTH = 10
-
-
-def clip_field_text(value: str, max_length: int) -> str:
-    """Trim over-long LLM text at a sentence or word boundary when possible."""
-    if len(value) <= max_length:
-        return value
-    budget = max_length - 3
-    cut = value[:budget].rstrip()
-    for sep in (". ", "! ", "? ", "; "):
-        idx = cut.rfind(sep)
-        if idx >= budget // 2:
-            return cut[: idx + 1].rstrip()
-    idx = cut.rfind(" ")
-    if idx >= budget // 2:
-        return cut[:idx].rstrip() + "..."
-    return cut + "..."
 
 
 class VerdictLabel(StrEnum):
@@ -47,9 +27,9 @@ class ClaimCitation(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    claim: str = Field(min_length=5, max_length=400)
-    url: str | None = Field(default=None, max_length=2000)
-    title: str | None = Field(default=None, max_length=300)
+    claim: str = Field(min_length=5)
+    url: str | None = Field(default=None)
+    title: str | None = Field(default=None)
     support: Literal["supported", "unsupported", "stale", "unknown"] = Field(
         default="unknown",
         description=(
@@ -78,19 +58,16 @@ class Verdict(BaseModel):
     )
     key_concern: str = Field(
         min_length=5,
-        max_length=KEY_CONCERN_MAX_LENGTH,
         description="The single biggest issue with this idea from your lens, as one clear sentence.",
     )
     recommended_fix: str | None = Field(
         default=None,
         min_length=ACTIONABLE_SENTENCE_MIN_LENGTH,
-        max_length=RECOMMENDED_FIX_MAX_LENGTH,
         description="One concrete action the founder should take next, as a single plain sentence.",
     )
     evidence_to_change_verdict: str | None = Field(
         default=None,
         min_length=ACTIONABLE_SENTENCE_MIN_LENGTH,
-        max_length=EVIDENCE_MAX_LENGTH,
         description=(
             "One specific, verifiable proof artifact that would change this judge's score. "
             "Must be falsifiable and lens-specific — not generic research."
@@ -102,7 +79,6 @@ class Verdict(BaseModel):
     )
     roast: str = Field(
         min_length=20,
-        max_length=ROAST_MAX_LENGTH,
         validation_alias=AliasChoices("roast", "critique", "rationale"),
         serialization_alias="roast",
         description=(
@@ -119,32 +95,17 @@ class Verdict(BaseModel):
         ),
     )
 
-    @field_validator("roast", mode="before")
+    @field_validator(
+        "roast",
+        "key_concern",
+        "recommended_fix",
+        "evidence_to_change_verdict",
+        mode="before",
+    )
     @classmethod
-    def coerce_roast_length(cls, value):
-        if isinstance(value, str) and len(value) > ROAST_MAX_LENGTH:
-            return clip_field_text(value, ROAST_MAX_LENGTH)
-        return value
-
-    @field_validator("key_concern", mode="before")
-    @classmethod
-    def coerce_key_concern_length(cls, value):
-        if isinstance(value, str) and len(value) > KEY_CONCERN_MAX_LENGTH:
-            return clip_field_text(value, KEY_CONCERN_MAX_LENGTH)
-        return value
-
-    @field_validator("recommended_fix", mode="before")
-    @classmethod
-    def coerce_recommended_fix_length(cls, value):
-        if isinstance(value, str) and len(value) > RECOMMENDED_FIX_MAX_LENGTH:
-            return clip_field_text(value, RECOMMENDED_FIX_MAX_LENGTH)
-        return value
-
-    @field_validator("evidence_to_change_verdict", mode="before")
-    @classmethod
-    def coerce_evidence_length(cls, value):
-        if isinstance(value, str) and len(value) > EVIDENCE_MAX_LENGTH:
-            return clip_field_text(value, EVIDENCE_MAX_LENGTH)
+    def normalize_verdict_text(cls, value):
+        if isinstance(value, str):
+            return " ".join(value.split())
         return value
 
 
@@ -177,7 +138,6 @@ class RoastDebateResult(BaseModel):
     verdicts: list[Verdict]
     final_synthesis: str = Field(
         min_length=20,
-        max_length=5000,
         description="The final moderator synthesis after the judge debate.",
     )
 

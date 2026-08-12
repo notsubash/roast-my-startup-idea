@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import sys
 import tempfile
 import unittest
@@ -422,6 +423,53 @@ class VerdictOutputQualityTest(unittest.TestCase):
         quality = assess_verdict_output_quality(panel, _structured_debate_result())
         self.assertTrue(quality["low_confidence"])
         self.assertTrue(any("suspiciously uniform" in reason for reason in quality["reasons"]))
+
+
+class SynthesisCoercionTest(unittest.TestCase):
+    def test_coerces_string_lists_and_json_experiment_without_clipping(self):
+        long_disagreement = "The sharpest split is between VC and PM. " * 20
+        long_strength = (
+            "The pain is real and specific: founders complain the output they get is useless, "
+            "which is a genuine unmet need for a harsh, structured verdict. "
+            "The persistent, versioned evidence ledger is the one defensible asset in the pitch."
+        )
+        experiment_json = json.dumps(
+            {
+                "title": "5 pre-paid onboarding calls",
+                "audience": "Solo founders validating a B2B workflow",
+                "hypothesis": "At least 3 of 5 buyers prepay a $99 onboarding call.",
+                "questions": [
+                    "Will they prepay this week?",
+                    "Do they name the pain unprompted?",
+                    "What tool do they use today?",
+                ],
+                "effort_minutes": 480,
+            }
+        )
+        synthesis = Synthesis.model_validate(
+            {
+                "overall_recommendation": "ITERATE",
+                "confidence": "MEDIUM",
+                "top_strengths": long_strength,
+                "top_risks": (
+                    "The core retention assumption may fail if the license can't cover usage "
+                    "and founders keep saying ChatGPT plus Notion is enough."
+                ),
+                "top_problems": (
+                    "The product is built as a feature, not a wedge with a network effect."
+                ),
+                "highest_priority": "Prove prepaid demand before building more.",
+                "biggest_disagreement": long_disagreement,
+                "recommended_experiment": experiment_json,
+                "confidence_dimensions": [],
+            }
+        )
+        self.assertEqual(synthesis.top_strengths[0], " ".join(long_strength.split()))
+        self.assertEqual(synthesis.biggest_disagreement, " ".join(long_disagreement.split()))
+        self.assertGreater(len(synthesis.biggest_disagreement), 400)
+        self.assertIsNotNone(synthesis.recommended_experiment)
+        assert synthesis.recommended_experiment is not None
+        self.assertEqual(synthesis.recommended_experiment.title, "5 pre-paid onboarding calls")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ import {
   findDuplicateEvidenceJudges,
 } from "@/lib/appeal/coaching";
 import { ApiError } from "@/lib/api/client";
-import { getRunStatus } from "@/lib/api/runs";
+import { getRunStatus, resynthesizeRun, runPanelQueryKey } from "@/lib/api/runs";
 import { heatCtaClass } from "@/lib/cta-classes";
 import { parseConfidenceFromStructuredSynthesis } from "@/lib/confidence/confidence";
 import {
@@ -25,6 +25,7 @@ import { JUDGE_ORDER } from "@/lib/sse/types";
 import { useRunStream } from "@/lib/sse/use-run-stream";
 import type { LensUniquenessAssessment } from "@/lib/lens/lens-quality";
 import type { RunStatus, Verdict, AppealResult } from "@/lib/sse/types";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { ErrorState } from "@/ui/error-state";
@@ -169,6 +170,12 @@ function RunSheetContent({
     : null;
   const liveDebate = status === "running" && stream.phase === "debate";
   const [localAppeal, setLocalAppeal] = useState<AppealResult | null>(null);
+  const [localResynth, setLocalResynth] = useState<{
+    synthesis: string;
+    structured: Record<string, unknown>;
+  } | null>(null);
+  const [resynthesizing, setResynthesizing] = useState(false);
+  const [resynthesizeError, setResynthesizeError] = useState<string | null>(null);
   const [experimentModalOpen, setExperimentModalOpen] = useState(false);
   const [storedExperimentStatus, setStoredExperimentStatus] =
     useState<ExperimentStatus | null>(null);
@@ -177,15 +184,54 @@ function RunSheetContent({
 
   const appeal = stream.appeal ?? localAppeal;
 
-  const decisionProse = appeal?.revisedSynthesis ?? stream.synthesis;
+  const decisionProse =
+    appeal?.revisedSynthesis ?? localResynth?.synthesis ?? stream.synthesis;
   const decisionStructured =
-    appeal?.revisedStructuredSynthesis ?? stream.structuredSynthesis;
+    appeal?.revisedStructuredSynthesis ??
+    localResynth?.structured ??
+    stream.structuredSynthesis;
   const decisionVerdicts = appeal
     ? JUDGE_ORDER.map((id) => appeal.revisedByJudge[id]).filter(
         (verdict): verdict is Verdict => verdict !== undefined,
       )
     : revealedVerdicts;
   const showDecisionCard = Boolean(decisionProse || decisionStructured);
+  const canResynthesize =
+    status === "completed" &&
+    !appeal &&
+    Boolean(decisionProse) &&
+    !parseStructuredSynthesis(decisionStructured);
+
+  async function handleResynthesize() {
+    if (resynthesizing) return;
+    setResynthesizing(true);
+    setResynthesizeError(null);
+    try {
+      const result = await resynthesizeRun(runId);
+      setLocalResynth({
+        synthesis: result.final_synthesis,
+        structured: result.structured_synthesis,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["run", runId, "handoff"] });
+      void queryClient.invalidateQueries({ queryKey: runPanelQueryKey(runId) });
+      toast.success("Structured verdict rebuilt");
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? (() => {
+              try {
+                const parsed = JSON.parse(err.body) as { detail?: string };
+                return parsed.detail || err.body;
+              } catch {
+                return err.body || "Rebuild failed";
+              }
+            })()
+          : "Rebuild failed";
+      setResynthesizeError(message);
+    } finally {
+      setResynthesizing(false);
+    }
+  }
 
   const replayDelayActive =
     status === "completed" && Boolean(stream.synthesis) && !appeal;
@@ -415,6 +461,9 @@ function RunSheetContent({
               synthesisProse={decisionProse}
               structuredSynthesis={decisionStructured}
               verdicts={decisionVerdicts}
+              onResynthesize={canResynthesize ? handleResynthesize : undefined}
+              resynthesizing={resynthesizing}
+              resynthesizeError={resynthesizeError}
             />
           </div>
         ) : null}

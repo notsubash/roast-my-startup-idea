@@ -611,6 +611,22 @@ export function runReducer(state: RunState, envelope: ApiEventEnvelope): RunStat
       return { ...next, researchFindings };
     }
 
+    case "synthesis_refreshed": {
+      const finalSynthesis = payload.final_synthesis;
+      const structuredSynthesis = payload.structured_synthesis;
+      let patched = next;
+      if (typeof finalSynthesis === "string" && finalSynthesis.trim()) {
+        patched = { ...patched, synthesis: finalSynthesis, phase: "synthesis" };
+      }
+      if (structuredSynthesis && typeof structuredSynthesis === "object") {
+        patched = {
+          ...patched,
+          structuredSynthesis: structuredSynthesis as Record<string, unknown>,
+        };
+      }
+      return patched;
+    }
+
     default:
       return next;
   }

@@ -1,11 +1,13 @@
 import json
 import logging
+import re
 import time
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
 from langchain_core.messages import AIMessage
 from langgraph.config import get_stream_writer
+from pydantic import BaseModel
 
 from config import DEBATE_PERSONAS, JUDGE_ORDER, PROMPTS_DIR
 from debate.revote import roast_panel_from_state_verdicts, run_revote
@@ -19,12 +21,107 @@ from observability.metrics import RunMetricsCollector
 template_env = Environment(loader=FileSystemLoader(PROMPTS_DIR))
 logger = logging.getLogger(__name__)
 
+# Nested Synthesis often misses tool_calls on DeepSeek; json_mode is the salvage path.
+_STRUCTURED_SYNTHESIS_METHODS = ("function_calling", "json_mode")
+
 
 def _response_text(response: Any) -> str:
     content = getattr(response, "content", response)
     if isinstance(content, str):
         return content.strip()
     return str(content).strip()
+
+
+def _parse_json_object(content: str) -> dict | None:
+    raw = content.strip()
+    if not raw:
+        return None
+    # Strip common ```json fences before parsing.
+    fenced = re.match(r"^```(?:json)?\s*([\s\S]*?)\s*```$", raw, re.I)
+    if fenced:
+        raw = fenced.group(1).strip()
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else None
+    except json.JSONDecodeError:
+        pass
+    match = re.search(r"\{[\s\S]*\}", raw)
+    if not match:
+        return None
+    try:
+        data = json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _bind_structured_synthesis(model: Any, *, method: str) -> Any:
+    """Bind Synthesis structured output; degrade kwargs for picky runtimes."""
+    factory = model.with_structured_output
+    for kwargs in (
+        {"method": method, "include_raw": True},
+        {"include_raw": True},
+        {},
+    ):
+        try:
+            return factory(Synthesis, **kwargs)
+        except TypeError:
+            continue
+    return factory(Synthesis)
+
+
+def _tool_args_from_raw(raw: Any) -> dict | None:
+    calls = getattr(raw, "tool_calls", None)
+    if isinstance(calls, list) and calls:
+        first = calls[0]
+        args = first.get("args") if isinstance(first, dict) else getattr(first, "args", None)
+        if isinstance(args, dict):
+            return args
+        if isinstance(args, str):
+            parsed = _parse_json_object(args)
+            if parsed is not None:
+                return parsed
+    additional = getattr(raw, "additional_kwargs", None) or {}
+    if isinstance(additional, dict):
+        fn = additional.get("function_call") or additional.get("tool_calls")
+        if isinstance(fn, dict):
+            args = fn.get("arguments") or fn.get("args")
+            if isinstance(args, dict):
+                return args
+            if isinstance(args, str):
+                return _parse_json_object(args)
+    return None
+
+
+def _coerce_structured_synthesis(payload: Any) -> tuple[Synthesis | None, Any | None]:
+    """Turn with_structured_output payloads (incl. include_raw) into Synthesis."""
+    if payload is None:
+        return None, None
+    if isinstance(payload, Synthesis):
+        return payload, payload
+    if isinstance(payload, BaseModel):
+        return Synthesis.model_validate(payload.model_dump()), payload
+
+    # include_raw=True → {"raw", "parsed", "parsing_error"}
+    if isinstance(payload, dict) and "raw" in payload and "parsed" in payload:
+        raw = payload.get("raw")
+        parsed = payload.get("parsed")
+        if parsed is not None:
+            return Synthesis.model_validate(parsed), raw
+        for candidate in (
+            _tool_args_from_raw(raw),
+            _parse_json_object(_response_text(raw)),
+        ):
+            if candidate is not None:
+                return Synthesis.model_validate(candidate), raw
+        err = payload.get("parsing_error")
+        if isinstance(err, BaseException):
+            raise err
+        return None, raw
+
+    if isinstance(payload, dict):
+        return Synthesis.model_validate(payload), payload
+    return None, payload
 
 
 def _chunk_delta(chunk: Any) -> str:
@@ -252,28 +349,46 @@ def _invoke_structured_synthesis(model: Any, prompt: str) -> tuple[Synthesis | N
     structured_factory = getattr(model, "with_structured_output", None)
     if structured_factory is None:
         return None, None
-    structured_model = structured_factory(Synthesis)
-    messages = [{"role": "user", "content": prompt}]
-    # ponytail: DeepSeek often drops nested fields on first try; 3 attempts before prose.
-    # Ceiling: 3x moderator structured cost when the provider is flaky.
+    # Root cause: DeepSeek often skips tool_calls for nested Synthesis → parser returns None.
+    # Identical function_calling retries burn cost; ladder is tool-call → content JSON salvage →
+    # json_mode → prose. Ceiling: 2 structured calls before prose.
     last_error: BaseException | None = None
-    for attempt in range(3):
+    for method in _STRUCTURED_SYNTHESIS_METHODS:
+        # DeepSeek json_object mode requires the literal word "json" in the user prompt.
+        content = (
+            f"{prompt}\n\nRespond with a JSON object that matches the schema."
+            if method == "json_mode"
+            else prompt
+        )
+        messages = [{"role": "user", "content": content}]
         try:
-            result = structured_model.invoke(messages)
-            if result is None:
-                raise ValueError("structured synthesis returned None")
-            return Synthesis.model_validate(result), result
+            structured_model = _bind_structured_synthesis(model, method=method)
+
+            def _invoke_once(bound=structured_model, msgs=messages):
+                return bound.invoke(msgs)
+
+            payload = call_with_llm_retry(
+                _invoke_once, label=f"moderator synthesis ({method})"
+            )
+            synthesis, metrics_response = _coerce_structured_synthesis(payload)
+            if synthesis is not None:
+                return synthesis, metrics_response
+            last_error = ValueError(f"{method} returned unparseable structured output")
+            logger.warning(
+                "Moderator structured synthesis failed (%s): %s",
+                method,
+                last_error,
+            )
         except Exception as exc:
+            # Transport blips already retried inside call_with_llm_retry; try next method.
             last_error = exc
             logger.warning(
-                "Moderator structured synthesis failed (%d/3): %s",
-                attempt + 1,
+                "Moderator structured synthesis failed (%s): %s",
+                method,
                 exc,
             )
-            if attempt + 1 < 3:
-                time.sleep(0.25 * (attempt + 1))
     logger.warning(
-        "Moderator structured synthesis exhausted retries; falling back to prose (%s)",
+        "Moderator structured synthesis exhausted methods; falling back to prose (%s)",
         last_error,
     )
     return None, None

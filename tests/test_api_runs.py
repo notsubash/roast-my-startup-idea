@@ -1151,6 +1151,115 @@ class ApiRunsTest(unittest.TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 409)
 
+    @patch("api.run_manager.build_research_context_for_run", return_value=None)
+    @patch("api.run_manager.build_model_for_run")
+    @patch("api.run_manager.stream_pipeline")
+    @patch("api.run_manager.resynthesize_moderator")
+    def test_resynthesize_prose_fallback_run(
+        self,
+        resynthesize_mock,
+        stream_pipeline_mock,
+        build_model_mock,
+        _research_mock,
+    ):
+        from api.e2e_test_support import _stub_structured_synthesis
+        from judges.synthesis import Synthesis, synthesis_to_prose
+
+        build_model_mock.return_value = object()
+        structured = _stub_structured_synthesis()
+        prose = synthesis_to_prose(Synthesis.model_validate(structured))
+        resynthesize_mock.return_value = {
+            "final_synthesis": prose,
+            "structured_synthesis": structured,
+        }
+        stream_pipeline_mock.return_value = iter(
+            [
+                PhaseStarted(phase="roast"),
+                RoastPanelCompleted(panel=_panel()),
+                PipelineCompleted(
+                    roast_panel=_panel(),
+                    debate_result={
+                        "debate_messages": [
+                            {"speaker": "vc", "round": 1, "content": "No moat."},
+                            {
+                                "speaker": "moderator",
+                                "round": 1,
+                                "content": "**1. Overall recommendation:** ITERATE\n",
+                            },
+                        ],
+                        "final_synthesis": "**1. Overall recommendation:** ITERATE\n",
+                        "structured_synthesis": None,
+                        "initial_verdicts": [
+                            v.model_dump(mode="json") for v in _panel().verdicts
+                        ],
+                        "revised_verdicts": None,
+                    },
+                ),
+            ]
+        )
+
+        create_response = _post_run(self.client)[0]
+        run_id = create_response.json()["run_id"]
+        _fetch_sse_events(self.client, run_id, manager=self.manager)
+
+        panel_before = self.client.get(f"/api/runs/{run_id}/panel")
+        self.assertEqual(panel_before.status_code, 200)
+        self.assertIsNone(panel_before.json().get("structured_synthesis"))
+
+        response = self.client.post(f"/api/runs/{run_id}/resynthesize")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["structured_synthesis"]["overall_recommendation"], "ITERATE")
+        self.assertTrue(payload["final_synthesis"])
+
+        panel_after = self.client.get(f"/api/runs/{run_id}/panel")
+        self.assertEqual(panel_after.status_code, 200)
+        self.assertEqual(
+            panel_after.json()["structured_synthesis"]["overall_recommendation"],
+            "ITERATE",
+        )
+
+        second = self.client.post(f"/api/runs/{run_id}/resynthesize")
+        self.assertEqual(second.status_code, 409)
+
+        events = self.manager.list_events(run_id)
+        self.assertEqual(events[-1].type, "synthesis_refreshed")
+        resynthesize_mock.assert_called_once()
+
+    @patch("api.run_manager.build_research_context_for_run", return_value=None)
+    @patch("api.run_manager.build_model_for_run")
+    @patch("api.run_manager.stream_pipeline")
+    def test_resynthesize_rejects_when_structured_already_present(
+        self,
+        stream_pipeline_mock,
+        build_model_mock,
+        _research_mock,
+    ):
+        from api.e2e_test_support import _stub_structured_synthesis
+
+        build_model_mock.return_value = object()
+        structured = _stub_structured_synthesis()
+        stream_pipeline_mock.return_value = iter(
+            [
+                PhaseStarted(phase="roast"),
+                RoastPanelCompleted(panel=_panel()),
+                PipelineCompleted(
+                    roast_panel=_panel(),
+                    debate_result={
+                        "debate_messages": [],
+                        "final_synthesis": "summary",
+                        "structured_synthesis": structured,
+                    },
+                ),
+            ]
+        )
+        create_response = _post_run(self.client)[0]
+        run_id = create_response.json()["run_id"]
+        _fetch_sse_events(self.client, run_id, manager=self.manager)
+
+        response = self.client.post(f"/api/runs/{run_id}/resynthesize")
+        self.assertEqual(response.status_code, 409)
+
     def test_appeal_rejects_short_text(self):
         create_response = _post_run(self.client)[0]
         run_id = create_response.json()["run_id"]

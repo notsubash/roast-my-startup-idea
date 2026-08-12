@@ -40,8 +40,8 @@ class ConfidenceDimensionScore(BaseModel):
 
     dimension: ConfidenceDimensionKey
     value: int = Field(ge=0, le=100)
-    driver: str = Field(min_length=5, max_length=300)
-    next_action: str = Field(min_length=5, max_length=300)
+    driver: str = Field(min_length=5)
+    next_action: str = Field(min_length=5)
 
     @field_validator("value", mode="before")
     @classmethod
@@ -58,10 +58,7 @@ class ConfidenceDimensionScore(BaseModel):
     @classmethod
     def normalize_text(cls, value: Any) -> Any:
         if isinstance(value, str):
-            text = " ".join(value.split())
-            if len(text) > 300:
-                text = text[:297].rstrip() + "..."
-            return text
+            return " ".join(value.split())
         return value
 
 
@@ -220,7 +217,7 @@ class AppealSynthesis(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    summary: str = Field(min_length=20, max_length=2500)
+    summary: str = Field(min_length=20)
     confidence_dimensions: list[ConfidenceDimensionScore] = Field(
         default_factory=list,
         max_length=4,

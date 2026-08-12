@@ -232,6 +232,49 @@ class RunStore:
             return None
         return self._row_to_envelope(run_id, row)
 
+    def update_latest_event_payload(
+        self,
+        run_id: str,
+        event_type: str,
+        payload: dict,
+    ) -> ApiEventEnvelope | None:
+        """Replace payload on the latest event of ``event_type``. Returns None if missing."""
+        now = datetime.now(UTC)
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT sequence, created_at
+                FROM run_events
+                WHERE run_id = ? AND type = ?
+                ORDER BY sequence DESC
+                LIMIT 1
+                """,
+                (run_id, event_type),
+            ).fetchone()
+            if row is None:
+                return None
+            sequence, created_at = int(row[0]), row[1]
+            self._conn.execute(
+                """
+                UPDATE run_events
+                SET payload_json = ?
+                WHERE run_id = ? AND sequence = ?
+                """,
+                (json.dumps(payload), run_id, sequence),
+            )
+            self._conn.execute(
+                "UPDATE runs SET updated_at = ? WHERE run_id = ?",
+                (now.isoformat(), run_id),
+            )
+            self._conn.commit()
+        return ApiEventEnvelope(
+            type=event_type,
+            run_id=run_id,
+            sequence=sequence,
+            payload=payload,
+            created_at=datetime.fromisoformat(created_at),
+        )
+
     def list_events_after(self, run_id: str, after_sequence: int) -> list[ApiEventEnvelope]:
         with self._lock:
             rows = self._conn.execute(

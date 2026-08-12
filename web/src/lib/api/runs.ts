@@ -62,6 +62,17 @@ export async function submitAppeal(
   });
 }
 
+export type ResynthesizeResponse = {
+  final_synthesis: string;
+  structured_synthesis: Record<string, unknown>;
+};
+
+export async function resynthesizeRun(runId: string): Promise<ResynthesizeResponse> {
+  return apiClient<ResynthesizeResponse>(`/api/runs/${runId}/resynthesize`, {
+    method: "POST",
+  });
+}
+
 export async function getRunPanel(runId: string): Promise<RunPanelResponse> {
   return apiClient<RunPanelResponse>(`/api/runs/${runId}/panel`);
 }
