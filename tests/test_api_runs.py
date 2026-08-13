@@ -149,27 +149,6 @@ def _parse_sse_events(body: str) -> list[dict]:
     return events
 
 
-async def _fetch_sse_events_async(
-    app,
-    run_id: str,
-    *,
-    headers: dict[str, str] | None = None,
-) -> tuple[int, dict[str, str], list[dict]]:
-    from httpx import ASGITransport, AsyncClient
-
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
-        async with client.stream(
-            "GET",
-            f"/api/runs/{run_id}/events",
-            headers=headers or {},
-        ) as response:
-            status_code = response.status_code
-            response_headers = dict(response.headers)
-            body = "".join([chunk async for chunk in response.aiter_text()])
-    return status_code, response_headers, _parse_sse_events(body)
-
-
 def _parse_last_event_id(headers: dict[str, str] | None) -> int:
     if not headers:
         return -1
@@ -217,14 +196,17 @@ def _fetch_sse_events(
     manager: RunManager | None = None,
     headers: dict[str, str] | None = None,
 ) -> tuple[int, dict[str, str], list[dict]]:
-    status_code, response_headers, events = asyncio.run(
-        _fetch_sse_events_async(client.app, run_id, headers=headers)
-    )
+    with client.stream("GET", f"/api/runs/{run_id}/events", headers=headers or {}) as response:
+        status_code = response.status_code
+        response_headers = dict(response.headers)
+        body = "".join(response.iter_text())
+    events = _parse_sse_events(body)
     if manager is None:
         return status_code, response_headers, events
 
-    # ponytail: Py 3.13 CI can close SSE before the loop drains live events; the
-    # durable SQLite log is the source of truth for Phase 3 assertions.
+    # ponytail: Py 3.13 can close the SSE response before the engine task
+    # finishes; keep the TestClient portal alive (setUp __enter__) and wait
+    # on the durable SQLite log.
     _wait_for_run_terminal(manager, run_id)
     store_events = _events_from_store(manager, run_id, after_sequence=_parse_last_event_id(headers))
     if len(store_events) > len(events):
@@ -249,11 +231,13 @@ class ApiRunsTest(unittest.TestCase):
         self._orig_idea_store = deps._idea_store
         deps._idea_store = self.idea_store
         self.client = TestClient(create_app(manager=self.manager))
+        self.client.__enter__()
 
     def tearDown(self):
         import api.deps as deps
         import api.workspace_store as ws_mod
 
+        self.client.__exit__(None, None, None)
         ws_mod._store = self._orig_store
         deps._idea_store = self._orig_idea_store
         self.manager.close()
@@ -676,6 +660,56 @@ class ApiRunsTest(unittest.TestCase):
             self.assertEqual(record.status, "completed")
             types = [envelope.type for envelope in manager.list_events(run_id)]
             self.assertEqual(types[0], "stream_connected")
+            self.assertIn("run_completed", types)
+        finally:
+            manager.close()
+
+    @patch("api.run_manager.build_research_context_for_run", return_value=None)
+    @patch("api.run_manager.build_model_for_run", return_value=object())
+    @patch("api.run_manager.stream_pipeline")
+    def test_drive_cancel_after_work_still_marks_completed(
+        self,
+        stream_pipeline_mock,
+        _build_model_mock,
+        _research_mock,
+    ):
+        stream_pipeline_mock.return_value = iter(
+            [
+                PhaseStarted(phase="roast"),
+                RoastPanelCompleted(panel=_panel()),
+                PipelineCompleted(
+                    roast_panel=_panel(),
+                    debate_result={"debate_messages": [], "final_synthesis": "summary"},
+                ),
+            ]
+        )
+
+        async def to_thread_then_cancel(fn, /, *_args, **_kwargs):
+            fn()
+            raise asyncio.CancelledError
+
+        async def scenario():
+            import api.workspace_store as ws_mod
+
+            ws_mod._store = self.ws_store
+            manager = RunManager(db_path=self.db_path, recover_on_init=False)
+            record = manager.create(_workspace_request(self.ws_store, model_runtime="local"))
+            with patch("api.run_manager.asyncio.to_thread", to_thread_then_cancel):
+                manager.ensure_started(record.run_id, get_settings())
+                task = manager._runs[record.run_id].task
+                assert task is not None
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+            return manager, record.run_id
+
+        manager, run_id = asyncio.run(scenario())
+        try:
+            record = manager.get(run_id)
+            assert record is not None
+            self.assertEqual(record.status, "completed")
+            types = [envelope.type for envelope in manager.list_events(run_id)]
             self.assertIn("run_completed", types)
         finally:
             manager.close()

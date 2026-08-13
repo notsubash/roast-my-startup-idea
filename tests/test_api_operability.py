@@ -54,8 +54,10 @@ class ApiOperabilityTest(unittest.TestCase):
         ws_mod._store = self.ws_store
         self.manager = RunManager(db_path=self.db_path, recover_on_init=False)
         self.client = TestClient(create_app(manager=self.manager))
+        self.client.__enter__()
 
     def tearDown(self):
+        self.client.__exit__(None, None, None)
         ws_mod._store = self._orig_store
         self.manager.close()
         self.ws_store.close()
@@ -357,27 +359,26 @@ class ApiOperabilityTest(unittest.TestCase):
             max_run_seconds=600,
         )
         with patch("api.app.get_settings", return_value=limited):
-            client = TestClient(create_app(manager=self.manager))
+            with TestClient(create_app(manager=self.manager)) as client:
+                body = {
+                    "appeal_text": (
+                        "We completed two university validation studies and signed LOIs "
+                        "with two NCAA programs."
+                    ),
+                }
 
-        body = {
-            "appeal_text": (
-                "We completed two university validation studies and signed LOIs "
-                "with two NCAA programs."
-            ),
-        }
+                run_ids: list[str] = []
+                for _ in range(2):
+                    create_response, _ = _post_run(client)
+                    self.assertEqual(create_response.status_code, 200, create_response.text)
+                    run_id = create_response.json()["run_id"]
+                    run_ids.append(run_id)
+                    _fetch_sse_events(client, run_id, manager=self.manager)
 
-        run_ids: list[str] = []
-        for _ in range(2):
-            create_response, _ = _post_run(client)
-            self.assertEqual(create_response.status_code, 200, create_response.text)
-            run_id = create_response.json()["run_id"]
-            run_ids.append(run_id)
-            _fetch_sse_events(client, run_id, manager=self.manager)
-
-        first = client.post(f"/api/runs/{run_ids[0]}/appeal", json=body)
-        second = client.post(f"/api/runs/{run_ids[1]}/appeal", json=body)
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(second.status_code, 429)
+                first = client.post(f"/api/runs/{run_ids[0]}/appeal", json=body)
+                second = client.post(f"/api/runs/{run_ids[1]}/appeal", json=body)
+                self.assertEqual(first.status_code, 200)
+                self.assertEqual(second.status_code, 429)
 
     def test_token_bucket_allows_burst_then_blocks(self):
         limiter = TokenBucketLimiter(rate=0.1, capacity=2.0)

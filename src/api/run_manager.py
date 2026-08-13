@@ -701,6 +701,15 @@ class RunManager:
         state.record.status = "failed"
         state.finish()
 
+    def _mark_run_completed(self, record: RunRecord) -> None:
+        record.status = "completed"
+        self._store.update_status(record.run_id, "completed")
+        self._ingest_run_handoff(record.run_id)
+        workspace_store.get_workspace_store().sync_lifecycle(
+            record.request.workspace_id,
+            judged_run_count=self.count_completed_runs(record.request.workspace_id),
+        )
+
     def ensure_started(self, run_id: str, settings: Settings) -> None:
         """Start the run's background task once. Idempotent."""
         state = self._ensure_state(run_id)
@@ -762,7 +771,19 @@ class RunManager:
         record = state.record
 
         def emit(envelope: ApiEventEnvelope) -> None:
-            loop.call_soon_threadsafe(state.append, envelope)
+            try:
+                current = asyncio.get_running_loop()
+            except RuntimeError:
+                current = None
+            if current is loop:
+                state.append(envelope)
+                return
+            try:
+                loop.call_soon_threadsafe(state.append, envelope)
+            except RuntimeError:
+                # ponytail: a dying request loop (Py 3.13 TestClient/asyncio.run)
+                # can close before the worker finishes; persist anyway.
+                state.append(envelope)
 
         def work() -> None:
             started_at = time.monotonic()
@@ -875,13 +896,7 @@ class RunManager:
             await asyncio.to_thread(work)
             event_types = {envelope.type for envelope in self._store.list_events_after(run_id, -1)}
             if "run_completed" in event_types:
-                record.status = "completed"
-                self._store.update_status(run_id, "completed")
-                self._ingest_run_handoff(run_id)
-                workspace_store.get_workspace_store().sync_lifecycle(
-                    record.request.workspace_id,
-                    judged_run_count=self.count_completed_runs(record.request.workspace_id),
-                )
+                self._mark_run_completed(record)
             elif state._cancel.is_set():
                 record.status = "cancelled"
                 self._store.update_status(run_id, "cancelled")
@@ -898,6 +913,13 @@ class RunManager:
                         message="The roast run ended without a result. Please try again.",
                     )
                 )
+        except asyncio.CancelledError:
+            # SSE/test loops can cancel _drive after the worker already persisted
+            # run_completed. Don't leave status as running or the next appeal 409s.
+            event_types = {envelope.type for envelope in self._store.list_events_after(run_id, -1)}
+            if "run_completed" in event_types:
+                self._mark_run_completed(record)
+            raise
         except RunAbort as exc:
             if exc.reason == "cancelled":
                 record.status = "cancelled"
