@@ -19,9 +19,7 @@ def build_moderator_state_for_resynthesis(
         messages = []
     # Drop prior moderator turns so the new call isn't biased by prose fallback text.
     judge_messages = [
-        msg
-        for msg in messages
-        if isinstance(msg, dict) and msg.get("speaker") != "moderator"
+        msg for msg in messages if isinstance(msg, dict) and msg.get("speaker") != "moderator"
     ]
 
     panel_verdicts = roast_panel.get("verdicts") if isinstance(roast_panel, dict) else None

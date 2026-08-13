@@ -580,9 +580,7 @@ class RunManager:
         self._ingest_run_handoff(run_id)
         return roast_panel, result
 
-    async def resynthesize(
-        self, run_id: str, settings: Settings
-    ) -> tuple[str, dict[str, Any]]:
+    async def resynthesize(self, run_id: str, settings: Settings) -> tuple[str, dict[str, Any]]:
         """Re-run moderator structured synthesis when the original run fell back to prose."""
         record = self.get(run_id)
         if record is None:
@@ -637,7 +635,10 @@ class RunManager:
             **completed.payload,
             "debate_result": updated_debate,
         }
-        if self._store.update_latest_event_payload(run_id, "run_completed", updated_completed) is None:
+        if (
+            self._store.update_latest_event_payload(run_id, "run_completed", updated_completed)
+            is None
+        ):
             raise ValueError("Could not persist resynthesis onto run_completed")
 
         # Keep debate_completed payload in sync for SSE replay consumers.

@@ -227,9 +227,7 @@ def _coerce_str_list(value: Any) -> Any:
         except json.JSONDecodeError:
             pass
     lines = [
-        re.sub(r"^[-•*\d.)\s]+", "", line).strip()
-        for line in text.splitlines()
-        if line.strip()
+        re.sub(r"^[-•*\d.)\s]+", "", line).strip() for line in text.splitlines() if line.strip()
     ]
     lines = [line for line in lines if line]
     if len(lines) > 1:

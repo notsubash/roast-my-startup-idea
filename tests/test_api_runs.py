@@ -1189,9 +1189,7 @@ class ApiRunsTest(unittest.TestCase):
                         ],
                         "final_synthesis": "**1. Overall recommendation:** ITERATE\n",
                         "structured_synthesis": None,
-                        "initial_verdicts": [
-                            v.model_dump(mode="json") for v in _panel().verdicts
-                        ],
+                        "initial_verdicts": [v.model_dump(mode="json") for v in _panel().verdicts],
                         "revised_verdicts": None,
                     },
                 ),

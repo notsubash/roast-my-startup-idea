@@ -367,9 +367,7 @@ def _invoke_structured_synthesis(model: Any, prompt: str) -> tuple[Synthesis | N
             def _invoke_once(bound=structured_model, msgs=messages):
                 return bound.invoke(msgs)
 
-            payload = call_with_llm_retry(
-                _invoke_once, label=f"moderator synthesis ({method})"
-            )
+            payload = call_with_llm_retry(_invoke_once, label=f"moderator synthesis ({method})")
             synthesis, metrics_response = _coerce_structured_synthesis(payload)
             if synthesis is not None:
                 return synthesis, metrics_response
